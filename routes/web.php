@@ -309,6 +309,35 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::get('/users', [\App\Http\Controllers\Admin\FirebaseNotificationAdminController::class, 'users'])->name('users');
         Route::post('/users/{userId}/send', [\App\Http\Controllers\Admin\FirebaseNotificationAdminController::class, 'sendToUser'])->name('users.send');
     });
+
+    // 📱 Facebook Content, Ads Landing Pages, Meta Pixel & Analytics
+    Route::prefix('facebook-content')->name('facebook-content.')->group(function () {
+        // Landing Pages CRUD
+        Route::get('/landing-pages', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'index'])->name('landing-pages.index')->middleware('permission:facebook_content.view');
+        Route::get('/landing-pages/create', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'create'])->name('landing-pages.create')->middleware('permission:facebook_content.create');
+        Route::post('/landing-pages', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'store'])->name('landing-pages.store')->middleware('permission:facebook_content.create');
+        Route::get('/landing-pages/{landingPage}/edit', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'edit'])->name('landing-pages.edit')->middleware('permission:facebook_content.edit');
+        Route::put('/landing-pages/{landingPage}', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'update'])->name('landing-pages.update')->middleware('permission:facebook_content.edit');
+        Route::post('/landing-pages/{landingPage}/toggle-status', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'toggleStatus'])->name('landing-pages.toggle-status')->middleware('permission:facebook_content.edit');
+        Route::post('/landing-pages/{landingPage}/duplicate', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'duplicate'])->name('landing-pages.duplicate')->middleware('permission:facebook_content.create');
+        Route::delete('/landing-pages/{landingPage}', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'destroy'])->name('landing-pages.destroy')->middleware('permission:facebook_content.delete');
+
+        // Meta Pixel Settings
+        Route::get('/pixels', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'index'])->name('pixels.index')->middleware('permission:facebook_content.pixels|facebook_content.view');
+        Route::post('/pixels', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'store'])->name('pixels.store')->middleware('permission:facebook_content.pixels');
+        Route::put('/pixels/{pixel}', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'update'])->name('pixels.update')->middleware('permission:facebook_content.pixels');
+        Route::post('/pixels/{pixel}/toggle-status', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'toggleStatus'])->name('pixels.toggle-status')->middleware('permission:facebook_content.pixels');
+        Route::post('/pixels/{pixel}/test-capi', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'testCapi'])->name('pixels.test-capi')->middleware('permission:facebook_content.pixels');
+        Route::delete('/pixels/{pixel}', [\App\Http\Controllers\Admin\FacebookPixelController::class, 'destroy'])->name('pixels.destroy')->middleware('permission:facebook_content.pixels');
+
+        // Tracking Events Configuration
+        Route::get('/events', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'eventsIndex'])->name('events.index')->middleware('permission:facebook_content.view');
+        Route::post('/events/{landingPage}', [\App\Http\Controllers\Admin\FacebookLandingPageController::class, 'eventsUpdate'])->name('events.update')->middleware('permission:facebook_content.edit');
+
+        // Analytics & Reports
+        Route::get('/analytics', [\App\Http\Controllers\Admin\FacebookAnalyticsController::class, 'index'])->name('analytics.index')->middleware('permission:facebook_content.analytics|facebook_content.view');
+        Route::get('/analytics/export', [\App\Http\Controllers\Admin\FacebookAnalyticsController::class, 'exportCsv'])->name('analytics.export')->middleware('permission:facebook_content.analytics|facebook_content.view');
+    });
 });
 
 // Shortcut aliases
@@ -421,3 +450,17 @@ Route::prefix('reseller')->name('reseller.')->group(function () {
     Route::get('/deposits', [\App\Http\Controllers\Reseller\ResellerPortalController::class, 'deposits'])->name('deposits');
     Route::get('/withdrawals', [\App\Http\Controllers\Reseller\ResellerPortalController::class, 'withdrawals'])->name('withdrawals');
 });
+
+// ==========================================
+// 🚀 Public Facebook Ads Landing Pages & Tracking
+// ==========================================
+Route::middleware('throttle:90,1')->group(function () {
+    Route::post('/lp-track/{slug}/event', [\App\Http\Controllers\LandingPageController::class, 'trackEvent'])->name('landing-page.track-event');
+    Route::post('/lp-track/{slug}/lead', [\App\Http\Controllers\LandingPageController::class, 'submitLead'])->name('landing-page.submit-lead');
+    Route::post('/lp-consent', [\App\Http\Controllers\LandingPageController::class, 'saveConsent'])->name('landing-page.consent');
+});
+
+// Dynamic Public Landing Page Slug Route (MUST remain at bottom so existing routes match first)
+Route::get('/{slug}', [\App\Http\Controllers\LandingPageController::class, 'show'])
+    ->where('slug', '[a-z0-9][a-z0-9\-]*')
+    ->name('landing-page.show');

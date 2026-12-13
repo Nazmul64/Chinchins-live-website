@@ -134,6 +134,14 @@ class RoleAndPermissionSeeder extends Seeder
             // 19. Activity Logs & Login History
             ['module' => 'activity_logs', 'name' => 'View Activity Logs', 'slug' => 'activity_logs.view', 'description' => 'View system audit trail of sensitive actions'],
             ['module' => 'login_history', 'name' => 'View Login History', 'slug' => 'login_history.view', 'description' => 'View staff login sessions, IP, and device logs'],
+
+            // 20. Facebook Content & Landing Pages
+            ['module' => 'facebook_content', 'name' => 'View Facebook Content', 'slug' => 'facebook_content.view', 'description' => 'View Facebook Ads landing pages, pixels, and events'],
+            ['module' => 'facebook_content', 'name' => 'Create Landing Page', 'slug' => 'facebook_content.create', 'description' => 'Create new Facebook Ads landing pages'],
+            ['module' => 'facebook_content', 'name' => 'Edit Landing Page & Events', 'slug' => 'facebook_content.edit', 'description' => 'Edit landing page design, content, and tracking events'],
+            ['module' => 'facebook_content', 'name' => 'Delete Landing Page', 'slug' => 'facebook_content.delete', 'description' => 'Delete Facebook Ads landing pages'],
+            ['module' => 'facebook_content', 'name' => 'Manage Meta Pixels & CAPI', 'slug' => 'facebook_content.pixels', 'description' => 'Create, edit, and test Meta Pixels and Conversions API'],
+            ['module' => 'facebook_content', 'name' => 'View Facebook Ads Analytics', 'slug' => 'facebook_content.analytics', 'description' => 'View UTM campaign analytics and export CSV reports'],
         ];
 
         // 1. Seed or Update Permissions

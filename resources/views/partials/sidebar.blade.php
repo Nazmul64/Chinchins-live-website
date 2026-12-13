@@ -475,6 +475,67 @@
         </a>
         @endhasPermission
 
+        <!-- Content & Facebook Ads Marketing Section -->
+        @canAnyPermission(['facebook_content.view', 'facebook_content.pixels', 'facebook_content.analytics'])
+        <div class="menu-category-title">Content</div>
+
+        @hasPermission('settings.view')
+        <a href="{{ route('admin.settings.index') }}#legal" class="menu-item" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-file-lines" style="color: #64748b;"></i>
+                <span>Pages</span>
+            </div>
+        </a>
+        @endhasPermission
+
+        @hasPermission('vip_cards.view')
+        <a href="{{ route('admin.vip-cards.index') }}" class="menu-item" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-panorama" style="color: #f59e0b;"></i>
+                <span>Banners</span>
+            </div>
+        </a>
+        @endhasPermission
+
+        @php
+            $activeFbPagesCount = 0;
+            try { $activeFbPagesCount = \App\Models\FacebookLandingPage::where('status', 'active')->count(); } catch (\Throwable $e) {}
+        @endphp
+        <div class="menu-item-group {{ request()->routeIs('admin.facebook-content.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.facebook-content.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-brands fa-facebook" style="color: #1877f2;"></i>
+                    <span>Facebook Content</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="badge bg-primary rounded-pill" style="font-size: 10px; padding: 2px 6px;">New</span>
+                    <i class="fa-solid fa-chevron-right menu-arrow"></i>
+                </div>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.facebook-content.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.facebook-content.landing-pages.index') }}" class="submenu-item {{ request()->routeIs('admin.facebook-content.landing-pages.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Landing Pages</span>
+                    @if($activeFbPagesCount > 0)
+                        <span class="badge bg-success-subtle text-success ms-auto rounded-pill" style="font-size: 10px; padding: 1px 6px;">{{ $activeFbPagesCount }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('admin.facebook-content.pixels.index') }}" class="submenu-item {{ request()->routeIs('admin.facebook-content.pixels.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Pixel Settings</span>
+                </a>
+                <a href="{{ route('admin.facebook-content.events.index') }}" class="submenu-item {{ request()->routeIs('admin.facebook-content.events.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Tracking Events</span>
+                </a>
+                <a href="{{ route('admin.facebook-content.analytics.index') }}" class="submenu-item {{ request()->routeIs('admin.facebook-content.analytics.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Analytics & Reports</span>
+                </a>
+            </div>
+        </div>
+        @endcanAnyPermission
+
         <!-- Staff & RBAC Management Section -->
         @canAnyPermission(['staff.view', 'roles.view', 'activity_logs.view', 'login_history.view'])
         <div class="menu-category-title">Administration</div>
