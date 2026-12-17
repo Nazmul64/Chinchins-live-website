@@ -22,6 +22,14 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/admin/login', [AuthController::class, 'login'])->name('admin.login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+// Admin Forgot Password (Email 6-Digit OTP Reset Flow)
+Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
+Route::get('/admin/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('admin.password.request');
+Route::post('/forgot-password/send', [AuthController::class, 'sendAdminResetOtp'])->name('admin.password.send');
+Route::post('/admin/forgot-password/send', [AuthController::class, 'sendAdminResetOtp']);
+Route::post('/forgot-password/reset', [AuthController::class, 'resetAdminPassword'])->name('admin.password.reset');
+Route::post('/admin/forgot-password/reset', [AuthController::class, 'resetAdminPassword']);
+
 // Authenticated Admin Dashboard & Management Routes
 Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboards

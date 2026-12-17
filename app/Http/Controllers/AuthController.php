@@ -9,7 +9,10 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
@@ -268,5 +271,135 @@ class AuthController extends Controller
         }
 
         return redirect()->route('admin.dashboard');
+    }
+
+    /**
+     * Show Admin Forgot Password form.
+     */
+    public function showForgotPasswordForm()
+    {
+        return view('auth.forgot-password');
+    }
+
+    /**
+     * Send 6-digit OTP to Admin / Staff email address.
+     */
+    public function sendAdminResetOtp(Request $request)
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($request->input('email')));
+
+        $admin = User::where('email', $email)
+            ->where(function ($q) {
+                $q->whereNotNull('role_id')
+                  ->orWhere('is_admin', true)
+                  ->orWhere('account_id', '1000000001');
+            })
+            ->first();
+
+        if (!$admin) {
+            return back()->withErrors([
+                'email' => 'No admin or staff account found with this email address.',
+            ])->withInput();
+        }
+
+        $code = (string) random_int(100000, 999999);
+
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+        DB::table('password_reset_tokens')->insert([
+            'email'      => $email,
+            'token'      => $code,
+            'created_at' => Carbon::now(),
+        ]);
+
+        try {
+            $appName = config('mail.from.name', 'ChinChins Live');
+            $fromAddress = config('mail.from.address', 'info@chinchins.live');
+            $adminName = $admin->display_name ?: $admin->name ?: 'Admin';
+
+            $html = "<div style='font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;'>"
+                . "<h2 style='color:#111827;margin-top:0;'>{$appName} Admin Password Reset</h2>"
+                . "<p>Hello <strong>{$adminName}</strong>,</p>"
+                . "<p>Use the 6-digit verification code below to reset your admin password (valid for 10 minutes):</p>"
+                . "<div style='font-size:28px;font-weight:bold;letter-spacing:6px;padding:16px;background:#f3f4f6;text-align:center;border-radius:8px;color:#ec4899;'>{$code}</div>"
+                . "<p style='color:#6b7280;font-size:12px;margin-top:16px;'>If you did not request this password reset, you can safely ignore this email.</p>"
+                . "</div>";
+
+            Mail::html($html, function ($message) use ($email, $appName, $fromAddress) {
+                $message->to($email)
+                    ->from($fromAddress, $appName)
+                    ->subject("{$appName} — Admin Password Reset Code");
+            });
+        } catch (\Throwable $e) {
+            Log::error('AdminForgotPasswordMailError: ' . $e->getMessage(), ['email' => $email]);
+            return back()->withErrors([
+                'email' => 'Could not send reset email. Please verify SMTP settings in your VPS .env file.',
+            ])->withInput();
+        }
+
+        return back()
+            ->with('otp_sent_email', $email)
+            ->with('status', "A 6-digit verification code has been sent to {$email}. Valid for 10 minutes.");
+    }
+
+    /**
+     * Verify 6-digit OTP and reset Admin password.
+     */
+    public function resetAdminPassword(Request $request)
+    {
+        $request->validate([
+            'email'    => ['required', 'email'],
+            'code'     => ['required', 'string', 'size:6'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $email = strtolower(trim($request->input('email')));
+        $code = trim($request->input('code'));
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', $email)
+            ->where('token', $code)
+            ->first();
+
+        if (!$record) {
+            return back()
+                ->withErrors(['code' => 'Invalid 6-digit verification code.'])
+                ->with('otp_sent_email', $email)
+                ->withInput();
+        }
+
+        if (Carbon::parse($record->created_at)->addMinutes(10)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+            return back()->withErrors([
+                'email' => 'Verification code has expired. Please request a new code.',
+            ]);
+        }
+
+        $admin = User::where('email', $email)->first();
+        if (!$admin) {
+            return back()->withErrors(['email' => 'Admin account not found.']);
+        }
+
+        $admin->password = Hash::make($request->input('password'));
+        $admin->failed_login_attempts = 0;
+        $admin->locked_until = null;
+        $admin->save();
+
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        try {
+            ActivityLog::create([
+                'user_id'     => $admin->id,
+                'action'      => 'admin_password_reset',
+                'description' => "Admin {$admin->email} reset password via Email OTP",
+                'ip_address'  => $request->ip(),
+            ]);
+        } catch (\Throwable $e) {}
+
+        return redirect()->route('admin.login')
+            ->with('status', 'Admin password reset successfully! You can now sign in with your new password.');
     }
 }

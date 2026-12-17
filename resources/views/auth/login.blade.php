@@ -77,7 +77,7 @@
                     <input type="checkbox" name="remember" id="remember">
                     <span>Remember me</span>
                 </label>
-                <a href="javascript:void(0)" style="color: var(--primary); text-decoration: none; font-size: 0.82rem;">Forgot password?</a>
+                <a href="{{ route('admin.password.request') }}" style="color: var(--primary); text-decoration: none; font-size: 0.82rem;">Forgot password?</a>
             </div>
 
             <button type="submit" class="btn-primary-auth">

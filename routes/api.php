@@ -85,15 +85,18 @@ Route::post('/support/upload', [\App\Http\Controllers\Api\UserSupportApiControll
 Route::get('/support/unread-count', [\App\Http\Controllers\Api\UserSupportApiController::class, 'getUnreadCount']);
 
 // 🔐 Forgot Password, Email/Phone OTP & Password Reset Flow
+Route::post('/auth/forgot-password', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'sendResetCode']);
 Route::post('/forgot-password', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'sendResetCode']);
 Route::post('/password/forgot', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'sendResetCode']);
 Route::post('/password/send-code', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'sendResetCode']);
 Route::post('/password/email', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'sendResetCode']);
 
+Route::post('/auth/verify-reset-code', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'verifyResetCode']);
 Route::post('/verify-reset-code', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'verifyResetCode']);
 Route::post('/password/verify-code', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'verifyResetCode']);
 Route::post('/password/verify-otp', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'verifyResetCode']);
 
+Route::post('/auth/reset-password', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'resetPassword']);
 Route::post('/reset-password', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'resetPassword']);
 Route::post('/password/reset', [\App\Http\Controllers\Api\PasswordResetApiController::class, 'resetPassword']);
 
