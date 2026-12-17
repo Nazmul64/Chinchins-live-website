@@ -295,7 +295,6 @@ class AuthController extends Controller
         $admin = User::where('email', $email)
             ->where(function ($q) {
                 $q->whereNotNull('role_id')
-                  ->orWhere('is_admin', true)
                   ->orWhere('account_id', '1000000001');
             })
             ->first();
