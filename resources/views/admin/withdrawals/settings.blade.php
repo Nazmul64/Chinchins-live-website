@@ -59,9 +59,9 @@
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="fa-solid fa-coins text-warning"></i></span>
-                                    <input type="number" name="min_withdraw_coins" id="inputMinCoins" class="form-control" value="{{ $config['min_withdraw_coins'] }}" min="1" required style="border-radius: 0 8px 8px 0; font-weight: 600;">
+                                    <input type="number" name="min_withdraw_coins" id="inputMinCoins" class="form-control" value="{{ $config['min_withdraw_coins'] }}" min="100000" required style="border-radius: 0 8px 8px 0; font-weight: 600;">
                                 </div>
-                                <small class="text-muted" id="minBdtHelper">Minimum coins a user must withdraw in one request.</small>
+                                <small class="text-muted" id="minBdtHelper">Minimum 100,000 coins required for withdrawal.</small>
                             </div>
 
                             <!-- Max Coins -->
@@ -71,21 +71,21 @@
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="fa-solid fa-coins text-danger"></i></span>
-                                    <input type="number" name="max_withdraw_coins" id="inputMaxCoins" class="form-control" value="{{ $config['max_withdraw_coins'] }}" min="1" required style="border-radius: 0 8px 8px 0; font-weight: 600;">
+                                    <input type="number" name="max_withdraw_coins" id="inputMaxCoins" class="form-control" value="{{ $config['max_withdraw_coins'] }}" min="0" style="border-radius: 0 8px 8px 0; font-weight: 600;">
                                 </div>
-                                <small class="text-muted" id="maxBdtHelper">Maximum coins allowed per single withdrawal request.</small>
+                                <small class="text-muted" id="maxBdtHelper">Set 0 for Unlimited (users can withdraw any amount ≥ 100,000 coins).</small>
                             </div>
 
-                            <!-- User Commission Percent -->
+                            <!-- Withdraw Commission Percent -->
                             <div class="col-12 col-md-6">
                                 <label class="form-label fw-bold text-dark" style="font-size: 13px;">
-                                    <i class="fa-solid fa-user text-purple me-1" style="color: #8b5cf6;"></i> User Withdrawal Commission (%)
+                                    <i class="fa-solid fa-percent text-purple me-1" style="color: #8b5cf6;"></i> Withdraw Commission (%)
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light" style="font-weight: bold; color: #8b5cf6;">%</span>
                                     <input type="number" step="0.1" name="commission_percent" id="inputCommission" class="form-control" value="{{ $config['commission_percent'] }}" min="0" max="100" required style="border-radius: 0 8px 8px 0; font-weight: 600;">
                                 </div>
-                                <small class="text-muted">Deducted from regular user cashouts (set to 0% for no fee).</small>
+                                <small class="text-muted">Admin profit percentage deducted on every customer withdrawal.</small>
                             </div>
 
                             <!-- Seller / Reseller Commission Percent -->

@@ -19,7 +19,7 @@ class AgoraDriver implements CallingDriverInterface
     {
         $setting = StreamingSetting::getSettings();
 
-        $appId = $setting->agora_app_id ?: env('AGORA_APP_ID', config('services.agora.app_id', 'c13c72df342d4a1386da678ba4c95f13'));
+        $appId = $setting->agora_app_id ?: env('AGORA_APP_ID', config('services.agora.app_id', '055d57db64394a149625cd4efbb0ebfc'));
         $appCert = $setting->agora_app_certificate ?: env('AGORA_APP_CERTIFICATE', config('services.agora.app_certificate', ''));
         $expireSeconds = (int) ($setting->token_expire_seconds ?: 86400); // 24-hour default
         $uid = (int) ($options['uid'] ?? ($user ? $user->id : mt_rand(100000, 999999)));
@@ -105,7 +105,7 @@ class AgoraDriver implements CallingDriverInterface
     public function refreshToken(string $channelName, int|string $uid, string $role = 'publisher'): array
     {
         $setting = StreamingSetting::getSettings();
-        $appId = $setting->agora_app_id ?: env('AGORA_APP_ID', config('services.agora.app_id', 'c13c72df342d4a1386da678ba4c95f13'));
+        $appId = $setting->agora_app_id ?: env('AGORA_APP_ID', config('services.agora.app_id', '055d57db64394a149625cd4efbb0ebfc'));
         $appCert = $setting->agora_app_certificate ?: env('AGORA_APP_CERTIFICATE', config('services.agora.app_certificate', ''));
         $expireSeconds = (int) ($setting->token_expire_seconds ?: 86400);
 

@@ -928,10 +928,9 @@ Route::prefix('messages')->group(function () {
 });
 
 Route::prefix('chat')->group(function () {
-    Route::get('/conversations', [\App\Http\Controllers\Api\ChatController::class, 'getConversations']);
-    Route::get('/messages/{conversationId}', [\App\Http\Controllers\Api\ChatController::class, 'getMessages']);
-    Route::post('/send-message', [\App\Http\Controllers\Api\ChatController::class, 'sendMessage']);
-    Route::post('/send', [\App\Http\Controllers\Api\ChatController::class, 'sendMessage']);
+    Route::get('/conversations', [\App\Http\Controllers\Api\MessageApiController::class, 'getConversations']);
+    Route::post('/send-message', [\App\Http\Controllers\Api\MessageApiController::class, 'sendMessage']);
+    Route::post('/send', [\App\Http\Controllers\Api\MessageApiController::class, 'sendMessage']);
     
     // Additional Chat & Profile features
     Route::match(['get', 'post'], '/check-permission', [\App\Http\Controllers\Api\MessageApiController::class, 'checkPermission']);
@@ -1344,7 +1343,6 @@ Route::prefix('v1')->group(function () {
 // Non-versioned fallback aliases
 Route::get('/users/discovery', [\App\Http\Controllers\Api\UserDiscoveryController::class, 'index']);
 Route::post('/conversations/direct', [\App\Http\Controllers\Api\MessagingApiController::class, 'getOrCreateDirect']);
-Route::post('/messages/send', [\App\Http\Controllers\Api\MessagingApiController::class, 'sendMessage']);
 Route::get('/conversations/{id}/messages', [\App\Http\Controllers\Api\MessagingApiController::class, 'getMessages']);
 
 // ==========================================

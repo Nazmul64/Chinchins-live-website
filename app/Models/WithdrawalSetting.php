@@ -23,14 +23,14 @@ class WithdrawalSetting extends Model
     {
         return [
             'is_withdraw_enabled' => '1',
-            'min_withdraw_coins' => '1000',
-            'max_withdraw_coins' => '100000',
+            'min_withdraw_coins' => '100000',
+            'max_withdraw_coins' => '0', // 0 = Unlimited above 100,000 coins
             'commission_percent' => '5.00',
             'seller_commission_percent' => '2.50',
             'rate_coins' => '100', // e.g. 100 Coins = 10 BDT (i.e. 10 Coins = 1 BDT)
             'rate_bdt' => '10.00',
             'rate_per_bdt' => '10.00', // Calculated: rate_coins / rate_bdt
-            'notice' => 'Withdrawals are processed manually via bKash, Nagad, and Rocket within 1-24 hours. A standard platform commission applies on all cash outs.',
+            'notice' => 'Minimum withdrawal is 100,000 Coins (no upper limit). Requests stay Pending until Admin approves, after which coins are deducted and payout is sent manually to your number.',
         ];
     }
 
@@ -91,18 +91,23 @@ class WithdrawalSetting extends Model
             $rateCoins = (int) ($merged['rate_coins'] ?? 100);
             $rateBdt = (float) ($merged['rate_bdt'] ?? 10.00);
             $ratePerBdt = $rateBdt > 0 ? round($rateCoins / $rateBdt, 2) : 10.00;
+            $minWithdrawCoins = max(100000, (int) ($merged['min_withdraw_coins'] ?? 100000));
+            $maxWithdrawCoins = (int) ($merged['max_withdraw_coins'] ?? 0);
+            if ($maxWithdrawCoins > 0 && $maxWithdrawCoins <= $minWithdrawCoins) {
+                $maxWithdrawCoins = 0; // Treat legacy 100k cap as Unlimited
+            }
 
             return [
                 'is_withdraw_enabled' => (bool) ($merged['is_withdraw_enabled'] ?? '1'),
-                'min_withdraw_coins' => (int) ($merged['min_withdraw_coins'] ?? 1000),
-                'max_withdraw_coins' => (int) ($merged['max_withdraw_coins'] ?? 100000),
+                'min_withdraw_coins' => $minWithdrawCoins,
+                'max_withdraw_coins' => $maxWithdrawCoins,
                 'commission_percent' => (float) ($merged['commission_percent'] ?? 5.00),
                 'seller_commission_percent' => (float) ($merged['seller_commission_percent'] ?? 2.50),
                 'rate_coins' => $rateCoins,
                 'rate_bdt' => $rateBdt,
                 'rate_per_bdt' => $ratePerBdt,
-                'min_withdraw_bdt' => round(((int) ($merged['min_withdraw_coins'] ?? 1000)) / ($ratePerBdt ?: 10), 2),
-                'max_withdraw_bdt' => round(((int) ($merged['max_withdraw_coins'] ?? 100000)) / ($ratePerBdt ?: 10), 2),
+                'min_withdraw_bdt' => round($minWithdrawCoins / ($ratePerBdt ?: 10), 2),
+                'max_withdraw_bdt' => $maxWithdrawCoins > 0 ? round($maxWithdrawCoins / ($ratePerBdt ?: 10), 2) : 0,
                 'notice' => $merged['notice'] ?? '',
                 'rate_text' => "{$rateCoins} Coins = ৳" . number_format($rateBdt, 2) . " BDT (1 BDT = {$ratePerBdt} Coins)",
             ];

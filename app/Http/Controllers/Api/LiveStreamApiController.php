@@ -338,7 +338,7 @@ class LiveStreamApiController extends Controller
 
         $appId = $sessionTokenData['agora_app_id'] 
               ?? $sessionTokenData['app_id'] 
-              ?? config('services.agora.app_id', env('AGORA_APP_ID', 'c13c72df342d4a1386da678ba4c95f13'));
+              ?? config('services.agora.app_id', env('AGORA_APP_ID', '055d57db64394a149625cd4efbb0ebfc'));
 
         $liveStream = LiveStream::create([
             'host_id'               => $host->id,
@@ -665,7 +665,7 @@ class LiveStreamApiController extends Controller
 
         $appId = $sessionTokenData['agora_app_id'] 
               ?? $sessionTokenData['app_id'] 
-              ?? config('services.agora.app_id', env('AGORA_APP_ID', 'c13c72df342d4a1386da678ba4c95f13'));
+              ?? config('services.agora.app_id', env('AGORA_APP_ID', '055d57db64394a149625cd4efbb0ebfc'));
 
         $livekitViewerToken = $this->generateLiveKitJwt($viewer, $stream->channel_name, false);
 

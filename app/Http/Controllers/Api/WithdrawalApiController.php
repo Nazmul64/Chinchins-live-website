@@ -220,7 +220,7 @@ class WithdrawalApiController extends Controller
 
         $userBalanceData = null;
         if ($user) {
-            $coins = (int) $user->coins;
+            $coins = max((int) $user->beans_balance, (int) $user->coins);
             $ratePerBdt = $config['rate_per_bdt'] > 0 ? $config['rate_per_bdt'] : 10.00;
             $estimatedGrossBdt = round($coins / $ratePerBdt, 2);
             $commissionPercent = $config['commission_percent'];
@@ -348,17 +348,18 @@ class WithdrawalApiController extends Controller
             $errorMessage = 'Withdrawal system is currently disabled by administrator.';
         } elseif ($coins < $config['min_withdraw_coins']) {
             $isValid = false;
-            $errorMessage = "Minimum withdrawal is {$config['min_withdraw_coins']} Coins.";
-        } elseif ($coins > $config['max_withdraw_coins']) {
+            $errorMessage = "Minimum withdrawal is " . number_format($config['min_withdraw_coins']) . " Coins.";
+        } elseif ($config['max_withdraw_coins'] > 0 && $coins > $config['max_withdraw_coins']) {
             $isValid = false;
-            $errorMessage = "Maximum withdrawal is {$config['max_withdraw_coins']} Coins.";
+            $errorMessage = "Maximum withdrawal is " . number_format($config['max_withdraw_coins']) . " Coins.";
         }
 
         // Check user balance if provided
         $user = $this->resolveUser($request);
-        if ($user && $user->coins < $coins) {
+        $userBalance = $user ? max((int) $user->beans_balance, (int) $user->coins) : 0;
+        if ($user && $userBalance < $coins) {
             $isValid = false;
-            $errorMessage = "Insufficient coin balance. You currently have {$user->coins} coins.";
+            $errorMessage = "Insufficient coin balance. You currently have " . number_format($userBalance) . " coins.";
         }
 
         return response()->json([
@@ -430,31 +431,41 @@ class WithdrawalApiController extends Controller
             ], 422);
         }
 
-        // 4. Validate Minimum & Maximum Limit
-        if ($amountBeans < $config['min_withdraw_coins']) {
+        // 4. Validate Minimum Limit (100,000 Coins minimum, unlimited above if max_withdraw_coins == 0)
+        $minWithdraw = max(100000, (int) ($config['min_withdraw_coins'] ?? 100000));
+        if ($amountBeans < $minWithdraw) {
             return response()->json([
                 'status'  => false,
-                'message' => "Minimum withdrawal limit is {$config['min_withdraw_coins']} Beans (৳" . number_format($config['min_withdraw_bdt'], 2) . ").",
+                'message' => "Minimum withdrawal limit is " . number_format($minWithdraw) . " Coins (৳" . number_format($config['min_withdraw_bdt'], 2) . ").",
             ], 422);
         }
 
-        if ($amountBeans > $config['max_withdraw_coins']) {
+        if (($config['max_withdraw_coins'] ?? 0) > 0 && $amountBeans > $config['max_withdraw_coins']) {
             return response()->json([
                 'status'  => false,
-                'message' => "Maximum withdrawal limit is {$config['max_withdraw_coins']} Beans (৳" . number_format($config['max_withdraw_bdt'], 2) . ").",
+                'message' => "Maximum withdrawal limit is " . number_format($config['max_withdraw_coins']) . " Coins (৳" . number_format($config['max_withdraw_bdt'], 2) . ").",
             ], 422);
         }
 
-        // 5. Validate User Beans Balance
-        $currentBeans = $user->beans_balance;
-        if ($currentBeans < $amountBeans) {
+        // 5. Validate User Balance (accounting for already-pending unheld withdrawal requests)
+        $currentBeans = max((int) $user->beans_balance, (int) $user->coins);
+        $pendingUnheldCoins = (int) WithdrawRequest::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->where('is_held', false)
+            ->sum('coins');
+        $availableForWithdraw = max(0, $currentBeans - $pendingUnheldCoins);
+
+        if ($availableForWithdraw < $amountBeans) {
             return response()->json([
                 'status'  => false,
-                'message' => "Insufficient beans balance. Your current balance is " . number_format($currentBeans) . " beans, but requested " . number_format($amountBeans) . " beans.",
+                'message' => $pendingUnheldCoins > 0
+                    ? "Insufficient available balance. You have " . number_format($currentBeans) . " coins (" . number_format($pendingUnheldCoins) . " coins already in pending withdrawal requests)."
+                    : "Insufficient coin balance. Your current balance is " . number_format($currentBeans) . " coins, but requested " . number_format($amountBeans) . " coins.",
                 'data'    => [
                     'current_beans'   => $currentBeans,
+                    'pending_coins'   => $pendingUnheldCoins,
                     'requested_beans' => $amountBeans,
-                    'shortfall'       => $amountBeans - $currentBeans,
+                    'shortfall'       => $amountBeans - $availableForWithdraw,
                 ],
             ], 422);
         }
@@ -486,22 +497,7 @@ class WithdrawalApiController extends Controller
         $commissionAmount = round($grossAmount * ($commissionPercent / 100), 2);
         $netPayableAmount = round($grossAmount - $commissionAmount, 2);
 
-        // 8. Escrow / Lock user's beans balance immediately
-        $locked = $user->deductBeans(
-            $amountBeans,
-            'withdraw_hold',
-            "Held {$amountBeans} Beans for withdrawal to {$methodName} ({$accountNum})",
-            "withdraw_pending_" . time()
-        );
-
-        if (!$locked) {
-            return response()->json([
-                'status'  => false,
-                'message' => 'Unable to lock beans balance for withdrawal. Please try again.',
-            ], 422);
-        }
-
-        // 9. Create Withdrawal Request (Status: pending, is_held: true)
+        // 8. Create Withdrawal Request in Pending state (coins are deducted when Admin approves)
         $withdraw = WithdrawRequest::create([
             'user_id'             => $user->id,
             'payment_method_id'   => $paymentMethod?->id,
@@ -516,18 +512,18 @@ class WithdrawalApiController extends Controller
             'account_type'        => $accountType,
             'user_note'           => $userNote,
             'status'              => 'pending',
-            'is_held'             => true,
+            'is_held'             => false,
         ]);
 
         return response()->json([
             'status'  => true,
             'success' => true,
-            'message' => 'Withdrawal request submitted successfully! Your beans have been held in escrow and sent to admin for payout approval.',
+            'message' => 'Withdrawal request submitted! Status is Pending — coins will be deducted once Admin approves and sends your payout.',
             'data'    => [
                 'withdraw_id'                  => $withdraw->id,
                 'amount_beans'                 => $withdraw->coins,
                 'coins'                        => $withdraw->coins,
-                'formatted_beans'              => number_format($withdraw->coins) . ' Beans',
+                'formatted_beans'              => number_format($withdraw->coins) . ' Coins',
                 'gross_amount'                 => (float) $withdraw->gross_amount,
                 'formatted_gross_amount'       => '৳' . number_format($withdraw->gross_amount, 2),
                 'commission_percent'           => (float) $withdraw->commission_percent,
@@ -539,8 +535,8 @@ class WithdrawalApiController extends Controller
                 'account_number'               => $withdraw->account_number,
                 'account_type'                 => $withdraw->account_type,
                 'status'                       => $withdraw->status,
-                'is_held'                      => true,
-                'remaining_beans_balance'      => $user->beans_balance,
+                'is_held'                      => false,
+                'remaining_beans_balance'      => $currentBeans,
                 'created_at'                   => $withdraw->created_at->toIso8601String(),
             ],
         ], 201);

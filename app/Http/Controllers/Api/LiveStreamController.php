@@ -110,14 +110,32 @@ class LiveStreamController extends Controller
                 ->first();
         }
 
-        if (!$stream) {
-            $stream = LiveStream::whereIn('status', ['live', 'active'])->latest()->first();
-        }
-
         $roomName = $stream ? $stream->channel_name : ($rawRoom ?: 'live_' . $user->id);
 
-        // রোল চেক: হোস্ট এবং কো-হোস্টের জন্য ক্যান-পাবলিশ ট্রু হবে
-        $canPublish = in_array($role, ['host', 'co_host', 'publisher', 'guest']);
+        // রোল চেক: শুধুমাত্র প্রকৃত হোস্ট বা অ্যাকসেপ্টেড কো-হোস্টের জন্য canPublish=true হবে
+        $wantsPublish = in_array($role, ['host', 'co_host', 'publisher', 'guest'], true);
+        $canPublish = false;
+        if ($wantsPublish) {
+            if (!$stream) {
+                $canPublish = true;
+            } elseif ((int) $stream->host_id === (int) $user->id) {
+                $canPublish = true;
+            } else {
+                $isApprovedCoHost = LiveStreamRequest::where('live_stream_id', $stream->id)
+                        ->where('user_id', $user->id)
+                        ->where('status', 'accepted')
+                        ->exists()
+                    || LiveJoinRequest::where('live_stream_id', $stream->id)
+                        ->where('user_id', $user->id)
+                        ->where('status', 'accepted')
+                        ->exists()
+                    || LiveParticipant::where('live_stream_id', $stream->id)
+                        ->where('user_id', $user->id)
+                        ->whereIn('role', ['host', 'co_host', 'guest'])
+                        ->exists();
+                $canPublish = $isApprovedCoHost;
+            }
+        }
 
         // .env থেকে ক্রেডেনশিয়াল রিড
         $apiKey = config('services.livekit.api_key', env('LIVEKIT_API_KEY'));

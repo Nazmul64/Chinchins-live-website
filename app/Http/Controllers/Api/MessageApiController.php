@@ -105,142 +105,172 @@ class MessageApiController extends Controller
         $conversations = [];
         $totalUnreadCount = 0;
 
-        foreach ($contactIds as $contactId) {
-            $contact = User::find($contactId);
-            if (!$contact) continue;
+        if ($contactIds->isNotEmpty()) {
+            $contactIdArr = $contactIds->all();
 
-            // Fetch latest message across models
-            $lastChat = ChatMessage::where(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $user->id)->where('receiver_id', $contactId);
-            })->orWhere(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $contactId)->where('receiver_id', $user->id);
-            })->latest('created_at')->first();
+            // Batch-load all contacts & active live streams in 2 queries (eliminates N+1)
+            $contactsMap = User::whereIn('id', $contactIdArr)->get()->keyBy('id');
+            $activeLivesMap = \App\Models\LiveStream::whereIn('host_id', $contactIdArr)
+                ->whereIn('status', ['live', 'active'])
+                ->orderByDesc('id')
+                ->get()
+                ->unique('host_id')
+                ->keyBy('host_id');
 
-            $lastMsg = \App\Models\Message::where(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $user->id)->where('receiver_id', $contactId);
-            })->orWhere(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $contactId)->where('receiver_id', $user->id);
-            })->latest('created_at')->first();
-
-            $lastDirect = \App\Models\DirectMessage::where(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $user->id)->where('receiver_id', $contactId);
-            })->orWhere(function ($q) use ($user, $contactId) {
-                $q->where('sender_id', $contactId)->where('receiver_id', $user->id);
-            })->latest('created_at')->first();
-
-            // Pick the newest message
-            $candidates = array_filter([$lastChat, $lastMsg, $lastDirect]);
-            if (empty($candidates)) continue;
-
-            usort($candidates, fn($a, $b) => $b->created_at <=> $a->created_at);
-            $lastMessage = $candidates[0];
-
-            $unreadCountChat = ChatMessage::where('sender_id', $contactId)
+            // Batch-load unread counts per sender in 3 grouped queries
+            $unreadChatMap = ChatMessage::whereIn('sender_id', $contactIdArr)
                 ->where('receiver_id', $user->id)
                 ->where('is_read', false)
-                ->count();
-            $unreadCountMsg = \App\Models\Message::where('sender_id', $contactId)
+                ->selectRaw('sender_id, COUNT(*) as cnt')
+                ->groupBy('sender_id')
+                ->pluck('cnt', 'sender_id');
+
+            $unreadMsgMap = \App\Models\Message::whereIn('sender_id', $contactIdArr)
                 ->where('receiver_id', $user->id)
                 ->where('is_read', false)
-                ->count();
-            $unreadCountDirect = \App\Models\DirectMessage::where('sender_id', $contactId)
+                ->selectRaw('sender_id, COUNT(*) as cnt')
+                ->groupBy('sender_id')
+                ->pluck('cnt', 'sender_id');
+
+            $unreadDirectMap = \App\Models\DirectMessage::whereIn('sender_id', $contactIdArr)
                 ->where('receiver_id', $user->id)
                 ->where('is_read', false)
-                ->count();
+                ->selectRaw('sender_id, COUNT(*) as cnt')
+                ->groupBy('sender_id')
+                ->pluck('cnt', 'sender_id');
 
-            $unreadCount = max($unreadCountChat, $unreadCountMsg, $unreadCountDirect);
-            $totalUnreadCount += $unreadCount;
-
-            $preview = 'Start chatting';
-            $previewType = 'text';
-            $timestamp = 'Recently';
-
-            if ($lastMessage) {
-                $previewType = $lastMessage->type ?? 'text';
-                if ($previewType === 'video_call') {
-                    $preview = '[Video Call]';
-                } elseif ($previewType === 'audio_call') {
-                    $preview = '[Audio Call]';
-                } elseif ($previewType === 'image' || $previewType === 'profile_picture') {
-                    $preview = '[Image]';
-                } elseif ($previewType === 'voice') {
-                    $preview = '[Voice Note]';
-                } elseif ($previewType === 'emoji') {
-                    $preview = $lastMessage->message ?: '😊';
-                } else {
-                    $preview = $lastMessage->message ?: 'Message';
-                }
-
-                $createdAt = $lastMessage->created_at ?: now();
-                if ($createdAt->isToday()) {
-                    $diffMins = (int) round($createdAt->diffInMinutes(now()));
-                    if ($diffMins <= 1) {
-                        $timestamp = 'Just now';
-                    } elseif ($diffMins < 60) {
-                        $timestamp = "{$diffMins} mins ago";
-                    } else {
-                        $timestamp = $createdAt->format('H:i');
+            // Batch-load latest messages for this user across the 3 tables in 3 queries
+            $latestByPartner = [];
+            $collectLatest = function ($rows) use (&$latestByPartner, $user) {
+                foreach ($rows as $row) {
+                    $partnerId = ((int) $row->sender_id === (int) $user->id) ? (int) $row->receiver_id : (int) $row->sender_id;
+                    if (!isset($latestByPartner[$partnerId]) || ($row->created_at && (!$latestByPartner[$partnerId]->created_at || $row->created_at > $latestByPartner[$partnerId]->created_at))) {
+                        $latestByPartner[$partnerId] = $row;
                     }
-                } elseif ($createdAt->isYesterday()) {
-                    $timestamp = 'Yesterday';
-                } else {
-                    $timestamp = $createdAt->format('M d');
                 }
+            };
+
+            $collectLatest(
+                ChatMessage::where(function ($q) use ($user) {
+                    $q->where('sender_id', $user->id)->orWhere('receiver_id', $user->id);
+                })->orderByDesc('created_at')->limit(500)->get()
+            );
+            $collectLatest(
+                \App\Models\Message::where(function ($q) use ($user) {
+                    $q->where('sender_id', $user->id)->orWhere('receiver_id', $user->id);
+                })->orderByDesc('created_at')->limit(500)->get()
+            );
+            $collectLatest(
+                \App\Models\DirectMessage::where(function ($q) use ($user) {
+                    $q->where('sender_id', $user->id)->orWhere('receiver_id', $user->id);
+                })->orderByDesc('created_at')->limit(500)->get()
+            );
+
+            foreach ($contactIdArr as $contactId) {
+                $contact = $contactsMap->get($contactId);
+                if (!$contact) continue;
+
+                $lastMessage = $latestByPartner[(int) $contactId] ?? null;
+                if (!$lastMessage) continue;
+
+                $unreadCount = (int) max(
+                    $unreadChatMap[$contactId] ?? 0,
+                    $unreadMsgMap[$contactId] ?? 0,
+                    $unreadDirectMap[$contactId] ?? 0
+                );
+                $totalUnreadCount += $unreadCount;
+
+                $preview = 'Start chatting';
+                $previewType = 'text';
+                $timestamp = 'Recently';
+
+                if ($lastMessage) {
+                    $previewType = $lastMessage->type ?? 'text';
+                    if ($previewType === 'video_call') {
+                        $preview = '[Video Call]';
+                    } elseif ($previewType === 'audio_call') {
+                        $preview = '[Audio Call]';
+                    } elseif ($previewType === 'image' || $previewType === 'profile_picture') {
+                        $preview = '[Image]';
+                    } elseif ($previewType === 'voice') {
+                        $preview = '[Voice Note]';
+                    } elseif ($previewType === 'emoji') {
+                        $preview = $lastMessage->message ?: '😊';
+                    } else {
+                        $preview = $lastMessage->message ?: 'Message';
+                    }
+
+                    $createdAt = $lastMessage->created_at ?: now();
+                    if ($createdAt->isToday()) {
+                        $diffMins = (int) round($createdAt->diffInMinutes(now()));
+                        if ($diffMins <= 1) {
+                            $timestamp = 'Just now';
+                        } elseif ($diffMins < 60) {
+                            $timestamp = "{$diffMins} mins ago";
+                        } else {
+                            $timestamp = $createdAt->format('H:i');
+                        }
+                    } elseif ($createdAt->isYesterday()) {
+                        $timestamp = 'Yesterday';
+                    } else {
+                        $timestamp = $createdAt->format('M d');
+                    }
+                }
+
+                $activeLive = $activeLivesMap->get($contact->id);
+                $isLive = !empty($activeLive);
+                $liveRoom = $activeLive ? $activeLive->channel_name : null;
+                $liveToken = ($isLive && $liveRoom) ? \App\Services\LiveKitService::generateFastToken($contact, $liveRoom, false) : null;
+
+                $diffMins = $lastMessage && $lastMessage->created_at ? (int) round($lastMessage->created_at->diffInMinutes(now())) : 0;
+                $partnerInfo = [
+                    'id'           => $contact->id,
+                    'account_id'   => $contact->account_id,
+                    'name'         => $contact->display_name ?? $contact->name ?? 'User',
+                    'display_name' => $contact->display_name ?? $contact->name ?? 'User',
+                    'avatar'       => $contact->avatar_url,
+                    'avatar_url'   => $contact->avatar_url,
+                    'gender'       => $contact->gender ?: 'female',
+                    'level'        => $contact->level ?: 'Lv1',
+                    'is_online'    => (bool) $contact->is_online,
+                    'is_busy'      => (bool) $contact->is_busy,
+                    'is_live'      => $isLive,
+                    'live_room'    => $liveRoom,
+                    'live_room_id' => $liveRoom,
+                    'live_token'   => $liveToken,
+                ];
+
+                $conversations[] = [
+                    'user_id'         => $contact->id,
+                    'account_id'      => $contact->account_id,
+                    'name'            => $contact->display_name ?? $contact->name,
+                    'display_name'    => $contact->display_name ?? $contact->name,
+                    'avatar_url'      => $contact->avatar_url,
+                    'avatar'          => $contact->avatar_url,
+                    'user'            => $partnerInfo,
+                    'partner'         => $partnerInfo,
+                    'is_online'       => (bool) $contact->is_online,
+                    'is_busy'         => (bool) $contact->is_busy,
+                    'is_live'         => $isLive,
+                    'live_room'       => $liveRoom,
+                    'live_room_id'    => $liveRoom,
+                    'live_token'      => $liveToken,
+                    'unread_count'    => $unreadCount,
+                    'last_message'    => [
+                        'text'            => $preview,
+                        'message'         => $preview,
+                        'type'            => $previewType,
+                        'time'            => $timestamp,
+                        'time_formatted'  => $timestamp,
+                        'time_ago'        => $timestamp,
+                        'minutes_ago'     => $diffMins,
+                        'media_url'       => $lastMessage ? ($lastMessage->media_url ?? $lastMessage->attachment_path ?? null) : null,
+                        'created_at'      => $lastMessage && $lastMessage->created_at ? $lastMessage->created_at->toIso8601String() : null,
+                    ],
+                    'last_message_at' => $lastMessage && $lastMessage->created_at ? $lastMessage->created_at->toIso8601String() : null,
+                    'video_call_rate' => (int) ($contact->video_call_rate ?: 100),
+                ];
             }
-
-            $activeLive = \App\Models\LiveStream::where('host_id', $contact->id)->whereIn('status', ['live', 'active'])->latest()->first();
-            $isLive = !empty($activeLive);
-            $liveRoom = $activeLive ? $activeLive->channel_name : null;
-            $liveToken = ($isLive && $liveRoom) ? \App\Services\LiveKitService::generateFastToken($contact, $liveRoom, false) : null;
-
-            $diffMins = $lastMessage ? (int) round($lastMessage->created_at->diffInMinutes(now())) : 0;
-            $partnerInfo = [
-                'id'           => $contact->id,
-                'account_id'   => $contact->account_id,
-                'name'         => $contact->display_name ?? $contact->name ?? 'User',
-                'display_name' => $contact->display_name ?? $contact->name ?? 'User',
-                'avatar'       => $contact->avatar_url,
-                'avatar_url'   => $contact->avatar_url,
-                'gender'       => $contact->gender ?: 'female',
-                'level'        => $contact->level ?: 'Lv1',
-                'is_online'    => (bool) $contact->is_online,
-                'is_busy'      => (bool) $contact->is_busy,
-                'is_live'      => $isLive,
-                'live_room'    => $liveRoom,
-                'live_room_id' => $liveRoom,
-                'live_token'   => $liveToken,
-            ];
-
-            $conversations[] = [
-                'user_id'         => $contact->id,
-                'account_id'      => $contact->account_id,
-                'name'            => $contact->display_name ?? $contact->name,
-                'display_name'    => $contact->display_name ?? $contact->name,
-                'avatar_url'      => $contact->avatar_url,
-                'avatar'          => $contact->avatar_url,
-                'user'            => $partnerInfo,
-                'partner'         => $partnerInfo,
-                'is_online'       => (bool) $contact->is_online,
-                'is_busy'         => (bool) $contact->is_busy,
-                'is_live'         => $isLive,
-                'live_room'       => $liveRoom,
-                'live_room_id'    => $liveRoom,
-                'live_token'      => $liveToken,
-                'unread_count'    => $unreadCount,
-                'last_message'    => [
-                    'text'            => $preview,
-                    'message'         => $preview,
-                    'type'            => $previewType,
-                    'time'            => $timestamp,
-                    'time_formatted'  => $timestamp,
-                    'time_ago'        => $timestamp,
-                    'minutes_ago'     => $diffMins,
-                    'media_url'       => $lastMessage ? ($lastMessage->media_url ?? $lastMessage->attachment_path ?? null) : null,
-                    'created_at'      => $lastMessage ? $lastMessage->created_at->toIso8601String() : null,
-                ],
-                'last_message_at' => $lastMessage ? $lastMessage->created_at->toIso8601String() : null,
-                'video_call_rate' => (int) ($contact->video_call_rate ?: 100),
-            ];
         }
 
         // Sort by latest message date descending (latest on top)

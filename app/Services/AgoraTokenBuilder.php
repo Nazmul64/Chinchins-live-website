@@ -81,45 +81,49 @@ class AgoraTokenBuilder
             $privilegeExpireTs = $now + 86400; // 24 hours validity
         }
 
-        $salt = (int) mt_rand(1, 99999999);
+        // Official Agora AccessToken 006 spec: numeric UID 0 is represented as empty string
+        if ($uidStr === '0') {
+            $uidStr = '';
+        }
 
-        // Build privilege map
+        $salt = (int) mt_rand(1, 99999999);
+        $ts = $now + 86400;
+
+        // Build privilege map (sorted by key)
         $privileges = [
             self::PRIVILEGE_JOIN_CHANNEL => $privilegeExpireTs,
         ];
 
-        if ($role === self::ROLE_PUBLISHER || $role === self::ROLE_ATTENDEE) {
+        if ($role === self::ROLE_PUBLISHER || $role === self::ROLE_ATTENDEE || $role === self::ROLE_ADMIN) {
             $privileges[self::PRIVILEGE_PUBLISH_AUDIO_STREAM] = $privilegeExpireTs;
             $privileges[self::PRIVILEGE_PUBLISH_VIDEO_STREAM] = $privilegeExpireTs;
             $privileges[self::PRIVILEGE_PUBLISH_DATA_STREAM] = $privilegeExpireTs;
-        } elseif ($role === self::ROLE_SUBSCRIBER) {
-            $privileges[self::PRIVILEGE_PUBLISH_AUDIO_STREAM] = 0;
-            $privileges[self::PRIVILEGE_PUBLISH_VIDEO_STREAM] = 0;
-            $privileges[self::PRIVILEGE_PUBLISH_DATA_STREAM] = 0;
         }
+        ksort($privileges);
 
-        // 1. Pack message content with salt, timestamp and privileges
+        // 1. Pack message content: salt (uint32 LE), ts (uint32 LE), privilege count (uint16 LE), entries
         $msgBuf = pack("V", $salt);
-        $msgBuf .= pack("V", $now);
+        $msgBuf .= pack("V", $ts);
         $msgBuf .= pack("v", count($privileges));
         foreach ($privileges as $k => $v) {
             $msgBuf .= pack("v", (int) $k);
             $msgBuf .= pack("V", (int) $v);
         }
 
-        // 2. Sign HMAC-SHA256 signature
-        $signatureContent = pack("a*", $appId) . pack("a*", $channelName) . pack("a*", $uidStr) . $msgBuf;
+        // 2. Sign HMAC-SHA256 signature over (appId + channelName + uidStr + msgBuf)
+        $signatureContent = $appId . $channelName . $uidStr . $msgBuf;
         $signature = hash_hmac('sha256', $signatureContent, $appCertificate, true);
 
-        // 3. Pack full AccessToken006 binary body
-        $version = "006";
-        $body = pack("a*", $version)
-            . self::packString($appId)
-            . self::packString($channelName)
-            . self::packString($uidStr)
-            . self::packString($signature)
+        // 3. Official Agora AccessToken 006 binary content:
+        //    packString(signature) + uint32(crc32(channelName)) + uint32(crc32(uidStr)) + packString(msgBuf)
+        $crcChannel = crc32($channelName) & 0xffffffff;
+        $crcUid = crc32($uidStr) & 0xffffffff;
+
+        $content = self::packString($signature)
+            . pack("V", $crcChannel)
+            . pack("V", $crcUid)
             . self::packString($msgBuf);
 
-        return $version . base64_encode($body);
+        return "006" . $appId . base64_encode($content);
     }
 }

@@ -55,7 +55,6 @@ class CallIncoming implements ShouldBroadcastNow
         $channels = [];
         if ($this->receiverId > 0) {
             $channels[] = new PrivateChannel('user.' . $this->receiverId);
-            $channels[] = new PrivateChannel('private-user.' . $this->receiverId);
             $channels[] = new Channel('user.' . $this->receiverId);
         }
         return $channels;

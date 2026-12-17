@@ -893,6 +893,14 @@ class CallController extends Controller
             'room_name'             => $roomName,
             'call_type'             => $callType,
             'token'                 => $receiverToken,
+            'agora_token'           => $isAgora ? $receiverToken : null,
+            'agora_app_id'          => $isAgora ? $agoraAppId : null,
+            'agora_uid'             => $isAgora ? $receiverUid : null,
+            'uid'                   => $isAgora ? $receiverUid : null,
+            'is_temp_token'         => $agoraIsTempToken,
+            'driver'                => $isAgora ? 'agora' : 'vps_webrtc',
+            'active_driver'         => $isAgora ? 'agora' : 'vps_webrtc',
+            'is_agora'              => $isAgora,
             'livekit_url'           => config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit')),
             'status'                => 'ringing',
             'caller_id'             => $caller->id,
@@ -1004,10 +1012,25 @@ class CallController extends Controller
             ], 400);
         }
 
+        if ($targetUser->is_locked) {
+            return response()->json([
+                'status'    => false,
+                'success'   => false,
+                'can_call'  => false,
+                'code'      => 'USER_LOCKED',
+                'is_online' => false,
+                'message'   => "{$targetUser->display_name} is currently unavailable.",
+            ], 400);
+        }
+
+        $config = CallSetting::getAllConfig();
         $callType = strtolower($request->input('call_type', 'video'));
-        $requiredCallRate = ($callType === 'audio') ? 60 : (int) ($targetUser->video_call_rate ?: 100);
+        $requiredCallRate = ($callType === 'audio')
+            ? (int) ($config['audio_call_rate_per_minute'] ?? 60)
+            : (int) ($targetUser->video_call_rate ?: ($config['video_call_rate_per_minute'] ?? 100));
         $isCallerFree = $caller->isFreeCaller();
         $isEligibleForFree = $isCallerFree || $caller->isEligibleForFreeCall();
+        $freeDuration = $isEligibleForFree ? (int) ($config['free_call_duration_seconds'] ?? 30) : 0;
 
         $callerBalance = (int) max($caller->coins ?? 0, $caller->wallet_balance ?? 0);
 
@@ -1030,9 +1053,26 @@ class CallController extends Controller
                     ?? $request->input('room_name')
                     ?? ('call_' . $callType . '_' . $caller->id . '_' . $targetUser->id . '_' . time());
 
-        // Fast LiveKit Tokens (< 2ms)
-        $callerToken = \App\Services\LiveKitService::generateFastToken($caller, $channelName, true);
-        $receiverToken = \App\Services\LiveKitService::generateFastToken($targetUser, $channelName, true);
+        // Fast RTC Tokens: Respect Admin active_driver (Agora vs LiveKit/WebRTC)
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        $isAgora = $streamingSetting->isAgora();
+        $agoraAppId = $streamingSetting->agora_app_id;
+        $agoraIsTempToken = false;
+        $callerUid = (int) $caller->id;
+        $receiverUid = (int) $targetUser->id;
+
+        if ($isAgora) {
+            $agoraDriver = app(\App\Services\Calling\Drivers\AgoraDriver::class);
+            $callerSession = $agoraDriver->initializeSession($caller, $channelName, $callType, 'publisher', ['uid' => $callerUid]);
+            $receiverSession = $agoraDriver->initializeSession($targetUser, $channelName, $callType, 'publisher', ['uid' => $receiverUid]);
+            $callerToken = $callerSession['token'] ?? '';
+            $receiverToken = $receiverSession['token'] ?? '';
+            $agoraAppId = $callerSession['agora_app_id'] ?? $agoraAppId;
+            $agoraIsTempToken = (bool) ($callerSession['is_temp_token'] ?? false);
+        } else {
+            $callerToken = \App\Services\LiveKitService::generateFastToken($caller, $channelName, true);
+            $receiverToken = \App\Services\LiveKitService::generateFastToken($targetUser, $channelName, true);
+        }
 
         $callerLevel = $caller->level ?: 'Lv.1';
         $callerLevelNum = $caller->level_number ?: 1;
@@ -1064,34 +1104,57 @@ class CallController extends Controller
             'channel_name'          => $channelName,
             'call_type'             => $callType,
             'status'                => 'ringing',
-            'rate_per_minute'       => $callType === 'audio' ? 60 : (int) ($targetUser->video_call_rate ?: 100),
-            'is_free_trial'         => $caller->isFreeCaller() || $caller->isEligibleForFreeCall(),
-            'is_caller_free'        => $caller->isFreeCaller(),
-            'charged_user_id'       => $caller->id,
-            'free_duration_seconds' => ($caller->isFreeCaller() || $caller->isEligibleForFreeCall()) ? 30 : 0,
+            'rate_per_minute'       => $requiredCallRate,
+            'is_free_trial'         => $isEligibleForFree,
+            'is_caller_free'        => $isCallerFree,
+            'charged_user_id'       => $isCallerFree ? $targetUser->id : $caller->id,
+            'free_duration_seconds' => $freeDuration,
         ]);
 
         $callData = [
-            'id'           => $callSession->id,
-            'call_id'      => $callSession->id,
-            'session_id'   => $callSession->id,
-            'call_model_id'=> $callModel->id,
-            'caller'       => $callerPayload,
-            'channel'      => $channelName,
-            'channel_name' => $channelName,
-            'room_name'    => $channelName,
-            'call_type'    => $callType,
-            'token'        => $receiverToken,
-            'livekit_url'  => config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit')),
-            'status'       => 'ringing',
-            'timestamp'    => now()->toIso8601String(),
+            'id'                    => $callSession->id,
+            'call_id'               => $callSession->id,
+            'session_id'            => $callSession->id,
+            'call_model_id'         => $callModel->id,
+            'caller_id'             => $caller->id,
+            'receiver_id'           => $targetUser->id,
+            'caller'                => $callerPayload,
+            'channel'               => $channelName,
+            'channel_name'          => $channelName,
+            'room_name'             => $channelName,
+            'call_type'             => $callType,
+            'rate_per_minute'       => $requiredCallRate,
+            'is_free_trial'         => $isEligibleForFree,
+            'free_duration_seconds' => $freeDuration,
+            'incoming_ringtone_url' => $config['incoming_ringtone_url'] ?? null,
+            'token'                 => $receiverToken,
+            'agora_token'           => $isAgora ? $receiverToken : null,
+            'agora_app_id'          => $isAgora ? $agoraAppId : null,
+            'agora_uid'             => $isAgora ? $receiverUid : null,
+            'uid'                   => $isAgora ? $receiverUid : null,
+            'is_temp_token'         => $agoraIsTempToken,
+            'driver'                => $isAgora ? 'agora' : 'vps_webrtc',
+            'active_driver'         => $isAgora ? 'agora' : 'vps_webrtc',
+            'is_agora'              => $isAgora,
+            'livekit_url'           => config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit')),
+            'status'                => 'ringing',
+            'timestamp'             => now()->toIso8601String(),
         ];
 
-        // 3. Instant Socket Broadcast (Redis Reverb)
+        // 3. Instant Socket Broadcast (Redis Reverb) & CallSignal record
         try {
             broadcast(new \App\Events\IncomingCallEvent($targetUser->id, $callData))->toOthers();
             broadcast(new \App\Events\IncomingPrivateCallEvent($targetUser->id, $callData))->toOthers();
             event(new \App\Events\CallIncoming($callSession, $caller->id, $targetUser->id));
+            \App\Models\CallSignal::create([
+                'call_session_id' => $callSession->id,
+                'channel_name'    => $channelName,
+                'sender_id'       => $caller->id,
+                'receiver_id'     => $targetUser->id,
+                'type'            => 'incoming_call',
+                'payload'         => $callData,
+                'is_read'         => false,
+            ]);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Instant call socket warning: " . $e->getMessage());
         }
@@ -1105,28 +1168,40 @@ class CallController extends Controller
         } catch (\Throwable $e) {}
 
         return response()->json([
-            'success'        => true,
-            'status'         => 'dialing',
-            'call_id'        => $callSession->id,
-            'id'             => $callSession->id,
-            'session_id'     => $callSession->id,
-            'call_model_id'  => $callModel->id,
-            'channel'        => $channelName,
-            'channel_name'   => $channelName,
-            'room_name'      => $channelName,
-            'token'          => $callerToken,
-            'caller_token'   => $callerToken,
-            'receiver_token' => $receiverToken,
-            'livekit_token'  => $callerToken,
-            'livekit_url'    => config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit')),
-            'ice_servers'    => CallSetting::getIceServers(),
-            'target_user'    => [
+            'success'               => true,
+            'status'                => 'dialing',
+            'call_id'               => $callSession->id,
+            'id'                    => $callSession->id,
+            'session_id'            => $callSession->id,
+            'call_model_id'         => $callModel->id,
+            'call_type'             => $callType,
+            'rate_per_minute'       => $requiredCallRate,
+            'is_free_trial'         => $isEligibleForFree,
+            'free_duration_seconds' => $freeDuration,
+            'channel'               => $channelName,
+            'channel_name'          => $channelName,
+            'room_name'             => $channelName,
+            'token'                 => $callerToken,
+            'caller_token'          => $callerToken,
+            'receiver_token'        => $receiverToken,
+            'agora_token'           => $isAgora ? $callerToken : null,
+            'agora_app_id'          => $isAgora ? $agoraAppId : null,
+            'agora_uid'             => $isAgora ? $callerUid : null,
+            'uid'                   => $isAgora ? $callerUid : null,
+            'is_temp_token'         => $agoraIsTempToken,
+            'driver'                => $isAgora ? 'agora' : 'vps_webrtc',
+            'active_driver'         => $isAgora ? 'agora' : 'vps_webrtc',
+            'is_agora'              => $isAgora,
+            'livekit_token'         => $isAgora ? null : $callerToken,
+            'livekit_url'           => config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit')),
+            'ice_servers'           => CallSetting::getIceServers(),
+            'target_user'           => [
                 'id'         => $targetUser->id,
                 'name'       => $targetUser->display_name ?? $targetUser->name,
                 'avatar_url' => $targetUser->avatar_url,
                 'level'      => $targetUser->level ?? 'Lv.1',
             ],
-            'caller'         => $callerPayload,
+            'caller'                => $callerPayload,
         ], 200);
     }
 
@@ -1213,6 +1288,18 @@ class CallController extends Controller
 
         $config = CallSetting::getAllConfig();
         $elapsedSeconds = max(0, now()->diffInSeconds($incoming->created_at));
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        $isAgora = $streamingSetting->isAgora();
+        $agoraReceiverData = null;
+        if ($isAgora) {
+            $agoraReceiverData = app(\App\Services\Calling\Drivers\AgoraDriver::class)->initializeSession(
+                $targetUser,
+                $incoming->channel_name,
+                $incoming->call_type ?: 'video',
+                'publisher',
+                ['uid' => (int) $targetUser->id]
+            );
+        }
 
         return response()->json([
             'status' => true,
@@ -1223,6 +1310,15 @@ class CallController extends Controller
                 'channel_name' => $incoming->channel_name,
                 'call_type' => $incoming->call_type,
                 'status' => $incoming->status,
+                'driver' => $isAgora ? 'agora' : 'vps_webrtc',
+                'active_driver' => $isAgora ? 'agora' : 'vps_webrtc',
+                'is_agora' => $isAgora,
+                'agora_app_id' => $isAgora ? ($agoraReceiverData['agora_app_id'] ?? $streamingSetting->agora_app_id) : null,
+                'agora_token' => $isAgora ? ($agoraReceiverData['token'] ?? null) : null,
+                'token' => $isAgora ? ($agoraReceiverData['token'] ?? null) : null,
+                'agora_uid' => $isAgora ? (int) $targetUser->id : null,
+                'uid' => $isAgora ? (int) $targetUser->id : null,
+                'is_temp_token' => $isAgora ? (bool) ($agoraReceiverData['is_temp_token'] ?? false) : false,
                 'is_free_trial' => (bool) $incoming->is_free_trial,
                 'is_caller_free' => (bool) $incoming->is_caller_free,
                 'free_duration_seconds' => (int) $incoming->free_duration_seconds,
@@ -1471,9 +1567,28 @@ class CallController extends Controller
             \Illuminate\Support\Facades\Cache::put("user:{$call->receiver->id}:is_busy", true, now()->addHours(2));
         }
 
-        // Generate LiveKit tokens for receiver & caller
-        $receiverToken = $this->generateFastLivekitToken($call->channel_name, $call->receiver ?? User::find($call->receiver_id));
-        $callerToken = $this->generateFastLivekitToken($call->channel_name, $call->caller ?? User::find($call->caller_id));
+        // Generate RTC tokens for receiver & caller (Agora or LiveKit based on Admin setting)
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        $isAgora = $streamingSetting->isAgora();
+        $agoraAppId = $streamingSetting->agora_app_id;
+        $agoraIsTempToken = false;
+        $receiverUserObj = $call->receiver ?? User::find($call->receiver_id);
+        $callerUserObj = $call->caller ?? User::find($call->caller_id);
+        $receiverUid = (int) ($receiverUserObj?->id ?? $call->receiver_id);
+        $callerUid = (int) ($callerUserObj?->id ?? $call->caller_id);
+
+        if ($isAgora) {
+            $agoraDriver = app(\App\Services\Calling\Drivers\AgoraDriver::class);
+            $receiverSession = $agoraDriver->initializeSession($receiverUserObj, $call->channel_name, $call->call_type ?: 'video', 'publisher', ['uid' => $receiverUid]);
+            $callerSession = $agoraDriver->initializeSession($callerUserObj, $call->channel_name, $call->call_type ?: 'video', 'publisher', ['uid' => $callerUid]);
+            $receiverToken = $receiverSession['token'] ?? '';
+            $callerToken = $callerSession['token'] ?? '';
+            $agoraAppId = $receiverSession['agora_app_id'] ?? $agoraAppId;
+            $agoraIsTempToken = (bool) ($receiverSession['is_temp_token'] ?? false);
+        } else {
+            $receiverToken = $this->generateFastLivekitToken($call->channel_name, $receiverUserObj);
+            $callerToken = $this->generateFastLivekitToken($call->channel_name, $callerUserObj);
+        }
         $livekitUrl = config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
 
         // Broadcast CallAccepted, CallAcceptedEvent and PrivateCallAcceptedEvent to Caller & Session Channels
@@ -1564,7 +1679,15 @@ class CallController extends Controller
                 'token'                 => $receiverToken,
                 'receiver_token'        => $receiverToken,
                 'caller_token'          => $callerToken,
-                'livekit_token'         => $receiverToken,
+                'agora_token'           => $isAgora ? $receiverToken : null,
+                'agora_app_id'          => $isAgora ? $agoraAppId : null,
+                'agora_uid'             => $isAgora ? $receiverUid : null,
+                'uid'                   => $isAgora ? $receiverUid : null,
+                'is_temp_token'         => $agoraIsTempToken,
+                'driver'                => $isAgora ? 'agora' : 'vps_webrtc',
+                'active_driver'         => $isAgora ? 'agora' : 'vps_webrtc',
+                'is_agora'              => $isAgora,
+                'livekit_token'         => $isAgora ? null : $receiverToken,
                 'livekit_url'           => $livekitUrl,
                 'can_publish'           => true,
                 'auto_publish'          => true,

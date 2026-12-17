@@ -71,15 +71,18 @@ class WithdrawalAdminController extends Controller
 
         DB::beginTransaction();
         try {
-            $user = $withdraw->user;
+            $user = User::where('id', $withdraw->user_id)->lockForUpdate()->first();
             if (!$user) {
+                DB::rollBack();
                 return back()->with('error', 'Associated user not found.');
             }
 
-            // If not already held in escrow, deduct now
+            // Deduct coins from user's balance on Admin Approval (if not already held)
             if (!$withdraw->is_held) {
-                if ($user->beans_balance < $withdraw->coins && $user->coins < $withdraw->coins) {
-                    return back()->with('error', "Cannot approve: User only has {$user->beans_balance} beans/coins, but withdrawal requires {$withdraw->coins}.");
+                $availableBalance = max((int) $user->beans_balance, (int) $user->coins);
+                if ($availableBalance < (int) $withdraw->coins) {
+                    DB::rollBack();
+                    return back()->with('error', "Cannot approve: User only has " . number_format($availableBalance) . " coins, but withdrawal requires " . number_format($withdraw->coins) . " coins.");
                 }
 
                 $deducted = $user->deductBeans(
@@ -170,8 +173,8 @@ class WithdrawalAdminController extends Controller
     {
         $request->validate([
             'is_withdraw_enabled'        => 'nullable|boolean',
-            'min_withdraw_coins'         => 'required|integer|min:1',
-            'max_withdraw_coins'         => 'required|integer|min:1|gte:min_withdraw_coins',
+            'min_withdraw_coins'         => 'required|integer|min:100000',
+            'max_withdraw_coins'         => 'nullable|integer|min:0',
             'commission_percent'         => 'required|numeric|min:0|max:100',
             'seller_commission_percent'  => 'nullable|numeric|min:0|max:100',
             'rate_coins'                 => 'required|integer|min:1',
@@ -180,11 +183,12 @@ class WithdrawalAdminController extends Controller
         ]);
 
         $sellerComm = $request->input('seller_commission_percent', '2.50');
+        $maxCoinsVal = (int) $request->input('max_withdraw_coins', 0);
 
         WithdrawalSetting::set('is_withdraw_enabled', $request->boolean('is_withdraw_enabled') ? '1' : '0', 'Enable or disable withdrawal feature globally');
-        WithdrawalSetting::set('min_withdraw_coins', $request->input('min_withdraw_coins'), 'Minimum coins required for single withdrawal');
-        WithdrawalSetting::set('max_withdraw_coins', $request->input('max_withdraw_coins'), 'Maximum coins allowed for single withdrawal');
-        WithdrawalSetting::set('commission_percent', $request->input('commission_percent'), 'Commission percentage deducted on user withdrawal');
+        WithdrawalSetting::set('min_withdraw_coins', max(100000, (int) $request->input('min_withdraw_coins')), 'Minimum coins required for single withdrawal');
+        WithdrawalSetting::set('max_withdraw_coins', $maxCoinsVal, 'Maximum coins allowed for single withdrawal (0 = Unlimited)');
+        WithdrawalSetting::set('commission_percent', $request->input('commission_percent'), 'Withdraw Commission percentage deducted on user withdrawal');
         WithdrawalSetting::set('seller_commission_percent', $sellerComm, 'Commission percentage deducted on seller/reseller withdrawal');
         WithdrawalSetting::set('rate_coins', $request->input('rate_coins'), 'Coins quantity for rate calculation');
         WithdrawalSetting::set('rate_bdt', $request->input('rate_bdt'), 'BDT value for rate calculation');
