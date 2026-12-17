@@ -484,7 +484,7 @@ class PartyRoomApiController extends Controller
                 $room->room_type,
                 $role
             );
-            $livekitToken = $this->generatePartyRoomLiveKitToken($room, $user, $canPublish);
+            $livekitToken = $this->generatePartyRoomLiveKitToken($room, $user, true);
         }
 
         return response()->json([
@@ -493,14 +493,14 @@ class PartyRoomApiController extends Controller
             'token'         => $livekitToken ? $livekitToken['token'] : null,
             'livekit_token' => $livekitToken ? $livekitToken['token'] : null,
             'livekit_url'   => $livekitToken ? $livekitToken['livekit_url'] : null,
-            'can_publish'   => $canPublish,
+            'can_publish'   => true,
             'data'          => [
                 'room'          => $this->formatRoomDetails($room, $user),
                 'rtc'           => $rtcCredentials,
                 'token'         => $livekitToken ? $livekitToken['token'] : null,
                 'livekit_token' => $livekitToken ? $livekitToken['token'] : null,
                 'livekit_url'   => $livekitToken ? $livekitToken['livekit_url'] : null,
-                'can_publish'   => $canPublish,
+                'can_publish'   => true,
             ],
         ]);
     }
@@ -570,7 +570,9 @@ class PartyRoomApiController extends Controller
             $isHost ? 'host' : 'audience'
         );
 
-        $livekitToken = $this->generatePartyRoomLiveKitToken($room, $user, $isHost);
+        // Issue canPublish=true so guests can speak immediately upon taking a seat without reconnecting
+        // (Flutter keeps the microphone muted by default until the user takes a seat).
+        $livekitToken = $this->generatePartyRoomLiveKitToken($room, $user, true);
 
         return response()->json([
             'success'       => true,
@@ -579,14 +581,14 @@ class PartyRoomApiController extends Controller
             'token'         => $livekitToken['token'],
             'livekit_token' => $livekitToken['token'],
             'livekit_url'   => $livekitToken['livekit_url'],
-            'can_publish'   => $isHost,
+            'can_publish'   => true,
             'data'          => [
                 'room'          => $this->formatRoomDetails($room, $user),
                 'rtc'           => $rtcCredentials,
                 'token'         => $livekitToken['token'],
                 'livekit_token' => $livekitToken['token'],
                 'livekit_url'   => $livekitToken['livekit_url'],
-                'can_publish'   => $isHost,
+                'can_publish'   => true,
             ],
         ]);
     }

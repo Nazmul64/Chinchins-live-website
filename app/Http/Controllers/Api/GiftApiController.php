@@ -665,14 +665,15 @@ class GiftApiController extends Controller
              $sender->decrement('coins', $totalCost);
              $senderBalanceAfter = (int) $senderWallet->fresh()->balance;
  
-             // 3. Credit receiver/host earnings
+             // 3. Credit receiver/host earnings & profile received_coins
              $hostEarnings = $totalCost; // 100% earnings into Host Withdrawable Wallet
              $receiverWallet = Wallet::firstOrCreate(['user_id' => $receiver->id]);
              $receiverWallet->increment('earnings', $hostEarnings);
              $receiver->increment('coins', (int) floor($totalCost * 0.50)); // standard user balance share
- 
+             $receiver->increment('received_coins', $totalCost);
+
              $streamId = (string) ($request->input('stream_id') ?: ('stream_' . $receiver->id));
- 
+
              // 4. Record Gift Transaction for live stream history
              $giftTx = GiftTransaction::create([
                  'stream_id'   => $streamId,
@@ -681,18 +682,31 @@ class GiftApiController extends Controller
                  'gift_id'     => $gift->id,
                  'coins_spent' => $totalCost,
              ]);
- 
-             // 5. Record UserGift collection ledger
+
+             // 5. Record UserGift collection ledger (visible on receiver's profile)
              $userGift = UserGift::create([
                  'user_id'         => $receiver->id,
+                 'receiver_id'     => $receiver->id,
                  'sender_id'       => $sender->id,
                  'gift_id'         => $gift->id,
                  'quantity'        => $quantity,
                  'coins_per_unit'  => $coinPrice,
                  'total_coins'     => $totalCost,
+                 'coin_amount'     => $totalCost,
                  'call_session_id' => $request->input('call_session_id'),
                  'context'         => $request->input('context', 'live_stream'),
              ]);
+
+             // Update receiver charm level based on total received gifts
+             try {
+                 $totalCoinsReceived = (int) UserGift::where('user_id', $receiver->id)
+                     ->orWhere('receiver_id', $receiver->id)
+                     ->sum('total_coins');
+                 $newCharm = \App\Models\CharmLevelSetting::calculateLevel($totalCoinsReceived);
+                 if ($newCharm && isset($newCharm['level'])) {
+                     $receiver->update(['charm_level' => $newCharm['level']]);
+                 }
+             } catch (\Throwable $e) {}
  
              // 6. Log Coin Transaction ledger
              CoinTransaction::create([
