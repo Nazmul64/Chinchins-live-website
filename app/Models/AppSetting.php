@@ -27,8 +27,8 @@ class AppSetting extends Model
         return [
             'app_name'             => 'Chinchins Live',
             'app_tagline'          => 'Meet, Chat & Video Call Live',
-            'app_logo'             => 'assets/images/branding/logo.png',
-            'app_icon'             => 'assets/images/branding/icon.png',
+            'app_logo'             => 'assets/images/branding/logo.svg',
+            'app_icon'             => 'assets/images/branding/logo.svg',
             'app_version'          => '1.0.0',
             'free_messages_limit'         => '5',
             'message_coin_cost'           => '5',
@@ -121,6 +121,35 @@ class AppSetting extends Model
     }
 
     /**
+     * Resolve a verified, non-broken brand logo URL (uploaded logo -> uploaded icon -> bundled SVG fallback).
+     */
+    public static function getBrandLogoUrl(): string
+    {
+        $candidates = [
+            static::get('app_logo', ''),
+            static::get('app_icon', ''),
+            'assets/images/branding/logo.svg',
+            'uploads/landing-pages/defaults/chinchins-logo.svg',
+        ];
+
+        foreach ($candidates as $raw) {
+            $raw = trim((string) $raw);
+            if ($raw === '') {
+                continue;
+            }
+            if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+                return $raw;
+            }
+            $relative = ltrim($raw, '/');
+            if (file_exists(public_path($relative))) {
+                return asset($relative);
+            }
+        }
+
+        return asset('assets/images/branding/logo.svg');
+    }
+
+    /**
      * Get all app config for mobile API consumption.
      */
     public static function getAppConfig(): array
@@ -128,13 +157,8 @@ class AppSetting extends Model
         $all = static::getAllCached();
 
         $appName = $all['app_name'] ?? 'Chinchins Live';
-        $appLogo = $all['app_logo'] ?? 'assets/images/branding/logo.png';
         $appTagline = $all['app_tagline'] ?? 'Meet, Chat & Video Call Live';
-
-        $logoUrl = url(ltrim($appLogo, '/'));
-        if (str_starts_with($appLogo, 'http://') || str_starts_with($appLogo, 'https://')) {
-            $logoUrl = $appLogo;
-        }
+        $logoUrl = static::getBrandLogoUrl();
 
         $floatingBannerImage = $all['floating_vip_banner_image'] ?? 'assets/images/vip/vip_privilege_full_motion.svg';
         $floatingBannerImageUrl = url(ltrim($floatingBannerImage, '/'));

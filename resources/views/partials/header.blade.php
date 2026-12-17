@@ -11,31 +11,9 @@
     </div>
 
     <div class="header-right">
-        <!-- Country Flag -->
-        <button class="header-icon-btn" title="Country / Language">
-            <img src="https://flagcdn.com/w40/my.png" alt="Country Flag" class="country-flag">
-        </button>
-
         <!-- Dark/Light Mode -->
         <button class="header-icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Mode">
             <i class="fa-solid fa-moon"></i>
-        </button>
-
-        <!-- App Grid -->
-        <button class="header-icon-btn" title="Applications">
-            <i class="fa-solid fa-table-cells-large"></i>
-        </button>
-
-        <!-- Notification Bell -->
-        <button class="header-icon-btn" title="Notifications">
-            <i class="fa-regular fa-bell"></i>
-            <span class="badge-pill">5</span>
-        </button>
-
-        <!-- Messages Icon -->
-        <button class="header-icon-btn" title="Messages">
-            <i class="fa-regular fa-comment-dots"></i>
-            <span class="badge-pill">8</span>
         </button>
 
         <!-- User Profile Dropdown -->

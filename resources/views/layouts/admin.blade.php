@@ -6,13 +6,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
         $__brandName = \App\Models\AppSetting::get('app_name', 'ChinChins Live');
-        $__brandLogo = \App\Models\AppSetting::get('app_logo', '');
-        $__brandLogoUrl = $__brandLogo ? (str_starts_with($__brandLogo, 'http') ? $__brandLogo : asset($__brandLogo)) : null;
+        $__brandLogoUrl = \App\Models\AppSetting::getBrandLogoUrl();
     @endphp
     <title>@yield('title', 'Dashboard') - {{ $__brandName }} Admin</title>
-    @if($__brandLogoUrl)
-        <link rel="icon" type="image/png" href="{{ $__brandLogoUrl }}">
-    @endif
+    <link rel="icon" href="{{ $__brandLogoUrl }}">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
