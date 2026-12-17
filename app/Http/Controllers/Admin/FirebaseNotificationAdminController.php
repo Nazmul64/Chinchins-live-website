@@ -9,6 +9,7 @@ use App\Models\PushNotification;
 use App\Models\User;
 use App\Services\PushNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -119,7 +120,16 @@ class FirebaseNotificationAdminController extends Controller
             }
         }
 
+        $oldClientEmail = $app->client_email;
+        $oldProjectId = $app->project_id;
+
         $app->update($data);
+
+        // Clear any cached OAuth2 access token for this app
+        Cache::forget('fcm_v1_token_' . $app->id);
+        if ($oldClientEmail && $oldProjectId) {
+            Cache::forget('fcm_v1_token_' . $app->id . '_' . md5($oldClientEmail . '|' . $oldProjectId));
+        }
 
         return back()->with('success', 'Firebase App updated successfully!');
     }
@@ -236,8 +246,37 @@ class FirebaseNotificationAdminController extends Controller
 
         $sent = $result['sent_count'] ?? 0;
         $failed = $result['failed_count'] ?? 0;
+        $fcmResp = $result['responses']['firebase'] ?? [];
+        $sampleError = $fcmResp['sample_error'] ?? ($fcmResp['message'] ?? null);
+        $cleaned = (int) ($fcmResp['cleaned_tokens'] ?? 0);
 
-        return back()->with('success', "Push Notification processed! Sent: {$sent}, Failed: {$failed}");
+        $summaryParts = ["Sent: {$sent}", "Failed: {$failed}"];
+        if ($cleaned > 0) {
+            $summaryParts[] = "Cleaned {$cleaned} expired/invalid tokens";
+        }
+        $summaryText = implode(', ', $summaryParts);
+
+        if ($sent === 0 && $failed > 0) {
+            $errMsg = "Push Notification failed! ({$summaryText})";
+            if ($sampleError) {
+                $errMsg .= " — Reason: {$sampleError}";
+            }
+            return back()->with('error', $errMsg);
+        }
+
+        if ($sent === 0 && $failed === 0) {
+            return back()->with('warning', 'No active FCM tokens found to send notification.');
+        }
+
+        if ($failed > 0) {
+            $warnMsg = "Push Notification partially delivered! ({$summaryText})";
+            if ($sampleError) {
+                $warnMsg .= " — Sample error: {$sampleError}";
+            }
+            return back()->with('warning', $warnMsg);
+        }
+
+        return back()->with('success', "Push Notification delivered successfully! ({$summaryText})");
     }
 
     /**

@@ -233,6 +233,22 @@
                             @else
                                 <span class="badge bg-danger text-white px-3 py-1 rounded-pill fw-semibold">Failed</span>
                             @endif
+                            @php
+                                $resp = is_string($item->response_payload) ? json_decode($item->response_payload, true) : $item->response_payload;
+                                $fcmErr = $resp['firebase']['sample_error'] ?? ($resp['firebase']['message'] ?? null);
+                                $fcmSummary = $resp['firebase']['error_summary'] ?? [];
+                            @endphp
+                            @if($item->failed_count > 0 && (!empty($fcmSummary) || $fcmErr))
+                                <div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;" title="{{ $fcmErr }}">
+                                    @if(!empty($fcmSummary))
+                                        @foreach($fcmSummary as $code => $cnt)
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1 mb-1">{{ $code }}: {{ $cnt }}</span>
+                                        @endforeach
+                                    @else
+                                        <span class="text-truncate d-inline-block" style="max-width: 220px;">{{ $fcmErr }}</span>
+                                    @endif
+                                </div>
+                            @endif
                         </td>
                     </tr>
                     @empty

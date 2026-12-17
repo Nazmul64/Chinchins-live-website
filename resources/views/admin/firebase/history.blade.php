@@ -77,7 +77,7 @@
                         </td>
                         <td>
                             <span class="badge bg-secondary bg-opacity-75 text-white px-2 py-1 rounded">
-                                {{ $item->firebaseApp ? $item->firebaseApp->app_name : 'globalmoneyltd' }}
+                                {{ $item->firebaseApp ? $item->firebaseApp->app_name : 'Default Firebase App' }}
                             </span>
                         </td>
                         <td class="fw-bold text-dark" style="max-width: 150px;">
@@ -146,7 +146,15 @@
                                         </div>
                                         <div class="col-6">
                                             <label class="text-muted small fw-bold">Status</label>
-                                            <p class="mb-0"><span class="badge bg-success">{{ ucfirst($item->status) }}</span></p>
+                                            <p class="mb-0">
+                                                @if($item->status === 'delivered')
+                                                    <span class="badge bg-success">Delivered</span>
+                                                @elseif($item->status === 'partial')
+                                                    <span class="badge bg-warning text-dark">Partial</span>
+                                                @else
+                                                    <span class="badge bg-danger">Failed</span>
+                                                @endif
+                                            </p>
                                         </div>
                                     </div>
                                     <div class="row mb-3">
@@ -163,6 +171,28 @@
                                     <div class="mb-3">
                                         <label class="text-muted small fw-bold">Banner Image</label>
                                         <div><img src="{{ $item->image_url }}" alt="Banner" class="img-fluid rounded-3" style="max-height: 150px;"></div>
+                                    </div>
+                                    @endif
+                                    @php
+                                        $respData = is_string($item->response_payload) ? json_decode($item->response_payload, true) : $item->response_payload;
+                                        $fcmDiag = $respData['firebase'] ?? null;
+                                    @endphp
+                                    @if(!empty($fcmDiag) && (!empty($fcmDiag['error_summary']) || !empty($fcmDiag['sample_error']) || !empty($fcmDiag['cleaned_tokens'])))
+                                    <div class="mb-0 mt-3 p-3 rounded-3 bg-danger-subtle border border-danger-subtle">
+                                        <label class="text-danger small fw-bold d-block mb-1">FCM Delivery Diagnostics</label>
+                                        @if(!empty($fcmDiag['error_summary']))
+                                            <div class="mb-1">
+                                                @foreach($fcmDiag['error_summary'] as $code => $cnt)
+                                                    <span class="badge bg-danger me-1">{{ $code }}: {{ $cnt }}</span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                        @if(!empty($fcmDiag['sample_error']))
+                                            <div class="small text-dark mb-1"><strong>Error:</strong> {{ $fcmDiag['sample_error'] }}</div>
+                                        @endif
+                                        @if(!empty($fcmDiag['cleaned_tokens']))
+                                            <div class="small text-muted">Auto-deactivated {{ $fcmDiag['cleaned_tokens'] }} expired/invalid token(s).</div>
+                                        @endif
                                     </div>
                                     @endif
                                 </div>

@@ -51,9 +51,18 @@ class PushNotificationService
                 $serviceAccount = json_decode($targetApp->service_account_json, true);
             }
 
-            // Try from JSON file path stored on FirebaseApp
-            if (!$serviceAccount && !empty($targetApp->service_account_path) && file_exists(storage_path('app/' . $targetApp->service_account_path))) {
-                $serviceAccount = json_decode(file_get_contents(storage_path('app/' . $targetApp->service_account_path)), true);
+            // Try from JSON file path stored on FirebaseApp (supports Laravel 12 private disk & legacy storage/app)
+            if (!$serviceAccount && !empty($targetApp->service_account_path)) {
+                $appPaths = [
+                    storage_path('app/private/' . ltrim($targetApp->service_account_path, '/')),
+                    storage_path('app/' . ltrim($targetApp->service_account_path, '/')),
+                ];
+                foreach ($appPaths as $appPath) {
+                    if (file_exists($appPath)) {
+                        $serviceAccount = json_decode(file_get_contents($appPath), true);
+                        if ($serviceAccount) break;
+                    }
+                }
             }
         }
 
@@ -62,6 +71,7 @@ class PushNotificationService
             $candidatePaths = array_filter([
                 env('FIREBASE_CREDENTIALS') ? (str_starts_with(env('FIREBASE_CREDENTIALS'), '/') || str_contains(env('FIREBASE_CREDENTIALS'), ':') ? env('FIREBASE_CREDENTIALS') : base_path(env('FIREBASE_CREDENTIALS'))) : null,
                 storage_path('app/firebase/chinchinslive-firebase-adminsdk.json'),
+                storage_path('app/private/firebase/chinchinslive-firebase-adminsdk.json'),
                 storage_path('app/firebase/firebase-service-account.json'),
             ]);
             foreach ($candidatePaths as $path) {
@@ -76,12 +86,14 @@ class PushNotificationService
             return null;
         }
 
-        $cacheKey = 'fcm_v1_token_' . ($targetApp ? $targetApp->id : $serviceAccount['project_id']);
+        $credentialHash = md5($serviceAccount['client_email'] . '|' . $serviceAccount['project_id']);
+        $cacheKey = 'fcm_v1_token_' . ($targetApp ? $targetApp->id : 'default') . '_' . $credentialHash;
         $cachedToken = Cache::get($cacheKey);
         if ($cachedToken) {
             return [
                 'access_token' => $cachedToken,
                 'project_id'   => $serviceAccount['project_id'],
+                'cache_key'    => $cacheKey,
             ];
         }
 
@@ -97,7 +109,7 @@ class PushNotificationService
 
             $jwt = JWT::encode($payload, $serviceAccount['private_key'], 'RS256');
 
-            $response = Http::asForm()->connectTimeout(1)->timeout(2)->post('https://oauth2.googleapis.com/token', [
+            $response = Http::asForm()->connectTimeout(5)->timeout(10)->post('https://oauth2.googleapis.com/token', [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion'  => $jwt,
             ]);
@@ -110,6 +122,7 @@ class PushNotificationService
                     return [
                         'access_token' => $accessToken,
                         'project_id'   => $serviceAccount['project_id'],
+                        'cache_key'    => $cacheKey,
                     ];
                 }
             } else {
@@ -553,7 +566,18 @@ class PushNotificationService
             return ['status' => false, 'sent' => 0, 'failed' => 0, 'message' => 'Token list is empty.'];
         }
 
-        $tokens = array_values(array_unique(array_filter($tokens)));
+        $tokens = array_values(array_unique(array_filter(array_map(function ($t) {
+            $t = trim((string) $t);
+            if ($t === '' || strtolower($t) === 'null' || strtolower($t) === 'undefined' || strlen($t) < 20) {
+                return null;
+            }
+            return $t;
+        }, $tokens))));
+
+        if (empty($tokens)) {
+            return ['status' => false, 'sent' => 0, 'failed' => 0, 'message' => 'No valid FCM tokens found after filtering.'];
+        }
+
         $targetApp = $firebaseAppId ? FirebaseApp::find($firebaseAppId) : FirebaseApp::getDefault();
 
         // 1. Try FCM HTTP v1 API first if service account JSON exists
@@ -565,70 +589,173 @@ class PushNotificationService
 
             $sent = 0;
             $failed = 0;
+            $errorCounts = [];
+            $sampleError = null;
+            $invalidTokens = [];
+            $retriedAuth = false;
 
-            foreach ($tokens as $token) {
-                try {
-                    $v1Payload = [
-                        'message' => [
-                            'token' => $token,
+            // Build clean notification & data blocks once
+            $notificationBlock = [
+                'title' => $title,
+                'body'  => $body,
+            ];
+            if (!empty($imageUrl) && filter_var($imageUrl, FILTER_VALIDATE_URL)) {
+                $notificationBlock['image'] = $imageUrl;
+            }
+
+            $mergedData = array_merge($data, [
+                'title'      => $title,
+                'body'       => $body,
+                'is_call'    => $isCall ? 'true' : 'false',
+                'action_url' => $actionUrl ?: '',
+            ]);
+            $cleanData = [];
+            foreach ($mergedData as $k => $v) {
+                if ($v === null) {
+                    $cleanData[(string) $k] = '';
+                } elseif (is_scalar($v)) {
+                    $cleanData[(string) $k] = (string) $v;
+                } else {
+                    $cleanData[(string) $k] = json_encode($v);
+                }
+            }
+
+            $buildPayload = function (string $token) use ($notificationBlock, $cleanData, $priority, $isCall): array {
+                return [
+                    'message' => [
+                        'token'        => $token,
+                        'notification' => $notificationBlock,
+                        'data'         => $cleanData,
+                        'android'      => [
+                            'priority'     => $priority === 'high' ? 'HIGH' : 'NORMAL',
+                            'ttl'          => ($isCall ? '45s' : '86400s'),
                             'notification' => [
-                                'title' => $title,
-                                'body'  => $body,
-                                'image' => $imageUrl ?: null,
+                                'channel_id'   => $isCall ? 'chinchins_call_channel' : 'chinchins_messages_channel',
+                                'sound'        => $isCall ? 'call_ringtone' : 'default',
+                                'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
                             ],
-                            'data' => array_map('strval', array_merge($data, [
-                                'title'      => $title,
-                                'body'       => $body,
-                                'is_call'    => $isCall ? 'true' : 'false',
-                                'action_url' => $actionUrl ?: '',
-                            ])),
-                            'android' => [
-                                'priority' => $priority === 'high' ? 'HIGH' : 'NORMAL',
-                                'ttl'      => ($isCall ? '45s' : '86400s'),
-                                'notification' => [
-                                    'channel_id' => $isCall ? 'chinchins_call_channel' : 'chinchins_messages_channel',
-                                    'sound'      => $isCall ? 'call_ringtone' : 'default',
-                                    'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
-                                ],
+                        ],
+                        'apns' => [
+                            'headers' => [
+                                'apns-priority'  => $priority === 'high' ? '10' : '5',
+                                'apns-push-type' => $isCall ? 'voip' : 'alert',
                             ],
-                            'apns' => [
-                                'headers' => [
-                                    'apns-priority'  => $priority === 'high' ? '10' : '5',
-                                    'apns-push-type' => $isCall ? 'voip' : 'alert',
-                                ],
-                                'payload' => [
-                                    'aps' => [
-                                        'content-available' => 1,
-                                        'sound'             => $isCall ? 'call_ringtone.caf' : 'default',
-                                    ],
+                            'payload' => [
+                                'aps' => [
+                                    'content-available' => 1,
+                                    'sound'             => $isCall ? 'call_ringtone.caf' : 'default',
                                 ],
                             ],
                         ],
-                    ];
+                    ],
+                ];
+            };
 
-                    $res = Http::withHeaders([
-                        'Authorization' => 'Bearer ' . $accessToken,
-                        'Content-Type'  => 'application/json',
-                    ])->connectTimeout(1)->timeout(2)->post($v1Url, $v1Payload);
-
-                    if ($res->successful()) {
-                        $sent++;
-                    } else {
-                        $failed++;
-                        Log::warning("FCM v1 Individual Send Error: " . $res->body());
+            // Dispatch concurrently in batches of 25 to avoid PHP timeouts on large broadcasts
+            foreach (array_chunk($tokens, 25) as $chunkIndex => $tokenChunk) {
+                $responses = Http::pool(function (\Illuminate\Http\Client\Pool $pool) use ($tokenChunk, $accessToken, $v1Url, $buildPayload) {
+                    foreach ($tokenChunk as $idx => $token) {
+                        $pool->as((string) $idx)
+                            ->withHeaders([
+                                'Authorization' => 'Bearer ' . $accessToken,
+                                'Content-Type'  => 'application/json',
+                            ])
+                            ->connectTimeout(5)
+                            ->timeout(10)
+                            ->post($v1Url, $buildPayload($token));
                     }
-                } catch (\Throwable $e) {
+                });
+
+                // If the first chunk hits 401 UNAUTHENTICATED, refresh OAuth2 token once and retry chunk
+                if (!$retriedAuth && $chunkIndex === 0) {
+                    $firstRes = $responses['0'] ?? null;
+                    if ($firstRes instanceof \Illuminate\Http\Client\Response && $firstRes->status() === 401 && !empty($oauth2['cache_key'])) {
+                        $retriedAuth = true;
+                        Cache::forget($oauth2['cache_key']);
+                        $freshOauth = static::getOAuth2AccessToken($targetApp);
+                        if ($freshOauth && !empty($freshOauth['access_token'])) {
+                            $accessToken = $freshOauth['access_token'];
+                            $responses = Http::pool(function (\Illuminate\Http\Client\Pool $pool) use ($tokenChunk, $accessToken, $v1Url, $buildPayload) {
+                                foreach ($tokenChunk as $idx => $token) {
+                                    $pool->as((string) $idx)
+                                        ->withHeaders([
+                                            'Authorization' => 'Bearer ' . $accessToken,
+                                            'Content-Type'  => 'application/json',
+                                        ])
+                                        ->connectTimeout(5)
+                                        ->timeout(10)
+                                        ->post($v1Url, $buildPayload($token));
+                                }
+                            });
+                        }
+                    }
+                }
+
+                foreach ($tokenChunk as $idx => $token) {
+                    $res = $responses[(string) $idx] ?? null;
+
+                    if ($res instanceof \Illuminate\Http\Client\Response && $res->successful()) {
+                        $sent++;
+                        continue;
+                    }
+
                     $failed++;
-                    Log::error("FCM v1 Send Exception: " . $e->getMessage());
+
+                    if ($res instanceof \Illuminate\Http\Client\Response) {
+                        $errJson = $res->json();
+                        $fcmErrorCode = $errJson['error']['details'][0]['errorCode']
+                            ?? $errJson['error']['status']
+                            ?? ('HTTP_' . $res->status());
+                        $errMsg = $errJson['error']['message'] ?? substr($res->body(), 0, 200);
+
+                        $errorCounts[$fcmErrorCode] = ($errorCounts[$fcmErrorCode] ?? 0) + 1;
+                        if ($sampleError === null) {
+                            $sampleError = "{$fcmErrorCode}: {$errMsg}";
+                        }
+
+                        // Collect permanently dead tokens so we deactivate them after the loop
+                        if (in_array($fcmErrorCode, ['UNREGISTERED', 'NOT_FOUND', 'INVALID_ARGUMENT'], true)) {
+                            $invalidTokens[] = $token;
+                        }
+
+                        if ($failed <= 5) {
+                            Log::warning("FCM v1 Send Error [{$fcmErrorCode}]: {$errMsg}");
+                        }
+                    } elseif ($res instanceof \Throwable) {
+                        $errKey = 'CONNECTION_ERROR';
+                        $errorCounts[$errKey] = ($errorCounts[$errKey] ?? 0) + 1;
+                        if ($sampleError === null) {
+                            $sampleError = $res->getMessage();
+                        }
+                        if ($failed <= 5) {
+                            Log::error("FCM v1 Send Exception: " . $res->getMessage());
+                        }
+                    } else {
+                        $errorCounts['UNKNOWN_ERROR'] = ($errorCounts['UNKNOWN_ERROR'] ?? 0) + 1;
+                    }
+                }
+            }
+
+            // Auto-cleanup permanently invalid / unregistered tokens so future broadcasts succeed cleanly
+            if (!empty($invalidTokens)) {
+                try {
+                    DeviceRegistration::whereIn('fcm_token', $invalidTokens)->update(['is_active' => false]);
+                    User::whereIn('fcm_token', $invalidTokens)->update(['fcm_token' => null]);
+                } catch (\Throwable $e) {
+                    Log::warning("FCM dead token cleanup skipped: " . $e->getMessage());
                 }
             }
 
             return [
-                'status'  => $sent > 0,
-                'api'     => 'fcm_v1',
-                'sent'    => $sent,
-                'failed'  => $failed,
-                'tokens'  => count($tokens),
+                'status'           => $sent > 0,
+                'api'              => 'fcm_v1',
+                'project_id'       => $projectId,
+                'sent'             => $sent,
+                'failed'           => $failed,
+                'tokens'           => count($tokens),
+                'cleaned_tokens'   => count($invalidTokens),
+                'error_summary'    => $errorCounts,
+                'sample_error'     => $sampleError,
             ];
         }
 
@@ -766,6 +893,58 @@ class PushNotificationService
             Log::error("OneSignal Push Exception: " . $e->getMessage());
             return ['status' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Send a direct custom push notification to a single FCM token (used by /api/fcm/test-push).
+     */
+    public static function sendCustomPush(
+        string $fcmToken,
+        string $title,
+        string $body,
+        array $data = [],
+        ?string $imageUrl = null,
+        ?string $actionUrl = null,
+        ?int $firebaseAppId = null
+    ): array {
+        return static::sendToTokens(
+            tokens: [$fcmToken],
+            title: $title,
+            body: $body,
+            data: $data,
+            priority: 'high',
+            isCall: false,
+            firebaseAppId: $firebaseAppId,
+            imageUrl: $imageUrl,
+            actionUrl: $actionUrl
+        );
+    }
+
+    /**
+     * Send Party Room Live Stage Invite Push Notification.
+     */
+    public static function sendLivePartyInvite(User $user, string $hostName, string $roomTitle, int $roomId): array
+    {
+        $tokens = static::getUserTokens($user->id);
+        if (empty($tokens)) {
+            return ['status' => false, 'message' => 'No active device tokens found.', 'sent' => 0, 'failed' => 0];
+        }
+
+        return static::sendToTokens(
+            tokens: $tokens,
+            title: "{$hostName} invited you to a Live Party!",
+            body: "Join \"{$roomTitle}\" right now!",
+            data: [
+                'action'     => 'PARTY_INVITE',
+                'type'       => 'party_invite',
+                'room_id'    => (string) $roomId,
+                'host_name'  => $hostName,
+                'room_title' => $roomTitle,
+                'timestamp'  => (string) time(),
+            ],
+            priority: 'high',
+            actionUrl: '/party/' . $roomId
+        );
     }
 
     /**
