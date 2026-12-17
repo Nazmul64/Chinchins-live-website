@@ -1486,3 +1486,9 @@ Route::get('/ranks/badges-config', function () {
 Route::get('/ranks/leaderboard', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'getLeaderboard']);
 Route::get('/leaderboard', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'getLeaderboard']);
 
+// ✨ Admin-Controlled TikTok Camera Filters & User Feature Permissions APIs
+Route::get('/user/features', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'getUserFeatures']);
+Route::patch('/admin/users/{user_id}/permissions', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'updateUserPermissions'])->whereNumber('user_id');
+Route::post('/admin/users/{user_id}/permissions', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'updateUserPermissions'])->whereNumber('user_id');
+Route::get('/camera-filters', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'getCameraFilters']);
+

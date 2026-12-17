@@ -99,6 +99,51 @@
                         </form>
                     </div>
 
+                    <!-- Feature Permissions Card (TikTok Camera Filters & Beauty Effects) -->
+                    @php
+                        $camFilterOn = (bool) ($featurePermissions['camera_filters'] ?? false);
+                        $beautyOn = (bool) ($featurePermissions['beauty_effects'] ?? false);
+                        $arOn = (bool) ($featurePermissions['ar_effects'] ?? false);
+                    @endphp
+                    <div class="p-3 rounded-4 mb-3 text-start" style="background: {{ $camFilterOn ? 'rgba(236, 72, 153, 0.08)' : 'rgba(241, 245, 249, 0.8)' }}; border: 1px solid {{ $camFilterOn ? '#ec4899' : '#cbd5e1' }};">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold" style="font-size: 12px; color: {{ $camFilterOn ? '#be185d' : '#64748b' }}; text-transform: uppercase;">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Feature Permissions
+                            </span>
+                            @if($camFilterOn)
+                                <span class="badge text-white" style="background: linear-gradient(135deg, #ec4899, #8b5cf6); font-weight: 700;">
+                                    Filter Verified ✓
+                                </span>
+                            @else
+                                <span class="badge bg-secondary" style="font-weight: 700;">DISABLED</span>
+                            @endif
+                        </div>
+                        <form action="{{ route('admin.users.feature-permissions', $user->id) }}" method="POST">
+                            @csrf
+                            <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="border-color: rgba(0,0,0,0.06) !important;">
+                                <span style="font-size: 12.5px; font-weight: 600;">Camera Filters (Master)</span>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" name="camera_filters" value="1" {{ $camFilterOn ? 'checked' : '' }} style="cursor: pointer;">
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="border-color: rgba(0,0,0,0.06) !important;">
+                                <span style="font-size: 12.5px; font-weight: 600;">Beauty Effects</span>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" name="beauty_effects" value="1" {{ $beautyOn ? 'checked' : '' }} style="cursor: pointer;">
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center py-1 mb-2">
+                                <span style="font-size: 12.5px; font-weight: 600;">AR Effects</span>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" name="ar_effects" value="1" {{ $arOn ? 'checked' : '' }} style="cursor: pointer;">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-sm w-100 fw-bold text-white" style="background: linear-gradient(135deg, #ec4899, #8b5cf6); border-radius: 8px;">
+                                <i class="fa-solid fa-floppy-disk me-1"></i> Save Feature Permissions
+                            </button>
+                        </form>
+                    </div>
+
                     <!-- Action Button -->
                     <button type="button" class="btn-ch-gold w-100 justify-content-center py-2 mb-3" onclick="openAdjustCoinModal('{{ $user->id }}', '{{ addslashes($user->display_name) }}', '{{ $user->coins }}', '{{ $user->avatar_url }}')">
                         <i class="fa-solid fa-plus-minus me-1"></i> Add / Deduct Coins

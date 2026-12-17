@@ -156,6 +156,7 @@
                         <th>Phone Number</th>
                         <th>Coin Balance</th>
                         <th>Calling Privilege</th>
+                        <th>Camera Filters</th>
                         <th>Status</th>
                         <th>Joined</th>
                         <th style="text-align: right;">Quick Actions</th>
@@ -237,6 +238,21 @@
                                         </button>
                                     </form>
                                 @endif
+                            </td>
+                            <td>
+                                @php $hasFilterAccess = isset($cameraFilterEnabledIds[$user->id]); @endphp
+                                <form action="{{ route('admin.users.toggle-camera-filter', $user->id) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    @if($hasFilterAccess)
+                                        <button type="submit" class="badge border-0 p-2 text-white d-inline-flex align-items-center gap-1" style="background: linear-gradient(135deg, #ec4899, #8b5cf6); border-radius: 8px; font-weight: 700; cursor: pointer;" title="Click to Disable Camera Filter Access">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Filter Verified ✓
+                                        </button>
+                                    @else
+                                        <button type="submit" class="badge bg-light text-muted border p-2 d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600; cursor: pointer;" title="Click to Enable TikTok Camera Filters for this user">
+                                            <i class="fa-solid fa-wand-magic-sparkles text-secondary"></i> Off (Enable)
+                                        </button>
+                                    @endif
+                                </form>
                             </td>
                             <td>
                                 <form action="{{ route('admin.users.toggle-status', $user->id) }}" method="POST" class="d-inline">

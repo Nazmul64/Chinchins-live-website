@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\User;
+use App\Models\UserFeaturePermission;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class UserController extends Controller
 {
@@ -64,15 +68,24 @@ class UserController extends Controller
             ->where('email', 'not like', '%admin%')
             ->where('account_id', '!=', '1000000001');
 
+        $cameraFilterEnabledIds = Schema::hasTable('user_feature_permissions')
+            ? UserFeaturePermission::where('feature_key', UserFeaturePermission::FEATURE_CAMERA_FILTERS)
+                ->where('is_enabled', true)
+                ->pluck('user_id')
+                ->flip()
+                ->toArray()
+            : [];
+
         $stats = [
             'total_users' => (clone $baseStatsQuery)->count(),
             'active_users' => (clone $baseStatsQuery)->where('is_active', true)->count(),
             'total_coins' => (clone $baseStatsQuery)->sum('coins'),
             'verified_users' => (clone $baseStatsQuery)->where('is_verified', true)->count(),
             'total_free_callers' => (clone $baseStatsQuery)->where('is_free_caller', true)->count(),
+            'total_filter_users' => count($cameraFilterEnabledIds),
         ];
 
-        return view('admin.users.index', compact('users', 'stats'));
+        return view('admin.users.index', compact('users', 'stats', 'cameraFilterEnabledIds'));
     }
 
     /**
@@ -86,7 +99,71 @@ class UserController extends Controller
             $q->latest()->limit(10);
         }])->findOrFail($id);
 
-        return view('admin.users.show', compact('user'));
+        $featurePermissions = UserFeaturePermission::getUserFeatures($user->id);
+
+        return view('admin.users.show', compact('user', 'featurePermissions'));
+    }
+
+    /**
+     * Toggle TikTok-style Camera Filter Access for a user (1-click from User List or Details).
+     */
+    public function toggleCameraFilter(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        if ($request->isMethod('GET')) {
+            return redirect()->route('admin.users.show', $user->id);
+        }
+
+        $currentlyEnabled = UserFeaturePermission::isEnabled($user->id, UserFeaturePermission::FEATURE_CAMERA_FILTERS);
+        $newState = !$currentlyEnabled;
+        $adminId = Auth::id();
+
+        UserFeaturePermission::setFeature($user->id, UserFeaturePermission::FEATURE_CAMERA_FILTERS, $newState, $adminId);
+        UserFeaturePermission::setFeature($user->id, UserFeaturePermission::FEATURE_BEAUTY_EFFECTS, $newState, $adminId);
+
+        try {
+            if (class_exists(ActivityLog::class)) {
+                ActivityLog::create([
+                    'user_id'     => $adminId,
+                    'action'      => 'toggle_camera_filter_access',
+                    'description' => ($newState ? 'Enabled' : 'Disabled') . " Camera Filter Access for {$user->display_name} (ID #{$user->id})",
+                    'ip_address'  => $request->ip(),
+                ]);
+            }
+        } catch (\Throwable $e) {}
+
+        $statusLabel = $newState ? 'ENABLED (Filter Verified ✓)' : 'DISABLED';
+        return back()->with('success', "Camera Filter Access for {$user->display_name} is now {$statusLabel}.");
+    }
+
+    /**
+     * Update granular Feature Permissions from User Details page.
+     */
+    public function updateFeaturePermissions(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $adminId = Auth::id();
+
+        $cameraFilters = $request->boolean('camera_filters');
+        $beautyEffects = $request->boolean('beauty_effects');
+        $arEffects = $request->boolean('ar_effects');
+
+        UserFeaturePermission::setFeature($user->id, UserFeaturePermission::FEATURE_CAMERA_FILTERS, $cameraFilters, $adminId);
+        UserFeaturePermission::setFeature($user->id, UserFeaturePermission::FEATURE_BEAUTY_EFFECTS, $beautyEffects, $adminId);
+        UserFeaturePermission::setFeature($user->id, UserFeaturePermission::FEATURE_AR_EFFECTS, $arEffects, $adminId);
+
+        try {
+            if (class_exists(ActivityLog::class)) {
+                ActivityLog::create([
+                    'user_id'     => $adminId,
+                    'action'      => 'update_feature_permissions',
+                    'description' => "Updated Feature Permissions for {$user->display_name} (ID #{$user->id}): camera_filters=" . ($cameraFilters ? '1' : '0') . ", beauty_effects=" . ($beautyEffects ? '1' : '0') . ", ar_effects=" . ($arEffects ? '1' : '0'),
+                    'ip_address'  => $request->ip(),
+                ]);
+            }
+        } catch (\Throwable $e) {}
+
+        return back()->with('success', "Feature Permissions updated for {$user->display_name}.");
     }
 
     /**
