@@ -30,6 +30,7 @@
 !/public/uploads/my_bag
 !/public/uploads/my_bag/*
 /storage/*.key
+/storage/app/firebase/*.json
 /bootstrap/cache/*.php
 !/bootstrap/cache/.gitignore
 /vendor

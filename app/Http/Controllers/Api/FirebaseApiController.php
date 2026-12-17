@@ -538,4 +538,34 @@ class FirebaseApiController extends Controller
             'result'     => $result,
         ]);
     }
+
+    /**
+     * Clear / Deactivate Device FCM Token on User Logout.
+     * POST /api/fcm/clear-token or DELETE /api/fcm/clear-token
+     */
+    public function clearFcmToken(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $fcmToken = trim((string) ($request->input('fcm_token') ?: $request->input('token', '')));
+
+        if ($user) {
+            if (empty($fcmToken) || $user->fcm_token === $fcmToken) {
+                $user->fcm_token = null;
+                $user->save();
+            }
+
+            $q = DeviceRegistration::where('user_id', $user->id);
+            if (!empty($fcmToken)) {
+                $q->where('fcm_token', $fcmToken);
+            }
+            $q->update(['is_active' => false]);
+        } elseif (!empty($fcmToken)) {
+            DeviceRegistration::where('fcm_token', $fcmToken)->update(['is_active' => false]);
+        }
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'FCM device token cleared successfully.',
+        ]);
+    }
 }

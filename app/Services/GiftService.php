@@ -92,6 +92,22 @@ class GiftService
                 'status'          => 'completed',
             ]);
 
+            // 5b. Host & Agency Commission Engine (safe, idempotent, active registered hosts only)
+            try {
+                app(\App\Services\HostAgency\CommissionEngineService::class)->processEarningForReceiver(
+                    (int) $data['receiver_id'],
+                    $totalCost,
+                    'gift_transaction',
+                    (int) $transaction->id,
+                    [
+                        'sender_id' => $sender->id,
+                        'gift_id'   => $gift->id,
+                        'quantity'  => $quantity,
+                        'room_id'   => $roomId,
+                    ]
+                );
+            } catch (\Throwable $e) {}
+
             // 6. Broadcast Real-Time Animation Payload
             $broadcastPayload = [
                 'transaction_id'      => $transaction->id,

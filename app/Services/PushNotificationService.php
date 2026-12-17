@@ -43,27 +43,40 @@ class PushNotificationService
     public static function getOAuth2AccessToken(?FirebaseApp $app = null): ?array
     {
         $targetApp = $app ?? FirebaseApp::getDefault();
-        if (!$targetApp) {
-            return null;
-        }
-
         $serviceAccount = null;
 
-        // Try from raw JSON column in DB
-        if (!empty($targetApp->service_account_json)) {
-            $serviceAccount = json_decode($targetApp->service_account_json, true);
+        if ($targetApp) {
+            // Try from raw JSON column in DB
+            if (!empty($targetApp->service_account_json)) {
+                $serviceAccount = json_decode($targetApp->service_account_json, true);
+            }
+
+            // Try from JSON file path stored on FirebaseApp
+            if (!$serviceAccount && !empty($targetApp->service_account_path) && file_exists(storage_path('app/' . $targetApp->service_account_path))) {
+                $serviceAccount = json_decode(file_get_contents(storage_path('app/' . $targetApp->service_account_path)), true);
+            }
         }
 
-        // Try from JSON file path
-        if (!$serviceAccount && !empty($targetApp->service_account_path) && file_exists(storage_path('app/' . $targetApp->service_account_path))) {
-            $serviceAccount = json_decode(file_get_contents(storage_path('app/' . $targetApp->service_account_path)), true);
+        // Fallback to local service account JSON file (FIREBASE_CREDENTIALS or storage/app/firebase/chinchinslive-firebase-adminsdk.json)
+        if (!$serviceAccount) {
+            $candidatePaths = array_filter([
+                env('FIREBASE_CREDENTIALS') ? (str_starts_with(env('FIREBASE_CREDENTIALS'), '/') || str_contains(env('FIREBASE_CREDENTIALS'), ':') ? env('FIREBASE_CREDENTIALS') : base_path(env('FIREBASE_CREDENTIALS'))) : null,
+                storage_path('app/firebase/chinchinslive-firebase-adminsdk.json'),
+                storage_path('app/firebase/firebase-service-account.json'),
+            ]);
+            foreach ($candidatePaths as $path) {
+                if (file_exists($path)) {
+                    $serviceAccount = json_decode(file_get_contents($path), true);
+                    if ($serviceAccount) break;
+                }
+            }
         }
 
         if (!$serviceAccount || empty($serviceAccount['client_email']) || empty($serviceAccount['private_key']) || empty($serviceAccount['project_id'])) {
             return null;
         }
 
-        $cacheKey = 'fcm_v1_token_' . $targetApp->id;
+        $cacheKey = 'fcm_v1_token_' . ($targetApp ? $targetApp->id : $serviceAccount['project_id']);
         $cachedToken = Cache::get($cacheKey);
         if ($cachedToken) {
             return [
@@ -143,18 +156,55 @@ class PushNotificationService
     }
 
     /**
-     * Send High-Priority Incoming Call Push Notification.
-     * Rings receiver's mobile device with full screen / floating incoming call UI.
+     * Send High-Priority Incoming Call Push Notification via FCM HTTP v1.
+     * Rings receiver's mobile device in Foreground, Background, and Terminated states.
      */
     public static function sendIncomingCallPush($call, User $caller, User $receiver): array
     {
-        // VPS-Only Calling Mode: External FCM push bypassed in favor of Laravel Reverb WebSockets
-        return [
-            'status'  => true,
-            'message' => 'VPS-Only Reverb WebSockets mode active. FCM push bypassed.',
-            'sent'    => 1,
-            'failed'  => 0,
+        $tokens = static::getUserTokens($receiver->id);
+        if (empty($tokens)) {
+            return ['status' => false, 'message' => 'No active device tokens found.', 'sent' => 0, 'failed' => 0];
+        }
+
+        $config = CallSetting::getAllConfig();
+        $incomingRingtoneUrl = $config['incoming_ringtone_url'] ?? asset('assets/audio/incoming_call.mp3');
+        $channelName = (string) ($call->channel_name ?? $call->room_id ?? ('call_' . $call->id));
+        $callType = (string) ($call->call_type ?? 'video');
+        $callerName = (string) ($caller->display_name ?: $caller->name);
+
+        $dataPayload = [
+            'action'            => 'INCOMING_CALL',
+            'type'              => 'incoming_call',
+            'call_id'           => (string) $call->id,
+            'room_id'           => $channelName,
+            'channel_id'        => $channelName,
+            'channel_name'      => $channelName,
+            'call_type'         => $callType,
+            'caller_id'         => (string) $caller->id,
+            'sender_id'         => (string) $caller->id,
+            'caller_account_id' => (string) ($caller->account_id ?: $caller->id),
+            'caller_name'       => $callerName,
+            'caller_avatar'     => (string) ($caller->avatar_url ?: $caller->profile_image ?: ''),
+            'rate_per_minute'   => (string) ($call->rate_per_minute ?? 100),
+            'is_free_trial'     => !empty($call->is_free_trial) ? '1' : '0',
+            'free_duration'     => (string) ($call->free_duration_seconds ?? 0),
+            'ringtone_url'      => (string) $incomingRingtoneUrl,
+            'ring_timeout'      => '45',
+            'timestamp'         => (string) time(),
         ];
+
+        $title = "Incoming " . ucfirst($callType) . " Call";
+        $body = "{$callerName} is calling you...";
+
+        return static::sendToTokens(
+            tokens: $tokens,
+            title: $title,
+            body: $body,
+            data: $dataPayload,
+            priority: 'high',
+            isCall: true,
+            imageUrl: $caller->avatar_url ?: $caller->profile_image
+        );
     }
 
     public static function legacySendIncomingCallPush(CallSession $call, User $caller, User $receiver): array
@@ -228,17 +278,20 @@ class PushNotificationService
         $senderAvatar = $sender->avatar_url ?: $sender->profile_image ?: '';
         $photoUrl = $overrideImage ?? (is_object($message) ? ($message->media_url ?? $message->image_url ?? null) : null);
 
+        $conversationId = is_object($message) ? ($message->conversation_id ?? '') : '';
+
         $dataPayload = [
-            'action'        => 'CHAT_MESSAGE',
-            'type'          => 'chat_message',
-            'message_id'    => (string) (is_object($message) ? ($message->id ?? time()) : time()),
-            'sender_id'     => (string) $sender->id,
-            'sender_name'   => (string) $senderName,
-            'sender_avatar' => (string) $senderAvatar,
-            'message_type'  => (string) $messageType,
-            'image_url'     => (string) ($photoUrl ?: ''),
-            'text'          => (string) $bodyText,
-            'timestamp'     => (string) time(),
+            'action'          => 'CHAT_MESSAGE',
+            'type'            => 'chat_message',
+            'conversation_id' => (string) $conversationId,
+            'message_id'      => (string) (is_object($message) ? ($message->id ?? time()) : time()),
+            'sender_id'       => (string) $sender->id,
+            'sender_name'     => (string) $senderName,
+            'sender_avatar'   => (string) $senderAvatar,
+            'message_type'    => (string) $messageType,
+            'image_url'       => (string) ($photoUrl ?: ''),
+            'text'            => (string) $bodyText,
+            'timestamp'       => (string) time(),
         ];
 
         return static::sendToTokens(

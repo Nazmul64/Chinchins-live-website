@@ -431,6 +431,17 @@ class LiveStreamApiController extends Controller
         \Illuminate\Support\Facades\Cache::put("user:{$host->id}:is_live", true, now()->addHours(6));
         \Illuminate\Support\Facades\Cache::put("user_is_live_{$host->id}", true, now()->addHours(6));
 
+        // Backend-verified Host Attendance tracking (active registered hosts only)
+        try {
+            app(\App\Services\HostAgency\LiveAttendanceService::class)->recordSessionStart(
+                (int) $host->id,
+                'live_stream',
+                (int) $liveStream->id,
+                $request->ip(),
+                $request->header('X-Device-Id')
+            );
+        } catch (\Throwable $e) {}
+
         // 1. Broadcast to global lobby so all phones update their Live tab in real time without refreshing
         try {
             event(new \App\Events\StreamStatusChangedEvent($liveStream->id, 'live', $streamPayload));
@@ -526,6 +537,17 @@ class LiveStreamApiController extends Controller
             'status'   => 'ended',
             'ended_at' => now(),
         ]);
+
+        // Backend-verified Host Attendance end tracking
+        try {
+            app(\App\Services\HostAgency\LiveAttendanceService::class)->recordSessionEnd(
+                (int) $stream->host_id,
+                'live_stream',
+                (int) $stream->id,
+                (int) ($stream->viewer_count ?? 0),
+                (int) ($stream->total_diamonds_earned ?? 0)
+            );
+        } catch (\Throwable $e) {}
 
         // Cleanup any other lingering active streams for this host
         LiveStream::where('host_id', $stream->host_id)
@@ -1255,6 +1277,22 @@ class LiveStreamApiController extends Controller
             }
 
             DB::commit();
+
+            // Host & Agency Commission Engine (safe, idempotent, active registered hosts only)
+            try {
+                app(\App\Services\HostAgency\CommissionEngineService::class)->processEarningForReceiver(
+                    (int) $stream->host_id,
+                    $totalCost,
+                    'gift_transaction',
+                    (int) $transaction->id,
+                    [
+                        'sender_id' => $sender->id,
+                        'gift_id'   => $gift->id,
+                        'quantity'  => $quantity,
+                        'stream_id' => $stream->id,
+                    ]
+                );
+            } catch (\Throwable $e) {}
 
             $giftPayload = [
                 'transaction_id'      => $transaction->id,

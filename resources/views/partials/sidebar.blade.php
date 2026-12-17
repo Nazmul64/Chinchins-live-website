@@ -43,6 +43,12 @@
         try { $activeLiveStreamsCount = \App\Models\LiveStream::where('status', 'live')->count(); } catch (\Throwable $e) {}
         $activePeriodBadgesCount = 0;
         try { $activePeriodBadgesCount = \App\Models\PeriodRankBadge::where('is_active', true)->count(); } catch (\Throwable $e) {}
+        $pendingHostAppsCount = 0;
+        $pendingAgencyAppsCount = 0;
+        $pendingHAWithdrawalsCount = 0;
+        try { $pendingHostAppsCount = \App\Models\HostApplication::whereIn('status', ['pending', 'under_review'])->count(); } catch (\Throwable $e) {}
+        try { $pendingAgencyAppsCount = \App\Models\AgencyApplication::whereIn('status', ['pending', 'under_review'])->count(); } catch (\Throwable $e) {}
+        try { $pendingHAWithdrawalsCount = \App\Models\HostAgencyWithdrawal::where('status', 'pending')->count(); } catch (\Throwable $e) {}
     @endphp
 
     <div class="sidebar-menu">
@@ -136,6 +142,72 @@
                 <a href="{{ route('admin.resellers.settings') }}" class="submenu-item {{ request()->routeIs('admin.resellers.settings*') ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>Reseller Settings</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Host & Agency Management (Dual Host System) -->
+        <div class="menu-item-group {{ request()->routeIs('admin.host-agency.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.host-agency.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-crown" style="color: #8b5cf6;"></i>
+                    <span>Host &amp; Agency</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    @if(($pendingHostAppsCount + $pendingAgencyAppsCount + $pendingHAWithdrawalsCount) > 0)
+                        <span class="badge bg-danger rounded-pill" style="font-size: 10px; padding: 2px 6px;">{{ $pendingHostAppsCount + $pendingAgencyAppsCount + $pendingHAWithdrawalsCount }}</span>
+                    @endif
+                    <i class="fa-solid fa-chevron-right menu-arrow"></i>
+                </div>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.host-agency.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.host-agency.dashboard') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.dashboard') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Overview Dashboard</span>
+                </a>
+                <a href="{{ route('admin.host-agency.hosts', ['type' => 'all']) }}" class="submenu-item {{ request()->routeIs('admin.host-agency.hosts') && request('type', 'all') === 'all' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>All Hosts</span>
+                </a>
+                <a href="{{ route('admin.host-agency.hosts', ['type' => 'agency']) }}" class="submenu-item {{ request()->routeIs('admin.host-agency.hosts') && request('type') === 'agency' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Agency Hosts</span>
+                </a>
+                <a href="{{ route('admin.host-agency.hosts', ['type' => 'independent']) }}" class="submenu-item {{ request()->routeIs('admin.host-agency.hosts') && request('type') === 'independent' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Independent Hosts</span>
+                </a>
+                <a href="{{ route('admin.host-agency.host-applications') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.host-applications*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Applications</span>
+                    @if($pendingHostAppsCount > 0)<span class="badge bg-danger ms-auto rounded-pill" style="font-size: 10px;">{{ $pendingHostAppsCount }}</span>@endif
+                </a>
+                <a href="{{ route('admin.host-agency.agencies') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.agencies*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Agency Management</span>
+                </a>
+                <a href="{{ route('admin.host-agency.agency-applications') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.agency-applications*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Agency Applications</span>
+                    @if($pendingAgencyAppsCount > 0)<span class="badge bg-danger ms-auto rounded-pill" style="font-size: 10px;">{{ $pendingAgencyAppsCount }}</span>@endif
+                </a>
+                <a href="{{ route('admin.host-agency.transfers') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.transfers*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Transfers</span>
+                </a>
+                <a href="{{ route('admin.host-agency.earnings') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.earnings*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host &amp; Agency Earnings</span>
+                </a>
+                <a href="{{ route('admin.host-agency.commissions') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.commissions*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Commission Settings</span>
+                </a>
+                <a href="{{ route('admin.host-agency.bonuses') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.bonuses*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Salary &amp; Bonus</span>
+                </a>
+                <a href="{{ route('admin.host-agency.withdrawals') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.withdrawals*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Withdrawals</span>
+                    @if($pendingHAWithdrawalsCount > 0)<span class="badge bg-danger ms-auto rounded-pill" style="font-size: 10px;">{{ $pendingHAWithdrawalsCount }}</span>@endif
+                </a>
+                <a href="{{ route('admin.host-agency.attendance') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.attendance*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Attendance</span>
+                </a>
+                <a href="{{ route('admin.host-agency.agreements') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.agreements*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Agreements</span>
+                </a>
+                <a href="{{ route('admin.host-agency.audit-logs') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.audit-logs*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Fraud &amp; Activity Logs</span>
                 </a>
             </div>
         </div>

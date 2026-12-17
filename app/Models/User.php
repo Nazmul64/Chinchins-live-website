@@ -1574,4 +1574,36 @@ class User extends Authenticatable
     {
         return $this->hasMany(DeviceRegistration::class, 'user_id');
     }
+
+    /**
+     * Host profile (Agency Host or Independent Host) if this user is a registered Host.
+     */
+    public function hostProfile()
+    {
+        return $this->hasOne(Host::class, 'user_id');
+    }
+
+    /**
+     * Primary Agency owned by this user (if Agency Owner).
+     */
+    public function ownedAgency()
+    {
+        return $this->hasOne(Agency::class, 'owner_user_id')->latestOfMany();
+    }
+
+    /**
+     * All Agencies owned by this user.
+     */
+    public function ownedAgencies()
+    {
+        return $this->hasMany(Agency::class, 'owner_user_id');
+    }
+
+    /**
+     * Agency staff memberships for this user.
+     */
+    public function agencyStaffMemberships()
+    {
+        return $this->hasMany(AgencyStaff::class, 'user_id');
+    }
 }

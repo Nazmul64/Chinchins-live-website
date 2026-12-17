@@ -1495,3 +1495,64 @@ Route::patch('/admin/users/{user_id}/permissions', [\App\Http\Controllers\Api\Ca
 Route::post('/admin/users/{user_id}/permissions', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'updateUserPermissions'])->whereNumber('user_id');
 Route::get('/camera-filters', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'getCameraFilters']);
 
+// ==========================================
+// 👑 Host & Agency Management RESTful APIs (/api/v1/*)
+// ==========================================
+Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
+    // 1. Host Center APIs (Agency Host & Independent Host)
+    Route::prefix('host')->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Api\HostApiController::class, 'dashboard']);
+        Route::get('/profile', [\App\Http\Controllers\Api\HostApiController::class, 'profile']);
+        Route::post('/apply', [\App\Http\Controllers\Api\HostApiController::class, 'apply']);
+        Route::get('/agency', [\App\Http\Controllers\Api\HostApiController::class, 'agency']);
+        Route::get('/earnings', [\App\Http\Controllers\Api\HostApiController::class, 'earnings']);
+        Route::get('/transactions', [\App\Http\Controllers\Api\HostApiController::class, 'transactions']);
+        Route::get('/live-statistics', [\App\Http\Controllers\Api\HostApiController::class, 'liveStatistics']);
+        Route::get('/monthly-target', [\App\Http\Controllers\Api\HostApiController::class, 'monthlyTarget']);
+        Route::get('/bonuses', [\App\Http\Controllers\Api\HostApiController::class, 'bonuses']);
+        Route::get('/withdrawals', [\App\Http\Controllers\Api\HostApiController::class, 'withdrawals']);
+        Route::post('/withdrawals', [\App\Http\Controllers\Api\HostApiController::class, 'storeWithdrawal']);
+        Route::post('/transfer-request', [\App\Http\Controllers\Api\HostApiController::class, 'transferRequest']);
+        Route::get('/agreement', [\App\Http\Controllers\Api\HostApiController::class, 'agreement']);
+        Route::post('/agreement/accept', [\App\Http\Controllers\Api\HostApiController::class, 'acceptAgreement']);
+    });
+
+    // 2. Agency Owner APIs (Strict Agency Data Isolation)
+    Route::prefix('agency')->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Api\AgencyApiController::class, 'dashboard']);
+        Route::get('/profile', [\App\Http\Controllers\Api\AgencyApiController::class, 'profile']);
+        Route::post('/apply', [\App\Http\Controllers\Api\AgencyApiController::class, 'apply']);
+        Route::get('/hosts', [\App\Http\Controllers\Api\AgencyApiController::class, 'hosts']);
+        Route::post('/hosts/apply', [\App\Http\Controllers\Api\AgencyApiController::class, 'recruitHost']);
+        Route::get('/hosts/{id}', [\App\Http\Controllers\Api\AgencyApiController::class, 'showHost'])->whereNumber('id');
+        Route::get('/earnings', [\App\Http\Controllers\Api\AgencyApiController::class, 'earnings']);
+        Route::get('/transactions', [\App\Http\Controllers\Api\AgencyApiController::class, 'transactions']);
+        Route::get('/performance', [\App\Http\Controllers\Api\AgencyApiController::class, 'performance']);
+        Route::get('/withdrawals', [\App\Http\Controllers\Api\AgencyApiController::class, 'withdrawals']);
+        Route::post('/withdrawals', [\App\Http\Controllers\Api\AgencyApiController::class, 'storeWithdrawal']);
+        Route::get('/host-applications', [\App\Http\Controllers\Api\AgencyApiController::class, 'hostApplications']);
+    });
+
+    // 3. Super Admin Host & Agency APIs
+    Route::prefix('admin')->group(function () {
+        Route::get('/hosts', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'hosts']);
+        Route::post('/hosts', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'storeHost']);
+        Route::post('/hosts/{id}/approve', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'approveHost'])->whereNumber('id');
+        Route::post('/hosts/{id}/suspend', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'suspendHost'])->whereNumber('id');
+        Route::get('/agencies', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'agencies']);
+        Route::get('/host-earnings', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'hostEarnings']);
+        Route::get('/agency-earnings', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'agencyEarnings']);
+        Route::get('/withdrawals', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'withdrawals']);
+        Route::post('/withdrawals/{id}/approve', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'approveWithdrawal'])->whereNumber('id');
+        Route::post('/withdrawals/{id}/reject', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'rejectWithdrawal'])->whereNumber('id');
+        Route::get('/reports', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'reports']);
+        Route::post('/commission-settings', [\App\Http\Controllers\Api\HostAgencyAdminApiController::class, 'storeCommissionSetting']);
+    });
+});
+
+// 🔔 FCM Logout Token Clear Endpoint (Android / iOS Flutter App)
+Route::match(['post', 'delete'], '/fcm/clear-token', [\App\Http\Controllers\Api\FirebaseApiController::class, 'clearFcmToken']);
+Route::match(['post', 'delete'], '/v1/fcm/clear-token', [\App\Http\Controllers\Api\FirebaseApiController::class, 'clearFcmToken']);
+
+
+

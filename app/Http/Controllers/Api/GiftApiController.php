@@ -683,6 +683,22 @@ class GiftApiController extends Controller
                  'coins_spent' => $totalCost,
              ]);
 
+             // 4b. Host & Agency Commission Engine (safe, idempotent, active registered hosts only)
+             try {
+                 app(\App\Services\HostAgency\CommissionEngineService::class)->processEarningForReceiver(
+                     (int) $receiver->id,
+                     $totalCost,
+                     'gift_transaction',
+                     (int) $giftTx->id,
+                     [
+                         'sender_id' => $sender->id,
+                         'gift_id'   => $gift->id,
+                         'quantity'  => $quantity,
+                         'context'   => $request->input('context', 'live_stream'),
+                     ]
+                 );
+             } catch (\Throwable $e) {}
+
              // 5. Record UserGift collection ledger (visible on receiver's profile)
              $userGift = UserGift::create([
                  'user_id'         => $receiver->id,

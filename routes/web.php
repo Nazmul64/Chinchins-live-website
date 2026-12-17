@@ -464,6 +464,74 @@ Route::prefix('reseller')->name('reseller.')->group(function () {
 });
 
 // ==========================================
+// 👑 Admin Panel: Host & Agency Management (Dual Host System)
+// ==========================================
+Route::middleware(['auth', 'admin.status'])->prefix('admin/host-agency')->name('admin.host-agency.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'dashboard'])->name('dashboard');
+
+    // Dual Host Management (All / Agency Hosts / Independent Hosts)
+    Route::get('/hosts', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'hosts'])->name('hosts');
+    Route::post('/hosts', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeHost'])->name('hosts.store');
+    Route::put('/hosts/{id}', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'updateHost'])->name('hosts.update');
+    Route::post('/hosts/{id}/toggle-status', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'toggleHostStatus'])->name('hosts.toggle-status');
+
+    // Host Applications
+    Route::get('/host-applications', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'hostApplications'])->name('host-applications');
+    Route::post('/host-applications/{id}/approve', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'approveHostApplication'])->name('host-applications.approve');
+    Route::post('/host-applications/{id}/reject', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'rejectHostApplication'])->name('host-applications.reject');
+
+    // Agency Management
+    Route::get('/agencies', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'agencies'])->name('agencies');
+    Route::post('/agencies', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeAgency'])->name('agencies.store');
+    Route::put('/agencies/{id}', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'updateAgency'])->name('agencies.update');
+
+    // Agency Applications
+    Route::get('/agency-applications', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'agencyApplications'])->name('agency-applications');
+    Route::post('/agency-applications/{id}/approve', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'approveAgencyApplication'])->name('agency-applications.approve');
+    Route::post('/agency-applications/{id}/reject', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'rejectAgencyApplication'])->name('agency-applications.reject');
+
+    // Host Transfers & Independent <-> Agency Conversions
+    Route::get('/transfers', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'transfers'])->name('transfers');
+    Route::post('/transfers', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeTransfer'])->name('transfers.store');
+    Route::post('/transfers/{id}/approve', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'approveTransfer'])->name('transfers.approve');
+    Route::post('/transfers/{id}/reject', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'rejectTransfer'])->name('transfers.reject');
+
+    // Earnings, Commissions, Bonuses, Withdrawals
+    Route::get('/earnings', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'earnings'])->name('earnings');
+    Route::get('/commissions', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'commissions'])->name('commissions');
+    Route::post('/commissions', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeCommission'])->name('commissions.store');
+    Route::post('/commissions/{id}/toggle', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'toggleCommission'])->name('commissions.toggle');
+
+    Route::get('/bonuses', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'bonuses'])->name('bonuses');
+    Route::post('/bonuses', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeBonus'])->name('bonuses.store');
+    Route::post('/bonuses/{id}/approve', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'approveBonus'])->name('bonuses.approve');
+    Route::post('/bonuses/{id}/reject', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'rejectBonus'])->name('bonuses.reject');
+
+    Route::get('/withdrawals', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'withdrawals'])->name('withdrawals');
+    Route::post('/withdrawals/{id}/approve', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'approveWithdrawal'])->name('withdrawals.approve');
+    Route::post('/withdrawals/{id}/reject', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'rejectWithdrawal'])->name('withdrawals.reject');
+
+    // Attendance, Agreements, Audit Logs & Export
+    Route::get('/attendance', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'attendance'])->name('attendance');
+    Route::get('/agreements', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'agreements'])->name('agreements');
+    Route::post('/agreements', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'storeAgreement'])->name('agreements.store');
+    Route::get('/audit-logs', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'auditLogs'])->name('audit-logs');
+    Route::get('/export', [\App\Http\Controllers\Admin\HostAgencyAdminController::class, 'exportReport'])->name('export');
+});
+
+// ==========================================
+// 🏢 Dedicated Agency Owner Web Portal (/agency/*)
+// ==========================================
+Route::middleware(['auth'])->prefix('agency')->name('agency.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hosts'])->name('hosts');
+    Route::post('/hosts/recruit', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'recruitHost'])->name('hosts.recruit');
+    Route::get('/earnings', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'earnings'])->name('earnings');
+    Route::get('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'withdrawals'])->name('withdrawals');
+    Route::post('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'requestWithdrawal'])->name('withdrawals.request');
+});
+
+// ==========================================
 // 🚀 Public Facebook Ads Landing Pages & Tracking
 // ==========================================
 Route::middleware('throttle:90,1')->group(function () {

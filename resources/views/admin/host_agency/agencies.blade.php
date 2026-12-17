@@ -1,0 +1,139 @@
+@extends('layouts.admin')
+
+@section('title', 'Agency Management')
+
+@section('content')
+<div class="container-fluid px-0">
+    <div class="premium-page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-building-user text-primary"></i><span>Agency Management</span></h1>
+            <p class="page-subtitle">Create and manage official Chinchins Live Agencies separately from Coin Resellers.</p>
+        </div>
+        <button type="button" class="btn-ch-primary" data-bs-toggle="modal" data-bs-target="#createAgencyModal">
+            <i class="fa-solid fa-plus-circle"></i> Create New Agency
+        </button>
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show rounded-3">{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show rounded-3">{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    @endif
+
+    <div class="row g-4">
+        @forelse($agencies as $ag)
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="{{ $ag->logo_url }}" class="rounded-3" width="48" height="48" alt="">
+                                <div>
+                                    <h5 class="mb-0 fw-bold">{{ $ag->name }}</h5>
+                                    <small class="text-muted">{{ $ag->agency_code }} · Invite: <code>{{ $ag->invite_code }}</code></small>
+                                </div>
+                            </div>
+                            <span class="badge {{ $ag->status === 'active' ? 'bg-success' : 'bg-danger' }}">{{ ucfirst($ag->status) }}</span>
+                        </div>
+                        <div class="row g-2 text-center bg-light rounded-3 p-2 mb-3">
+                            <div class="col-4">
+                                <div class="small text-muted">Hosts</div>
+                                <div class="fw-bold">{{ $ag->active_hosts_count }} / {{ $ag->hosts_count }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="small text-muted">Commission</div>
+                                <div class="fw-bold text-primary">৳{{ number_format($ag->total_commission ?? 0, 2) }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="small text-muted">Tier</div>
+                                <div class="fw-bold">{{ $ag->tier_level }}</div>
+                            </div>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <div><i class="fa-solid fa-user-tie me-1"></i> Owner: <strong>{{ $ag->owner?->display_name ?? $ag->owner?->name }}</strong></div>
+                            <div><i class="fa-solid fa-envelope me-1"></i> {{ $ag->email ?: 'N/A' }} · {{ $ag->phone ?: 'N/A' }}</div>
+                            <div><i class="fa-solid fa-globe me-1"></i> {{ $ag->country ?: 'Bangladesh' }}</div>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center">
+                        <a href="{{ route('admin.host-agency.hosts', ['type' => 'agency', 'agency_id' => $ag->id]) }}" class="btn btn-sm btn-outline-primary rounded-3">View Hosts</a>
+                        <form method="POST" action="{{ route('admin.host-agency.agencies.update', $ag->id) }}" class="d-inline">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="name" value="{{ $ag->name }}">
+                            <input type="hidden" name="status" value="{{ $ag->status === 'active' ? 'suspended' : 'active' }}">
+                            <button type="submit" class="btn btn-sm {{ $ag->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }} rounded-3">
+                                {{ $ag->status === 'active' ? 'Suspend' : 'Activate' }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @empty
+            <div class="col-12"><div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">No agencies created yet. Click "Create New Agency" to start.</div></div>
+        @endforelse
+    </div>
+    <div class="mt-4">{{ $agencies->links() }}</div>
+</div>
+
+<!-- Create Agency Modal -->
+<div class="modal fade" id="createAgencyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{{ route('admin.host-agency.agencies.store') }}" class="modal-content rounded-4 border-0">
+            @csrf
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold">Create Official Agency</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Agency Name *</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. BD Official Agency" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Agency Owner (User Account) *</label>
+                        <select name="owner_user_id" class="form-select" required>
+                            <option value="">-- Select Owner User --</option>
+                            @foreach($users as $u)
+                                <option value="{{ $u->id }}">{{ $u->display_name ?? $u->name }} (ID: {{ $u->account_id ?? $u->id }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4"><label class="form-label">Email</label><input type="email" name="email" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label">Phone</label><input type="text" name="phone" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label">Country</label><input type="text" name="country" class="form-control" value="Bangladesh"></div>
+                    <div class="col-md-6">
+                        <label class="form-label">Commission Rule</label>
+                        <select name="commission_config_id" class="form-select">
+                            <option value="">Default Global Agency Rule</option>
+                            @foreach($commissionConfigs as $cfg)
+                                <option value="{{ $cfg->id }}">{{ $cfg->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Custom Agency %</label><input type="number" step="0.01" min="0" max="50" name="custom_agency_percentage" class="form-control" placeholder="10"></div>
+                    <div class="col-md-3">
+                        <label class="form-label">Tier Level</label>
+                        <select name="tier_level" class="form-select">
+                            <option value="D">D</option><option value="C">C</option><option value="B">B</option><option value="A">A</option><option value="S">S</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6"><label class="form-label">Min Host Requirement</label><input type="number" name="min_host_requirement" class="form-control" value="5"></div>
+                    <div class="col-md-6"><label class="form-label">Monthly Target Coins</label><input type="number" name="monthly_target_coins" class="form-control" value="500000"></div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="can_act_as_reseller" value="1" id="canReseller">
+                            <label class="form-check-label" for="canReseller">Allow this Agency Owner to also operate as Coin Reseller (separate ledger)</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light border rounded-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-ch-primary">Create Agency</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection
