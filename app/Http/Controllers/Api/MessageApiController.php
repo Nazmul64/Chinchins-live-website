@@ -321,22 +321,10 @@ class MessageApiController extends Controller
             ], 404);
         }
 
-        // 1. If this is the very first time entering this chat, insert host's dynamic configured auto greeting
-        $existingMessageCount = ChatMessage::between($currentUser->id, $otherUser->id)->count();
-        $greeting = $otherUser->greeting_message 
-                 ?: $otherUser->auto_greeting 
-                 ?: $otherUser->introduction 
-                 ?: \App\Models\AppSetting::get('default_auto_greeting', \App\Models\AppSetting::get('default_chat_greeting', ''));
-
-        if ($existingMessageCount === 0 && $currentUser->id !== $otherUser->id && !empty(trim($greeting))) {
-            ChatMessage::create([
-                'sender_id'   => $otherUser->id,
-                'receiver_id' => $currentUser->id,
-                'message'     => trim($greeting),
-                'type'        => 'text',
-                'is_read'     => false,
-            ]);
-        }
+        $greeting = $otherUser->greeting_message
+                 ?: $otherUser->auto_greeting
+                 ?: $otherUser->introduction
+                 ?: '';
 
         // Mark incoming unread messages as read
         ChatMessage::where('sender_id', $otherUser->id)
@@ -708,6 +696,13 @@ class MessageApiController extends Controller
             'is_free'     => $isFree,
             'coin_cost'   => $isFree ? 0 : $coinCost,
         ]);
+
+        // Broadcast instantly over Reverb WebSocket for real-time 1-to-1 messaging
+        try {
+            broadcast(new \App\Events\NewMessageEvent($chatMessage))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning("Real-time chat broadcast warning: " . $e->getMessage());
+        }
 
         // ==========================================
         // 🔔 Create In-App Notification for Receiver
