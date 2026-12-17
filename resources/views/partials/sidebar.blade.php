@@ -1,10 +1,25 @@
 <aside class="sidebar">
+    @php
+        $brandAppName = 'ChinChins Live';
+        $brandAppLogo = '';
+        try {
+            $brandAppName = \App\Models\AppSetting::get('app_name', 'ChinChins Live') ?: 'ChinChins Live';
+            $rawLogo = \App\Models\AppSetting::get('app_logo', '');
+            if (!empty($rawLogo)) {
+                $brandAppLogo = str_starts_with($rawLogo, 'http') ? $rawLogo : asset($rawLogo);
+            }
+        } catch (\Throwable $e) {}
+    @endphp
     <div class="sidebar-header">
-        <a href="{{ route('admin.dashboard') }}" class="brand-logo">
-            <span class="logo-icon">
-                <i class="fa-solid fa-shapes"></i>
-            </span>
-            <span>Onedash</span>
+        <a href="{{ route('admin.dashboard') }}" class="brand-logo" style="display: flex; align-items: center; gap: 10px;">
+            @if(!empty($brandAppLogo))
+                <img src="{{ $brandAppLogo }}" alt="{{ $brandAppName }}" style="width: 34px; height: 34px; object-fit: contain; border-radius: 8px; flex-shrink: 0;">
+            @else
+                <span class="logo-icon">
+                    <i class="fa-solid fa-shapes"></i>
+                </span>
+            @endif
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $brandAppName }}</span>
         </a>
     </div>
 

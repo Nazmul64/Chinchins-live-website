@@ -3,10 +3,26 @@
 @section('title', 'Admin Login')
 
 @section('content')
+@php
+    $loginBrandName = 'ChinChins Live';
+    $loginBrandLogo = '';
+    try {
+        $loginBrandName = \App\Models\AppSetting::get('app_name', 'ChinChins Live') ?: 'ChinChins Live';
+        $rawLogo = \App\Models\AppSetting::get('app_logo', '');
+        if (!empty($rawLogo)) {
+            $loginBrandLogo = str_starts_with($rawLogo, 'http') ? $rawLogo : asset($rawLogo);
+        }
+    } catch (\Throwable $e) {}
+@endphp
 <div class="auth-card">
     <div class="auth-card-header">
-        <a href="{{ url('/') }}" class="auth-logo">
-            <i class="fa-solid fa-shapes"></i> Onedash
+        <a href="{{ url('/') }}" class="auth-logo" style="display: inline-flex; align-items: center; gap: 10px; justify-content: center;">
+            @if(!empty($loginBrandLogo))
+                <img src="{{ $loginBrandLogo }}" alt="{{ $loginBrandName }}" style="width: 36px; height: 36px; object-fit: contain; border-radius: 8px;">
+            @else
+                <i class="fa-solid fa-shapes"></i>
+            @endif
+            <span>{{ $loginBrandName }}</span>
         </a>
         <p class="auth-subtitle">Sign in to your admin dashboard</p>
     </div>

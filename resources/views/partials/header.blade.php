@@ -39,25 +39,31 @@
         </button>
 
         <!-- User Profile Dropdown -->
+        @php
+            $authAdmin = Auth::user();
+            $adminAvatarUrl = $authAdmin?->avatar_url ?: ('https://ui-avatars.com/api/?name=' . urlencode($authAdmin->name ?? 'Admin') . '&background=6366f1&color=fff&size=100');
+            $adminRoleTitle = $authAdmin?->role?->name ?? 'Super Admin';
+        @endphp
         <div class="user-profile-btn" id="userProfileDropdownBtn">
             <img 
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" 
-                alt="Jhon Deo Avatar" 
+                src="{{ $adminAvatarUrl }}" 
+                alt="{{ $authAdmin->name ?? 'Admin' }}" 
                 class="user-avatar"
+                style="object-fit: cover;"
             >
             <div class="user-info">
-                <span class="user-name">{{ Auth::user()->name ?? 'Jhon Deo' }}</span>
-                <span class="user-role">HR Manager</span>
+                <span class="user-name">{{ $authAdmin->name ?? 'Super Admin' }}</span>
+                <span class="user-role">{{ $adminRoleTitle }}</span>
             </div>
             <i class="fa-solid fa-chevron-down" style="font-size: 0.75rem; color: var(--text-muted); margin-left: 4px;"></i>
 
             <!-- Dropdown Menu -->
             <div class="dropdown-menu-custom" id="userDropdownMenu">
-                <a href="javascript:void(0)" class="dropdown-item-custom">
+                <a href="{{ route('admin.account.profile') }}" class="dropdown-item-custom">
                     <i class="fa-regular fa-user"></i> My Profile
                 </a>
-                <a href="javascript:void(0)" class="dropdown-item-custom">
-                    <i class="fa-solid fa-gear"></i> Settings
+                <a href="{{ url('/admin/settings') }}" class="dropdown-item-custom">
+                    <i class="fa-solid fa-gear"></i> App Logo & Settings
                 </a>
                 <div class="dropdown-divider"></div>
                 <form method="POST" action="{{ route('logout') }}" id="logoutForm">

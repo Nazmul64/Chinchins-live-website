@@ -38,6 +38,8 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::get('/dashboard/manager', [DashboardController::class, 'manager'])->name('dashboard.manager');
     Route::get('/dashboard/employee', [DashboardController::class, 'employee'])->name('dashboard.employee');
     Route::get('/profile', [ProfileAdminController::class, 'index'])->name('profile');
+    Route::get('/account/profile', [ProfileAdminController::class, 'editAdminProfile'])->name('account.profile');
+    Route::post('/account/profile', [ProfileAdminController::class, 'updateAdminProfile'])->name('account.profile.update');
 
     // Super Admin Web One-Click Setup & Cache Clearing Trigger
     Route::get('/system/setup', function () {

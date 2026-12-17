@@ -4,7 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Admin Login') - Onedash</title>
+    @php
+        $__brandName = \App\Models\AppSetting::get('app_name', 'ChinChins Live');
+        $__brandLogo = \App\Models\AppSetting::get('app_logo', '');
+        $__brandLogoUrl = $__brandLogo ? (str_starts_with($__brandLogo, 'http') ? $__brandLogo : asset($__brandLogo)) : null;
+    @endphp
+    <title>@yield('title', 'Admin Login') - {{ $__brandName }}</title>
+    @if($__brandLogoUrl)
+        <link rel="icon" type="image/png" href="{{ $__brandLogoUrl }}">
+    @endif
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
