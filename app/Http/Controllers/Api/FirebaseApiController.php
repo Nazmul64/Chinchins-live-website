@@ -88,6 +88,16 @@ class FirebaseApiController extends Controller
         }
 
         $fcmToken = trim($request->input('fcm_token') ?: $request->input('token'));
+
+        // Ignore legacy placeholder/dummy tokens so they never trigger FCM INVALID_ARGUMENT
+        if (strlen($fcmToken) < 32 || str_starts_with($fcmToken, 'chinchins_push_token_')) {
+            return response()->json([
+                'status'  => false,
+                'success' => false,
+                'message' => 'Ignored invalid or placeholder FCM token.',
+            ], 200);
+        }
+
         $user = $this->resolveUser($request);
 
         // Update user fcm_token on User model if user is resolved
