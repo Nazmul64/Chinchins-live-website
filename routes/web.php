@@ -235,6 +235,11 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::post('/reports/{id}/status', [\App\Http\Controllers\Admin\ReportAdminController::class, 'updateStatus'])->name('reports.update-status')->middleware('permission:reports.resolve');
     Route::post('/reports/{id}/block-and-resolve', [\App\Http\Controllers\Admin\ReportAdminController::class, 'blockAndResolve'])->name('reports.block-and-resolve')->middleware('permission:reports.block_user');
 
+    // 🛡️ Child Safety & In-App Safety Reports Moderation (Google Play CSAE/CSAM Compliance)
+    Route::get('/safety-reports', [\App\Http\Controllers\Admin\SafetyReportAdminController::class, 'index'])->name('safety-reports.index');
+    Route::match(['patch', 'post'], '/safety-reports/{id}/status', [\App\Http\Controllers\Admin\SafetyReportAdminController::class, 'updateStatus'])->name('safety-reports.update-status');
+    Route::post('/safety-reports/{id}/ban-user', [\App\Http\Controllers\Admin\SafetyReportAdminController::class, 'banUser'])->name('safety-reports.ban-user');
+
     // Staff Management (RBAC)
     Route::get('/staff', [StaffManagementController::class, 'index'])->name('staff.index')->middleware('permission:staff.view');
     Route::get('/staff/create', [StaffManagementController::class, 'create'])->name('staff.create')->middleware('permission:staff.create');

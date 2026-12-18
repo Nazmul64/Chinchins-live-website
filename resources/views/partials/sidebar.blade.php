@@ -24,6 +24,7 @@
         $pendingWithCount = 0;
         $pendingKycCount = 0;
         $pendingReportsCount = 0;
+        $pendingSafetyReportsCount = 0;
         $pendingResellerDepCount = 0;
         $pendingResellerWithCount = 0;
         $activeLiveStreamsCount = 0;
@@ -37,6 +38,7 @@
         try { $pendingWithCount = \App\Models\WithdrawRequest::where('status', 'pending')->count(); } catch (\Throwable $e) {}
         try { $pendingKycCount = \App\Models\KycVerification::where('status', 'pending')->count(); } catch (\Throwable $e) {}
         try { $pendingReportsCount = \App\Models\UserReport::where('status', 'pending')->count(); } catch (\Throwable $e) {}
+        try { $pendingSafetyReportsCount = \App\Models\SafetyReport::where('status', 'pending')->count(); } catch (\Throwable $e) {}
         try { $pendingResellerDepCount = \App\Models\ResellerDeposit::where('status', 'pending')->count(); } catch (\Throwable $e) {}
         try { $pendingResellerWithCount = \App\Models\ResellerWithdrawal::where('status', 'pending')->count(); } catch (\Throwable $e) {}
         try { $unreadUserSupportCount = \App\Models\UserAdminSupportMessage::where('sender_type', 'user')->where('is_read_by_admin', false)->count(); } catch (\Throwable $e) {}
@@ -428,6 +430,17 @@
             @endif
         </a>
         @endhasPermission
+
+        <!-- Child Safety & In-App Safety Reports (CSAE/CSAM Compliance) -->
+        <a href="{{ route('admin.safety-reports.index') }}" class="menu-item {{ request()->routeIs('admin.safety-reports.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-shield-halved" style="color: #dc2626;"></i>
+                <span>Safety Reports</span>
+            </div>
+            @if($pendingSafetyReportsCount > 0)
+                <span class="badge bg-danger rounded-pill" style="font-size: 11px; padding: 2px 7px;">{{ $pendingSafetyReportsCount }}</span>
+            @endif
+        </a>
 
         <!-- User & In-Chat Reports Moderation -->
         @hasPermission('reports.view')

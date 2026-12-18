@@ -1327,6 +1327,7 @@ Route::prefix('party-room')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/reports', [\App\Http\Controllers\Api\SafetyReportController::class, 'store']);
 });
 
 // ==========================================
