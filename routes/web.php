@@ -532,6 +532,11 @@ Route::middleware(['auth'])->prefix('agency')->name('agency.')->group(function (
 });
 
 // ==========================================
+// 🛡️ Public Legal & Safety Policy Pages
+// ==========================================
+Route::view('/child-safety-standards', 'frontend.child-safety-standards')->name('child-safety-standards');
+
+// ==========================================
 // 🚀 Public Facebook Ads Landing Pages & Tracking
 // ==========================================
 Route::middleware('throttle:90,1')->group(function () {

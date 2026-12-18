@@ -93,6 +93,12 @@
                 <i class="fa-solid fa-right-to-bracket" style="margin-right: 6px;"></i> Sign In
             </button>
         </form>
+
+        <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border-color); text-align: center; font-size: 0.8rem; color: var(--text-muted);">
+            <a href="{{ route('child-safety-standards') }}" style="color: var(--text-secondary); text-decoration: none;">
+                <i class="fa-solid fa-shield-halved" style="margin-right: 4px;"></i> Child Safety Standards
+            </a>
+        </div>
     </div>
 </div>
 @endsection

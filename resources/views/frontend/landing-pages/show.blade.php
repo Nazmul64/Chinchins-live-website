@@ -492,6 +492,8 @@
                 <a href="#" data-bs-toggle="modal" data-bs-target="#termsModal" class="text-white-50 text-decoration-none">Terms &amp; Conditions</a>
             @endif
 
+            <a href="{{ route('child-safety-standards') }}" class="text-white-50 text-decoration-none">Child Safety Standards</a>
+
             <a href="{{ $contactHref }}" target="_blank" rel="noopener" class="text-white text-decoration-none fw-semibold js-contact-cta">
                 <i class="fa-solid fa-headset me-1 text-info"></i> Contact Us
             </a>
