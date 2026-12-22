@@ -8,11 +8,16 @@ use App\Models\AgencyEarning;
 use App\Models\Host;
 use App\Models\HostAgencyWithdrawal;
 use App\Models\HostApplication;
+use App\Models\HostEarning;
+use App\Models\LiveStream;
+use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Services\HostAgency\WalletLedgerService;
 use App\Services\HostAgency\WithdrawalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AgencyPortalController extends Controller
 {
@@ -22,172 +27,316 @@ class AgencyPortalController extends Controller
     ) {}
 
     /**
-     * Resolve the authenticated user's owned Agency (strict data isolation).
+     * Resolve the authenticated user's owned Agency (or first agency for Super Admin preview).
      */
     protected function resolveAgency(): ?Agency
     {
         $user = Auth::user();
-        if (!$user) {
-            return null;
-        }
+        if (!$user) return null;
 
-        return Agency::where('owner_user_id', $user->id)
+        $owned = Agency::where('owner_user_id', $user->id)
             ->whereIn('status', ['active', 'suspended'])
             ->latest('id')
             ->first();
-    }
 
-    public function dashboard()
-    {
-        $agency = $this->resolveAgency();
-        if (!$agency) {
-            return view('agency.no_agency');
+        if (!$owned && method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return Agency::latest('id')->first();
         }
 
+        return $owned;
+    }
+
+    /* ==================== 1. DASHBOARD ==================== */
+
+    public function dashboard(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
         $wallet = $this->walletLedger->getOrCreateWallet('agency', $agency->id, 'BDT');
-        $thirtyDaysAgo = now()->subDays(30);
+        $hostUserIds = Host::where('agency_id', $agency->id)->pluck('user_id');
 
         $stats = [
-            'total_hosts'            => Host::where('agency_id', $agency->id)->count(),
-            'active_hosts'           => Host::where('agency_id', $agency->id)->where('status', 'active')->count(),
-            'pending_applications'   => HostApplication::where('agency_id', $agency->id)->whereIn('status', ['pending', 'under_review'])->count(),
-            'last_30d_commission'    => (float) AgencyEarning::where('agency_id', $agency->id)->where('created_at', '>=', $thirtyDaysAgo)->sum('commission_amount'),
-            'last_30d_gross_coins'   => (int) AgencyEarning::where('agency_id', $agency->id)->where('created_at', '>=', $thirtyDaysAgo)->sum('gross_coins'),
-            'total_commission'       => (float) $wallet->total_earnings,
-            'available_balance'      => (float) $wallet->available_balance,
-            'locked_balance'         => (float) $wallet->locked_balance,
-            'total_live_hours'       => round((Host::where('agency_id', $agency->id)->sum('total_live_seconds') + Host::where('agency_id', $agency->id)->sum('total_party_seconds')) / 3600, 2),
+            'active_hosts'       => Host::where('agency_id', $agency->id)->where('status', 'active')->count(),
+            'live_hosts'         => LiveStream::whereIn('host_id', $hostUserIds)->where('status', 'live')->count(),
+            'suspended_hosts'    => Host::where('agency_id', $agency->id)->where('status', 'suspended')->count(),
+            'total_hosts'        => Host::where('agency_id', $agency->id)->count(),
+            'payout_pending'     => HostAgencyWithdrawal::where('owner_type', 'agency')->where('owner_id', $agency->id)->where('status', 'pending')->count(),
+            'payout_completed'   => HostAgencyWithdrawal::where('owner_type', 'agency')->where('owner_id', $agency->id)->where('status', 'approved')->count(),
+            'agency_earnings'    => (float) $wallet->total_earnings,
+            'under_host_earnings'=> (float) HostEarning::whereIn('host_id', Host::where('agency_id', $agency->id)->pluck('id'))->sum('host_amount'),
         ];
 
-        $topHosts = Host::with('user')
-            ->where('agency_id', $agency->id)
-            ->withSum('earnings as total_earned', 'host_amount')
-            ->orderByDesc('total_earned')
-            ->limit(10)
-            ->get();
+        $chartRows = AgencyEarning::where('agency_id', $agency->id)
+            ->select(DB::raw('DATE(created_at) as d'), DB::raw('SUM(commission_amount) as amt'))
+            ->where('created_at', '>=', now()->subDays(14))
+            ->groupBy('d')->orderBy('d')->get();
 
-        return view('agency.dashboard', compact('agency', 'wallet', 'stats', 'topHosts'));
+        return view('agency.dashboard', compact('agency', 'wallet', 'stats', 'chartRows'));
     }
+
+    /* ==================== 2. HOST REQUESTS ==================== */
+
+    public function hostRequests(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $tab = $request->input('tab', 'pending'); // pending | accepted | declined
+        $search = trim((string) $request->input('search', ''));
+
+        $base = HostApplication::where('agency_id', $agency->id);
+        $counts = [
+            'total'    => (clone $base)->count(),
+            'pending'  => (clone $base)->whereIn('status', ['pending', 'under_review'])->count(),
+            'accepted' => (clone $base)->where('status', 'approved')->count(),
+            'rejected' => (clone $base)->where('status', 'rejected')->count(),
+        ];
+
+        $query = HostApplication::with('user')->where('agency_id', $agency->id);
+        if ($tab === 'accepted') {
+            $query->where('status', 'approved');
+        } elseif ($tab === 'declined') {
+            $query->where('status', 'rejected');
+        } else {
+            $query->whereIn('status', ['pending', 'under_review']);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('full_name', 'LIKE', "%{$search}%")
+                  ->orWhereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$search}%")->orWhere('account_id', 'LIKE', "%{$search}%"));
+            });
+        }
+
+        $applications = $query->latest()->paginate(15)->withQueryString();
+
+        return view('agency.host_requests', compact('agency', 'applications', 'counts', 'tab', 'search'));
+    }
+
+    public function acceptHostRequest($id)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return back()->with('error', 'Agency not found.');
+
+        $app = HostApplication::where('agency_id', $agency->id)->findOrFail($id);
+        $app->update(['status' => 'approved', 'agency_approved_by' => Auth::id(), 'agency_approved_at' => now()]);
+
+        Host::updateOrCreate(
+            ['user_id' => $app->user_id],
+            [
+                'agency_id' => $agency->id,
+                'host_type' => 'agency',
+                'status'    => 'active',
+                'joined_at' => now(),
+            ]
+        );
+
+        return back()->with('success', 'Host request accepted and added to your agency!');
+    }
+
+    public function declineHostRequest(Request $request, $id)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return back()->with('error', 'Agency not found.');
+
+        $app = HostApplication::where('agency_id', $agency->id)->findOrFail($id);
+        $app->update([
+            'status'           => 'rejected',
+            'rejection_reason' => $request->input('reason', 'Declined by agency'),
+        ]);
+
+        return back()->with('success', 'Host request declined.');
+    }
+
+    /* ==================== 3. HOSTS LIST & PROFILE DETAIL ==================== */
 
     public function hosts(Request $request)
     {
         $agency = $this->resolveAgency();
-        if (!$agency) {
-            return view('agency.no_agency');
+        if (!$agency) return view('agency.no_agency');
+
+        $search = trim((string) $request->input('search', ''));
+        $country = $request->input('country', 'all');
+        $status = $request->input('status', 'all');
+
+        $allAgencyHosts = Host::with('user')->where('agency_id', $agency->id)->get();
+        $hostUserIds = $allAgencyHosts->pluck('user_id');
+        $liveHostIds = LiveStream::whereIn('host_id', $hostUserIds)->where('status', 'live')->pluck('host_id')->flip()->toArray();
+
+        $counts = [
+            'total'    => $allAgencyHosts->count(),
+            'active'   => $allAgencyHosts->where('status', 'active')->count(),
+            'inactive' => $allAgencyHosts->where('status', '!=', 'active')->count(),
+            'online'   => $allAgencyHosts->filter(fn($h) => (bool) ($h->user?->is_online))->count(),
+            'real'     => $allAgencyHosts->filter(fn($h) => !($h->user?->is_fake))->count(),
+            'fake'     => $allAgencyHosts->filter(fn($h) => (bool) ($h->user?->is_fake))->count(),
+            'male'     => $allAgencyHosts->filter(fn($h) => strtolower((string) $h->user?->gender) === 'male')->count(),
+            'female'   => $allAgencyHosts->filter(fn($h) => strtolower((string) $h->user?->gender) === 'female')->count(),
+        ];
+
+        $query = Host::with(['user.kycVerification'])->where('agency_id', $agency->id);
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+        if ($country !== 'all') {
+            $query->whereHas('user', fn($u) => $u->where('country', $country));
+        }
+        if ($search !== '') {
+            $query->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$search}%")->orWhere('email', 'LIKE', "%{$search}%")->orWhere('account_id', 'LIKE', "%{$search}%"));
         }
 
-        $query = Host::with('user')
-            ->where('agency_id', $agency->id)
-            ->withSum('earnings as monthly_earned', 'host_amount');
+        $hosts = $query->latest()->paginate(15)->withQueryString();
+        $countries = $allAgencyHosts->pluck('user.country')->filter()->unique()->values();
 
-        if ($request->filled('search')) {
-            $s = trim($request->search);
-            $query->where(function ($q) use ($s) {
-                $q->where('host_code', 'like', "%{$s}%")
-                  ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$s}%")->orWhere('display_name', 'like', "%{$s}%")->orWhere('account_id', 'like', "%{$s}%"));
-            });
-        }
-
-        $hosts = $query->latest()->paginate(20)->withQueryString();
-        $applications = HostApplication::with('user')
-            ->where('agency_id', $agency->id)
-            ->latest()
-            ->limit(20)
-            ->get();
-
-        return view('agency.hosts', compact('agency', 'hosts', 'applications'));
+        return view('agency.hosts', compact('agency', 'hosts', 'counts', 'liveHostIds', 'countries', 'country', 'status', 'search'));
     }
 
-    /**
-     * Agency Owner submits a Host Recruitment Application (requires Admin approval).
-     */
-    public function recruitHost(Request $request)
+    public function hostProfile($id)
     {
         $agency = $this->resolveAgency();
-        if (!$agency || $agency->status !== 'active') {
-            return redirect()->back()->with('error', 'Only active agencies can recruit new hosts.');
-        }
+        if (!$agency) return view('agency.no_agency');
 
-        $validated = $request->validate([
-            'user_identifier'  => 'required|string|max:100',
-            'full_name'        => 'required|string|max:150',
-            'phone'            => 'nullable|string|max:40',
-            'application_note' => 'nullable|string|max:500',
-        ]);
+        $host = Host::with(['user.kycVerification'])->where('agency_id', $agency->id)->findOrFail($id);
+        $user = $host->user;
+        $isLive = $user ? LiveStream::where('host_id', $user->id)->where('status', 'live')->exists() : false;
+        $totalGifts = $user ? \App\Models\UserGift::where('user_id', $user->id)->count() : 0;
+        $followers = $user ? \App\Models\UserFollow::where('following_id', $user->id)->count() : 0;
 
-        $targetUser = User::where('account_id', $validated['user_identifier'])
-            ->orWhere('id', is_numeric($validated['user_identifier']) ? (int) $validated['user_identifier'] : 0)
-            ->orWhere('email', $validated['user_identifier'])
-            ->first();
-
-        if (!$targetUser) {
-            return redirect()->back()->with('error', 'No Chinchins Live user found with that Account ID / User ID / Email.');
-        }
-
-        if (Host::where('user_id', $targetUser->id)->exists()) {
-            return redirect()->back()->with('error', 'This user is already a registered Host.');
-        }
-
-        HostApplication::create([
-            'user_id'              => $targetUser->id,
-            'host_type'            => 'agency',
-            'agency_id'            => $agency->id,
-            'submitted_by_user_id' => Auth::id(),
-            'recruitment_source'   => 'agency',
-            'full_name'            => $validated['full_name'],
-            'email'                => $targetUser->email,
-            'phone'                => $validated['phone'] ?? $targetUser->phone,
-            'country'              => $targetUser->country ?? $agency->country,
-            'application_note'     => $validated['application_note'] ?? null,
-            'status'               => 'pending',
-            'agency_approved_by'   => Auth::id(),
-            'agency_approved_at'   => now(),
-        ]);
-
-        return redirect()->back()->with('success', 'Host recruitment application submitted! Pending Super Admin approval.');
+        return view('agency.host_profile', compact('agency', 'host', 'user', 'isLive', 'totalGifts', 'followers'));
     }
 
-    public function earnings()
+    public function sendHostNotification(Request $request, $id)
     {
         $agency = $this->resolveAgency();
-        if (!$agency) {
-            return view('agency.no_agency');
+        if (!$agency) return back()->with('error', 'Agency not found.');
+
+        $host = Host::with('user')->where('agency_id', $agency->id)->findOrFail($id);
+        $request->validate(['title' => 'required|string|max:120', 'message' => 'required|string|max:500']);
+
+        if ($host->user) {
+            try {
+                \App\Services\PushNotificationService::sendToUser($host->user, $request->title, $request->message);
+            } catch (\Throwable $e) {}
         }
 
+        return back()->with('success', "Notification sent to {$host->user?->display_name}!");
+    }
+
+    public function toggleBlockHost($id)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return back()->with('error', 'Agency not found.');
+
+        $host = Host::with('user')->where('agency_id', $agency->id)->findOrFail($id);
+        $isBlocking = $host->status === 'active';
+        $host->update(['status' => $isBlocking ? 'suspended' : 'active']);
+        if ($host->user) {
+            $host->user->update(['is_locked' => $isBlocking]);
+        }
+
+        return back()->with('success', $isBlocking ? 'Host blocked & suspended.' : 'Host unblocked & reactivated.');
+    }
+
+    /* ==================== 4. LIVE HOSTS ==================== */
+
+    public function liveHosts()
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $hostUserIds = Host::where('agency_id', $agency->id)->pluck('user_id');
+        $liveStreams = LiveStream::with('host')->whereIn('host_id', $hostUserIds)->where('status', 'live')->latest()->get();
+
+        $counts = [
+            'total'  => $liveStreams->count(),
+            'male'   => $liveStreams->filter(fn($s) => strtolower((string) $s->host?->gender) === 'male')->count(),
+            'female' => $liveStreams->filter(fn($s) => strtolower((string) $s->host?->gender) === 'female')->count(),
+            'real'   => $liveStreams->filter(fn($s) => !($s->host?->is_fake))->count(),
+        ];
+
+        return view('agency.live_hosts', compact('agency', 'liveStreams', 'counts'));
+    }
+
+    /* ==================== 5. PAYMENT METHODS ==================== */
+
+    public function paymentMethods()
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $methods = PaymentMethod::where('is_active', true)->latest()->get();
+        return view('agency.payment_methods', compact('agency', 'methods'));
+    }
+
+    /* ==================== 6. HOST WITHDRAWALS ==================== */
+
+    public function hostWithdrawals(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $tab = $request->input('tab', 'pending'); // pending | accepted | declined
+        $hostIds = Host::where('agency_id', $agency->id)->pluck('id');
+
+        $base = HostAgencyWithdrawal::where('owner_type', 'host')->whereIn('owner_id', $hostIds);
+        $counts = [
+            'total'          => (clone $base)->count(),
+            'pending'        => (clone $base)->where('status', 'pending')->count(),
+            'accepted'       => (clone $base)->where('status', 'approved')->count(),
+            'declined'       => (clone $base)->where('status', 'rejected')->count(),
+            'pending_amount' => (float) (clone $base)->where('status', 'pending')->sum('amount'),
+            'received_today' => (clone $base)->whereDate('created_at', today())->count(),
+            'accepted_today' => (clone $base)->where('status', 'approved')->whereDate('updated_at', today())->count(),
+            'declined_today' => (clone $base)->where('status', 'rejected')->whereDate('updated_at', today())->count(),
+        ];
+
+        $query = HostAgencyWithdrawal::with('requestedByUser')->where('owner_type', 'host')->whereIn('owner_id', $hostIds);
+        if ($tab === 'accepted') $query->where('status', 'approved');
+        elseif ($tab === 'declined') $query->where('status', 'rejected');
+        else $query->where('status', 'pending');
+
+        $withdrawals = $query->latest()->paginate(15)->withQueryString();
+
+        return view('agency.host_withdrawals', compact('agency', 'withdrawals', 'counts', 'tab'));
+    }
+
+    /* ==================== 7. AGENCY WITHDRAWALS ==================== */
+
+    public function withdrawals(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $tab = $request->input('tab', 'pending');
         $wallet = $this->walletLedger->getOrCreateWallet('agency', $agency->id, 'BDT');
-        $earnings = AgencyEarning::with(['host.user', 'hostEarning'])
-            ->where('agency_id', $agency->id)
-            ->latest()
-            ->paginate(20);
+        $base = HostAgencyWithdrawal::where('owner_type', 'agency')->where('owner_id', $agency->id);
 
-        return view('agency.earnings', compact('agency', 'wallet', 'earnings'));
-    }
+        $counts = [
+            'total'    => (clone $base)->count(),
+            'pending'  => (clone $base)->where('status', 'pending')->count(),
+            'accepted' => (clone $base)->where('status', 'approved')->count(),
+            'declined' => (clone $base)->where('status', 'rejected')->count(),
+        ];
 
-    public function withdrawals()
-    {
-        $agency = $this->resolveAgency();
-        if (!$agency) {
-            return view('agency.no_agency');
-        }
+        $query = clone $base;
+        if ($tab === 'accepted') $query->where('status', 'approved');
+        elseif ($tab === 'declined') $query->where('status', 'rejected');
+        else $query->where('status', 'pending');
 
-        $wallet = $this->walletLedger->getOrCreateWallet('agency', $agency->id, 'BDT');
-        $withdrawals = HostAgencyWithdrawal::where('owner_type', 'agency')
-            ->where('owner_id', $agency->id)
-            ->latest()
-            ->paginate(20);
+        $withdrawals = $query->latest()->paginate(15)->withQueryString();
+        $methods = PaymentMethod::where('is_active', true)->pluck('name');
 
-        return view('agency.withdrawals', compact('agency', 'wallet', 'withdrawals'));
+        return view('agency.withdrawals', compact('agency', 'wallet', 'withdrawals', 'counts', 'tab', 'methods'));
     }
 
     public function requestWithdrawal(Request $request)
     {
         $agency = $this->resolveAgency();
-        if (!$agency) {
-            return redirect()->back()->with('error', 'Agency account not found.');
-        }
+        if (!$agency) return back()->with('error', 'Agency account not found.');
 
         $validated = $request->validate([
-            'amount'              => 'required|numeric|min:100',
+            'amount'              => 'required|numeric|min:1',
             'payment_method'      => 'required|string|max:50',
             'account_number'      => 'required|string|max:100',
             'account_holder_name' => 'required|string|max:150',
@@ -205,9 +354,123 @@ class AgencyPortalController extends Controller
                 $validated['account_holder_name'],
                 $validated['request_note'] ?? null
             );
-            return redirect()->back()->with('success', 'Agency withdrawal request submitted! Balance locked pending payout.');
+            return back()->with('success', 'Agency withdrawal request submitted to Super Admin!');
         } catch (\Throwable $e) {
-            return redirect()->back()->with('error', $e->getMessage());
+            return back()->with('error', $e->getMessage());
         }
+    }
+
+    /* ==================== 8. AGENCY EARNINGS (8 BREAKDOWN CARDS) ==================== */
+
+    public function earnings(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $dateFilter = $request->input('date');
+        $search = trim((string) $request->input('search', ''));
+        $wallet = $this->walletLedger->getOrCreateWallet('agency', $agency->id, 'BDT');
+
+        $base = AgencyEarning::where('agency_id', $agency->id);
+        if ($dateFilter) $base->whereDate('created_at', $dateFilter);
+
+        $breakdown = [
+            'total'          => (float) (clone $base)->sum('commission_amount'),
+            'live_gift'      => (float) (clone $base)->where('source_type', 'live_gift')->sum('commission_amount'),
+            'video_gift'     => (float) (clone $base)->where('source_type', 'video_call_gift')->sum('commission_amount'),
+            'chat_host'      => (float) (clone $base)->where('source_type', 'chat')->sum('commission_amount'),
+            'chat_gift'      => (float) (clone $base)->where('source_type', 'chat_gift')->sum('commission_amount'),
+            'private_audio'  => (float) (clone $base)->where('source_type', 'audio_call')->sum('commission_amount'),
+            'private_video'  => (float) (clone $base)->where('source_type', 'video_call')->sum('commission_amount'),
+            'random_video'   => (float) (clone $base)->where('source_type', 'random_call')->sum('commission_amount'),
+        ];
+
+        $query = AgencyEarning::with(['host.user', 'hostEarning'])->where('agency_id', $agency->id);
+        if ($dateFilter) $query->whereDate('created_at', $dateFilter);
+        $earnings = $query->latest()->paginate(20)->withQueryString();
+
+        return view('agency.earnings', compact('agency', 'wallet', 'earnings', 'breakdown', 'dateFilter', 'search'));
+    }
+
+    /* ==================== 9. AGENCY PROFILE & SETTINGS ==================== */
+
+    public function profile()
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return view('agency.no_agency');
+
+        $wallet = $this->walletLedger->getOrCreateWallet('agency', $agency->id, 'BDT');
+        $totalWithdraw = (float) HostAgencyWithdrawal::where('owner_type', 'agency')->where('owner_id', $agency->id)->where('status', 'approved')->sum('amount');
+        $hostCoins = (int) User::whereIn('id', Host::where('agency_id', $agency->id)->pluck('user_id'))->sum('received_coins');
+
+        return view('agency.profile', compact('agency', 'wallet', 'totalWithdraw', 'hostCoins'));
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency) return back()->with('error', 'Agency not found.');
+
+        $request->validate([
+            'name'        => 'required|string|max:120',
+            'email'       => 'nullable|email|max:150',
+            'phone'       => 'nullable|string|max:40',
+            'country'     => 'nullable|string|max:80',
+            'description' => 'nullable|string|max:1000',
+            'password'    => 'nullable|string|min:6',
+        ]);
+
+        $agency->update([
+            'name'    => trim($request->name),
+            'email'   => $request->input('email', $agency->email),
+            'phone'   => $request->input('phone', $agency->phone),
+            'country' => $request->input('country', $agency->country),
+            'notes'   => $request->input('description', $agency->notes),
+        ]);
+
+        if ($request->filled('password') && Auth::user()) {
+            Auth::user()->update(['password' => Hash::make($request->password)]);
+        }
+
+        return back()->with('success', 'Agency profile updated successfully!');
+    }
+
+    public function recruitHost(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency || $agency->status !== 'active') {
+            return back()->with('error', 'Only active agencies can recruit new hosts.');
+        }
+
+        $validated = $request->validate([
+            'user_identifier'  => 'required|string|max:100',
+            'full_name'        => 'required|string|max:150',
+            'phone'            => 'nullable|string|max:40',
+            'application_note' => 'nullable|string|max:500',
+        ]);
+
+        $targetUser = User::where('account_id', $validated['user_identifier'])
+            ->orWhere('id', is_numeric($validated['user_identifier']) ? (int) $validated['user_identifier'] : 0)
+            ->orWhere('email', $validated['user_identifier'])
+            ->first();
+
+        if (!$targetUser) return back()->with('error', 'No user found with that ID or Email.');
+        if (Host::where('user_id', $targetUser->id)->exists()) return back()->with('error', 'This user is already a Host.');
+
+        HostApplication::create([
+            'user_id'              => $targetUser->id,
+            'host_type'            => 'agency',
+            'agency_id'            => $agency->id,
+            'submitted_by_user_id' => Auth::id(),
+            'recruitment_source'   => 'agency',
+            'full_name'            => $validated['full_name'],
+            'email'                => $targetUser->email,
+            'phone'                => $validated['phone'] ?? $targetUser->phone,
+            'country'              => $targetUser->country ?? $agency->country,
+            'application_note'     => $validated['application_note'] ?? null,
+            'status'               => 'pending',
+        ]);
+
+        return back()->with('success', 'Host recruitment application submitted!');
     }
 }

@@ -1,43 +1,204 @@
 @extends('layouts.agency')
-@section('title', 'Agency Dashboard')
+@section('title', 'Dashboard')
+
 @section('content')
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-    <div class="d-flex align-items-center gap-3">
-        <img src="{{ $agency->logo_url }}" class="rounded-4 shadow-sm" width="56" height="56" alt="">
-        <div>
-            <h3 class="fw-bold mb-0">{{ $agency->name }} <span class="badge bg-primary-subtle text-primary fs-6">{{ $agency->agency_code }}</span></h3>
-            <small class="text-muted">Invite Code: <code>{{ $agency->invite_code }}</code> · Tier {{ $agency->tier_level }} · Status: {{ ucfirst($agency->status) }}</small>
+@php
+    $chartLabels = $chartRows->pluck('d')->values()->toArray();
+    $chartValues = $chartRows->pluck('amt')->map(fn($v) => round((float) $v, 2))->values()->toArray();
+@endphp
+
+<div class="mb-4">
+    <h3 class="fw-bold mb-1">Welcome Back, {{ $agency->name }}! 👋</h3>
+    <p class="text-muted small mb-0">Here's what's happening with your agency today.</p>
+</div>
+
+<!-- Host Overview -->
+<div class="mb-4">
+    <div class="fw-bold mb-0">Host Overview</div>
+    <div class="text-muted small mb-3">Active, live, suspended &amp; total hosts</div>
+    <div class="row g-3">
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#f5f3ff;color:#7c3aed;">
+                        <i class="fa-solid fa-microphone-lines"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Active Host</div>
+                        <div class="fs-4 fw-bold">{{ $stats['active_hosts'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#7c3aed;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#fef2f2;color:#ef4444;">
+                        <i class="fa-solid fa-tower-broadcast"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Live Host</div>
+                        <div class="fs-4 fw-bold">{{ $stats['live_hosts'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#ef4444;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#fdf2f8;color:#ec4899;">
+                        <i class="fa-solid fa-user-slash"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Suspended Host</div>
+                        <div class="fs-4 fw-bold">{{ $stats['suspended_hosts'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#ec4899;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#ecfdf5;color:#10b981;">
+                        <i class="fa-solid fa-users"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Host</div>
+                        <div class="fs-4 fw-bold">{{ $stats['total_hosts'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#10b981;border-radius:4px;opacity:.6;"></div>
+            </div>
         </div>
     </div>
-    <a href="{{ route('agency.hosts') }}" class="btn btn-primary rounded-3"><i class="fa-solid fa-user-plus me-1"></i> Recruit Host</a>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card agency-card p-3"><div class="text-muted small">Active / Total Hosts</div><div class="fs-3 fw-bold">{{ $stats['active_hosts'] }} / {{ $stats['total_hosts'] }}</div><small class="text-muted">{{ $stats['pending_applications'] }} Pending Apps</small></div></div>
-    <div class="col-6 col-lg-3"><div class="card agency-card p-3"><div class="text-muted small">Available Balance</div><div class="fs-3 fw-bold text-success">৳{{ number_format($stats['available_balance'], 2) }}</div><small class="text-muted">Locked: ৳{{ number_format($stats['locked_balance'], 2) }}</small></div></div>
-    <div class="col-6 col-lg-3"><div class="card agency-card p-3"><div class="text-muted small">Last 30d Commission</div><div class="fs-3 fw-bold text-primary">৳{{ number_format($stats['last_30d_commission'], 2) }}</div><small class="text-muted">{{ number_format($stats['last_30d_gross_coins']) }} Gift Coins</small></div></div>
-    <div class="col-6 col-lg-3"><div class="card agency-card p-3"><div class="text-muted small">Total Host Live Hours</div><div class="fs-3 fw-bold">{{ $stats['total_live_hours'] }}h</div><small class="text-muted">Lifetime Commission: ৳{{ number_format($stats['total_commission'], 2) }}</small></div></div>
-</div>
-
-<div class="card agency-card">
-    <div class="card-header bg-transparent border-bottom py-3"><h5 class="mb-0 fw-bold">Top Performing Agency Hosts</h5></div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Host</th><th>Live Hours</th><th>Received Gifts</th><th>Host Earnings</th><th>Status</th></tr></thead>
-            <tbody>
-                @forelse($topHosts as $h)
-                    <tr>
-                        <td class="fw-bold">{{ $h->user?->display_name ?? $h->user?->name }} <small class="text-muted">({{ $h->host_code }})</small></td>
-                        <td>{{ $h->total_live_hours }} hrs</td>
-                        <td>{{ number_format($h->total_received_gifts_coins) }} Coins</td>
-                        <td class="text-success fw-bold">৳{{ number_format($h->total_earned ?? 0, 2) }}</td>
-                        <td><span class="badge {{ $h->status === 'active' ? 'bg-success' : 'bg-danger' }}">{{ ucfirst($h->status) }}</span></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="5" class="text-center text-muted py-4">No hosts in your agency yet.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
+<!-- Payouts & Earnings -->
+<div class="mb-4">
+    <div class="fw-bold mb-0">Payouts &amp; Earnings</div>
+    <div class="text-muted small mb-3">Agency payouts and earnings summary</div>
+    <div class="row g-3">
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#fffbeb;color:#f59e0b;">
+                        <i class="fa-regular fa-hourglass-half"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Payout Pending</div>
+                        <div class="fs-4 fw-bold">{{ $stats['payout_pending'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#f59e0b;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#ecfdf5;color:#10b981;">
+                        <i class="fa-solid fa-money-bill-transfer"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Payout Completed</div>
+                        <div class="fs-4 fw-bold">{{ $stats['payout_completed'] }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#10b981;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#eff6ff;color:#3b82f6;">
+                        <i class="fa-solid fa-wallet"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Total Agency Earnings</div>
+                        <div class="fs-4 fw-bold">{{ number_format($stats['agency_earnings'], 2) }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#3b82f6;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="ag-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#fff7ed;color:#f97316;">
+                        <i class="fa-solid fa-coins"></i>
+                    </span>
+                    <div>
+                        <div class="text-muted small">Under Host Earnings</div>
+                        <div class="fs-4 fw-bold">{{ number_format($stats['under_host_earnings'], 2) }}</div>
+                    </div>
+                </div>
+                <div style="height:3px;background:#f97316;border-radius:4px;opacity:.6;"></div>
+            </div>
+        </div>
     </div>
 </div>
+
+<!-- Data Analysis Chart -->
+<div class="ag-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="rounded-3 d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;background:#f5f3ff;color:#7c3aed;">
+                <i class="fa-solid fa-chart-line"></i>
+            </span>
+            <div>
+                <div class="fw-bold">Data Analysis</div>
+                <div class="text-muted small">Track agency and host earnings over the last 14 days</div>
+            </div>
+        </div>
+        <a href="{{ route('agency.earnings') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+            <i class="fa-regular fa-calendar me-1"></i> Full Earning Report
+        </a>
+    </div>
+
+    @if(count($chartLabels) > 0)
+        <div style="height: 280px;">
+            <canvas id="agencyEarningsChart"></canvas>
+        </div>
+    @else
+        <div class="text-center py-5 text-muted">
+            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width:52px;height:52px;background:#f5f3ff;color:#7c3aed;">
+                <i class="fa-solid fa-chart-line fs-5"></i>
+            </div>
+            <div class="fw-semibold text-dark">Earning Data</div>
+            <div class="small">No agency commission data recorded in the last 14 days yet.</div>
+        </div>
+    @endif
+</div>
 @endsection
+
+@push('scripts')
+@if(count($chartLabels) > 0)
+<script>
+const agChartLabels = @json($chartLabels);
+const agChartValues = @json($chartValues);
+new Chart(document.getElementById('agencyEarningsChart'), {
+    type: 'line',
+    data: {
+        labels: agChartLabels,
+        datasets: [{
+            label: 'Agency Commission',
+            data: agChartValues,
+            borderColor: '#7c3aed',
+            backgroundColor: 'rgba(124, 58, 237, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+    }
+});
+</script>
+@endif
+@endpush

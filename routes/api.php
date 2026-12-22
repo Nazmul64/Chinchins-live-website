@@ -1596,6 +1596,8 @@ Route::get('/report-reasons', [\App\Http\Controllers\Api\PlatformEngagementApiCo
 Route::post('/reports/submit', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitReport']);
 Route::post('/help/submit', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitHelpTicket']);
 Route::get('/help/my-tickets', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'myHelpTickets']);
+Route::get('/agencies/active', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'activeAgencies']);
+Route::post('/host/apply', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitHostApplication']);
 
 
 

@@ -635,4 +635,86 @@ class PlatformEngagementApiController extends Controller
         $tickets = \App\Models\HelpTicket::where('user_id', $user->id)->latest()->limit(50)->get();
         return response()->json(['status' => true, 'data' => $tickets]);
     }
+
+    /* ==================== AGENCIES LIST & HOST APPLICATION (WITH ID + VIDEO PROOF) ==================== */
+
+    public function activeAgencies(): JsonResponse
+    {
+        $agencies = \App\Models\Agency::where('status', 'active')
+            ->select('id', 'name', 'code', 'country', 'commission_rate')
+            ->orderBy('name')
+            ->get();
+
+        return response()->json(['status' => true, 'data' => $agencies]);
+    }
+
+    public function submitHostApplication(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate([
+            'agency_id'        => 'nullable|integer|exists:agencies,id',
+            'full_name'        => 'required|string|max:150',
+            'country'          => 'nullable|string|max:80',
+            'phone'            => 'nullable|string|max:40',
+            'document_type'    => 'nullable|string|max:80',
+            'application_note' => 'nullable|string|max:500',
+            'id_proof_file'    => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+            'video_proof_file' => 'nullable|file|mimes:mp4,mov,webm|max:30720',
+        ]);
+
+        $idProofPath = null;
+        if ($request->hasFile('id_proof_file')) {
+            $dir = public_path('uploads/host_docs');
+            if (!File::exists($dir)) File::makeDirectory($dir, 0777, true, true);
+            $f = $request->file('id_proof_file');
+            $name = 'id_' . $user->id . '_' . time() . '.' . $f->getClientOriginalExtension();
+            $f->move($dir, $name);
+            $idProofPath = 'uploads/host_docs/' . $name;
+
+            \App\Models\KycVerification::updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'document_type'   => $request->input('document_type', 'National ID'),
+                    'front_image_url' => asset($idProofPath),
+                    'status'          => 'pending',
+                ]
+            );
+        }
+
+        if ($request->hasFile('video_proof_file')) {
+            $dir = public_path('uploads/host_videos');
+            if (!File::exists($dir)) File::makeDirectory($dir, 0777, true, true);
+            $f = $request->file('video_proof_file');
+            $name = 'vid_' . $user->id . '_' . time() . '.' . $f->getClientOriginalExtension();
+            $f->move($dir, $name);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'profile_video_url')) {
+                $user->update(['profile_video_url' => asset('uploads/host_videos/' . $name)]);
+            }
+        }
+
+        $agencyId = $request->input('agency_id');
+        $app = \App\Models\HostApplication::create([
+            'user_id'              => $user->id,
+            'host_type'            => $agencyId ? 'agency' : 'independent',
+            'agency_id'            => $agencyId,
+            'submitted_by_user_id' => $user->id,
+            'recruitment_source'   => 'app',
+            'full_name'            => trim($request->full_name),
+            'email'                => $user->email,
+            'phone'                => $request->input('phone', $user->phone),
+            'country'              => $request->input('country', $user->country),
+            'application_note'     => $request->input('application_note'),
+            'status'               => 'pending',
+        ]);
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Host application submitted successfully! Waiting for agency/admin approval.',
+            'data'    => $app,
+        ], 201);
+    }
 }

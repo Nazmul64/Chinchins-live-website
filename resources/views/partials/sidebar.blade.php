@@ -211,6 +211,9 @@
                 <a href="{{ route('admin.host-agency.dashboard') }}" class="submenu-item {{ request()->routeIs('admin.host-agency.dashboard') ? 'active' : '' }}">
                     <span class="submenu-bullet"></span><span>Overview Dashboard</span>
                 </a>
+                <a href="{{ route('agency.dashboard') }}" class="submenu-item">
+                    <span class="submenu-bullet"></span><span>Agency Portal <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size:10px;"></i></span>
+                </a>
                 <a href="{{ route('admin.host-agency.hosts', ['type' => 'all']) }}" class="submenu-item {{ request()->routeIs('admin.host-agency.hosts') && request('type', 'all') === 'all' ? 'active' : '' }}">
                     <span class="submenu-bullet"></span><span>All Hosts</span>
                 </a>
