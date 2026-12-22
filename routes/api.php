@@ -1629,12 +1629,33 @@ Route::prefix('earnings')->group(function () {
 });
 
 // ==========================================
-// 🎮 Games Center RESTful APIs (Admin Checkmark-Controlled)
+// 🎮 Games Center & Live Room Social Gaming RESTful APIs
 // ==========================================
 Route::prefix('games')->group(function () {
     Route::get('/', [\App\Http\Controllers\Api\GamesApiController::class, 'index']);
+    Route::get('/featured', [\App\Http\Controllers\Api\GamesApiController::class, 'featured']);
+    Route::get('/categories', [\App\Http\Controllers\Api\GamesApiController::class, 'categories']);
+    Route::get('/recent', [\App\Http\Controllers\Api\GamesApiController::class, 'recent']);
     Route::get('/history', [\App\Http\Controllers\Api\GamesApiController::class, 'history']);
+    Route::get('/{id}', [\App\Http\Controllers\Api\GamesApiController::class, 'show']);
+    Route::post('/{id}/launch', [\App\Http\Controllers\Api\GamesApiController::class, 'launch']);
     Route::post('/{gameKey}/play', [\App\Http\Controllers\Api\GamesApiController::class, 'play']);
+});
+
+Route::prefix('live-rooms/{roomId}/games')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\GameSessionApiController::class, 'liveRoomGames']);
+    Route::post('/start', [\App\Http\Controllers\Api\GameSessionApiController::class, 'startLiveRoomGame']);
+});
+
+Route::prefix('game-sessions/{sessionId}')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\GameSessionApiController::class, 'show']);
+    Route::post('/join', [\App\Http\Controllers\Api\GameSessionApiController::class, 'join']);
+    Route::post('/leave', [\App\Http\Controllers\Api\GameSessionApiController::class, 'leave']);
+    Route::post('/start', [\App\Http\Controllers\Api\GameSessionApiController::class, 'start']);
+    Route::post('/state', [\App\Http\Controllers\Api\GameSessionApiController::class, 'updateState']);
+    Route::post('/complete', [\App\Http\Controllers\Api\GameSessionApiController::class, 'complete']);
+    Route::post('/cancel', [\App\Http\Controllers\Api\GameSessionApiController::class, 'cancel']);
+    Route::get('/result', [\App\Http\Controllers\Api\GameSessionApiController::class, 'result']);
 });
 
 

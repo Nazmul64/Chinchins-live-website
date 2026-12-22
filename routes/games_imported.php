@@ -318,3 +318,39 @@ Route::get('/api/user/live-balance', function () {
     }
     return response()->json(['success' => false, 'balance' => 0.00], 401);
 })->middleware('auth')->name('user.live-balance');
+
+// Signed Embedded WebView Auto-Login Bridge for Flutter App (No external browser or re-login needed)
+Route::get('/games/webview-launch/{slug}', function (\Illuminate\Http\Request $request, string $slug) {
+    if (!$request->hasValidSignature()) {
+        abort(403, 'Invalid or expired game launch signature.');
+    }
+
+    $uid = (int) $request->query('uid', 0);
+    if ($uid > 0) {
+        $user = \App\Models\User::find($uid);
+        if ($user) {
+            Auth::login($user);
+        }
+    }
+
+    $game = \App\Models\PlatformGame::where('slug', $slug)
+        ->where('is_master_active', true)
+        ->first();
+
+    if (!$game) {
+        abort(404, 'Game is currently disabled.');
+    }
+
+    $queryParams = array_filter([
+        'embedded'    => '1',
+        'session_uid' => $request->query('session_uid'),
+        'free_play'   => $request->query('free_play', $game->free_play_mode ? '1' : '0'),
+    ]);
+
+    $target = $game->effective_launch_url;
+    if (!empty($queryParams)) {
+        $target .= (str_contains($target, '?') ? '&' : '?') . http_build_query($queryParams);
+    }
+
+    return redirect()->to($target);
+})->name('games.webview-launch');

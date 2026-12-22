@@ -25,8 +25,28 @@ class PlatformGame extends Model
         'max_bet_coins',
         'rtp_percent',
         'is_enabled',
+        'is_master_active',
         'show_in_live_room',
         'is_featured',
+        'supports_solo',
+        'supports_1v1',
+        'supports_multiplayer',
+        'supports_spectator',
+        'supports_shared_session',
+        'max_participants',
+        'allow_host_start',
+        'allow_viewers_join',
+        'allow_host_participate',
+        'waiting_time_seconds',
+        'session_duration_seconds',
+        'reconnection_support',
+        'free_play_mode',
+        'disable_coin_wagering',
+        'enable_xp',
+        'winner_xp',
+        'participation_xp',
+        'host_xp',
+        'leaderboard_eligible',
         'sort_order',
         'total_plays',
         'total_bet_coins',
@@ -34,17 +54,106 @@ class PlatformGame extends Model
     ];
 
     protected $casts = [
-        'rtp_percent'       => 'decimal:2',
-        'min_bet_coins'     => 'integer',
-        'max_bet_coins'     => 'integer',
-        'is_enabled'        => 'boolean',
-        'show_in_live_room' => 'boolean',
-        'is_featured'       => 'boolean',
-        'sort_order'        => 'integer',
-        'total_plays'       => 'integer',
-        'total_bet_coins'   => 'integer',
-        'total_win_coins'   => 'integer',
+        'rtp_percent'              => 'decimal:2',
+        'min_bet_coins'            => 'integer',
+        'max_bet_coins'            => 'integer',
+        'is_enabled'               => 'boolean',
+        'is_master_active'         => 'boolean',
+        'show_in_live_room'        => 'boolean',
+        'is_featured'              => 'boolean',
+        'supports_solo'            => 'boolean',
+        'supports_1v1'             => 'boolean',
+        'supports_multiplayer'     => 'boolean',
+        'supports_spectator'       => 'boolean',
+        'supports_shared_session'  => 'boolean',
+        'max_participants'         => 'integer',
+        'allow_host_start'         => 'boolean',
+        'allow_viewers_join'       => 'boolean',
+        'allow_host_participate'   => 'boolean',
+        'waiting_time_seconds'     => 'integer',
+        'session_duration_seconds' => 'integer',
+        'reconnection_support'     => 'boolean',
+        'free_play_mode'           => 'boolean',
+        'disable_coin_wagering'    => 'boolean',
+        'enable_xp'                => 'boolean',
+        'winner_xp'                => 'integer',
+        'participation_xp'         => 'integer',
+        'host_xp'                  => 'integer',
+        'leaderboard_eligible'     => 'boolean',
+        'sort_order'               => 'integer',
+        'total_plays'              => 'integer',
+        'total_bet_coins'          => 'integer',
+        'total_win_coins'          => 'integer',
     ];
+
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(PlatformGameSession::class, 'game_id');
+    }
+
+    public function getSupportedModesAttribute(): array
+    {
+        $modes = [];
+        if ($this->supports_solo) $modes[] = 'solo';
+        if ($this->supports_1v1) $modes[] = 'one_to_one';
+        if ($this->supports_multiplayer) $modes[] = 'multiplayer';
+        if ($this->supports_shared_session) $modes[] = 'shared_session';
+        return $modes ?: ['solo'];
+    }
+
+    public function toApiPayload(): array
+    {
+        return [
+            'id'                       => $this->id,
+            'game_key'                 => $this->slug,
+            'slug'                     => $this->slug,
+            'name'                     => $this->name,
+            'description'              => $this->description,
+            'category'                 => $this->category,
+            'icon_emoji'               => $this->icon_emoji ?: '🎮',
+            'banner_gradient'          => $this->banner_gradient,
+            'thumbnail_url'            => !empty($this->thumbnail_url)
+                ? (str_starts_with($this->thumbnail_url, 'http') ? $this->thumbnail_url : asset($this->thumbnail_url))
+                : null,
+            'launch_url'               => $this->effective_launch_url,
+            'is_master_active'         => (bool) ($this->is_master_active ?? true),
+            'show_in_flutter_app'      => (bool) $this->is_enabled,
+            'show_in_live_room'        => (bool) $this->show_in_live_room,
+            'is_featured'              => (bool) $this->is_featured,
+            'supported_modes'          => $this->supported_modes,
+            'capabilities'             => [
+                'solo'           => (bool) $this->supports_solo,
+                'one_to_one'     => (bool) $this->supports_1v1,
+                'multiplayer'    => (bool) $this->supports_multiplayer,
+                'spectator'      => (bool) $this->supports_spectator,
+                'shared_session' => (bool) $this->supports_shared_session,
+            ],
+            'live_room_settings'       => [
+                'allow_host_start'         => (bool) $this->allow_host_start,
+                'allow_viewers_join'       => (bool) $this->allow_viewers_join,
+                'allow_host_participate'   => (bool) $this->allow_host_participate,
+                'max_participants'         => (int) $this->max_participants,
+                'waiting_time_seconds'     => (int) $this->waiting_time_seconds,
+                'session_duration_seconds' => (int) $this->session_duration_seconds,
+                'reconnection_support'     => (bool) $this->reconnection_support,
+            ],
+            'economy'                  => [
+                'free_play_mode'        => (bool) $this->free_play_mode,
+                'disable_coin_wagering' => (bool) $this->disable_coin_wagering,
+                'min_bet_coins'         => (int) $this->min_bet_coins,
+                'max_bet_coins'         => (int) $this->max_bet_coins,
+                'rtp_percentage'        => (float) $this->rtp_percent,
+            ],
+            'rewards'                  => [
+                'enable_xp'            => (bool) $this->enable_xp,
+                'winner_xp'            => (int) $this->winner_xp,
+                'participation_xp'     => (int) $this->participation_xp,
+                'host_xp'              => (int) $this->host_xp,
+                'leaderboard_eligible' => (bool) $this->leaderboard_eligible,
+            ],
+            'total_plays'              => (int) $this->total_plays,
+        ];
+    }
 
     protected $appends = ['game_key', 'banner_gradient'];
 

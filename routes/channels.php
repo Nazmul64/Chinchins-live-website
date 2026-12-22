@@ -148,6 +148,16 @@ Broadcast::channel('party-room-seat.{roomId}', function ($user, $roomId) {
     return true;
 });
 
+// 9. Private Real-Time Game Session Channel (Authorized Session Participants & Live Host)
+Broadcast::channel('game-session.{sessionUid}', function ($user, $sessionUid) {
+    $session = \App\Models\PlatformGameSession::where('session_uid', $sessionUid)->first();
+    if (!$session) return false;
+    if ((int) $session->host_id === (int) $user->id) return true;
+    return \App\Models\PlatformGameSessionParticipant::where('session_id', $session->id)
+        ->where('user_id', $user->id)
+        ->exists();
+});
+
 Broadcast::channel('presence-party.{roomId}', function ($user, $roomId) {
     if (!$user) return true;
     return [

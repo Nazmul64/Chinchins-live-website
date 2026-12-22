@@ -31,39 +31,183 @@ class GamesApiController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = PlatformGame::where('is_enabled', true)->orderBy('sort_order')->orderBy('id');
+        $query = PlatformGame::where('is_master_active', true)->orderBy('sort_order')->orderBy('id');
 
         if ($request->boolean('in_live')) {
             $query->where('show_in_live_room', true);
+        } else {
+            $query->where('is_enabled', true);
+        }
+
+        if ($request->boolean('featured')) {
+            $query->where('is_featured', true);
         }
         if ($request->filled('category') && $request->category !== 'all') {
             $query->where('category', $request->category);
         }
+        if ($request->filled('search')) {
+            $term = trim((string) $request->search);
+            $query->where(fn($q) => $q->where('name', 'LIKE', "%{$term}%")->orWhere('slug', 'LIKE', "%{$term}%"));
+        }
 
-        $games = $query->get()->map(fn($g) => [
-            'id'                => $g->id,
-            'game_key'          => $g->slug,
-            'slug'              => $g->slug,
-            'name'              => $g->name,
-            'category'          => $g->category,
-            'icon_emoji'        => $g->icon_emoji ?: '🎮',
-            'banner_gradient'   => $g->banner_gradient,
-            'thumbnail_url'     => !empty($g->thumbnail_url)
-                ? (str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url))
-                : null,
-            'launch_url'        => $g->effective_launch_url,
-            'min_bet_coins'     => $g->min_bet_coins,
-            'max_bet_coins'     => $g->max_bet_coins,
-            'rtp_percentage'    => (float) $g->rtp_percent,
-            'show_in_live_room' => (bool) $g->show_in_live_room,
-            'is_featured'       => (bool) $g->is_featured,
-            'total_plays'       => (int) $g->total_plays,
-        ]);
+        $games = $query->get()->map(fn($g) => $g->toApiPayload())->values();
 
         return response()->json([
             'status' => true,
             'count'  => $games->count(),
             'data'   => $games,
+        ]);
+    }
+
+    public function featured(Request $request): JsonResponse
+    {
+        $games = PlatformGame::where('is_master_active', true)
+            ->where('is_enabled', true)
+            ->where('is_featured', true)
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn($g) => $g->toApiPayload())
+            ->values();
+
+        return response()->json(['status' => true, 'count' => $games->count(), 'data' => $games]);
+    }
+
+    public function categories(): JsonResponse
+    {
+        $counts = PlatformGame::where('is_master_active', true)
+            ->where('is_enabled', true)
+            ->selectRaw('category, COUNT(*) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category');
+
+        $labels = [
+            'slot'    => ['name' => 'Slots', 'emoji' => '🎰'],
+            'lottery' => ['name' => 'Lottery', 'emoji' => '🎯'],
+            'crash'   => ['name' => 'Crash & Aero', 'emoji' => '🚀'],
+            'card'    => ['name' => 'Card Games', 'emoji' => '🃏'],
+            'dice'    => ['name' => 'Dice & Coin', 'emoji' => '🎲'],
+        ];
+
+        $list = [];
+        foreach ($counts as $cat => $total) {
+            $list[] = [
+                'key'   => $cat,
+                'name'  => $labels[$cat]['name'] ?? ucfirst($cat),
+                'emoji' => $labels[$cat]['emoji'] ?? '🎮',
+                'count' => (int) $total,
+            ];
+        }
+
+        return response()->json(['status' => true, 'data' => $list]);
+    }
+
+    public function recent(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) return response()->json(['status' => true, 'data' => []]);
+
+        $recentIds = \App\Models\PlatformGameSessionParticipant::where('user_id', $user->id)
+            ->join('platform_game_sessions', 'platform_game_sessions.id', '=', 'platform_game_session_participants.session_id')
+            ->orderByDesc('platform_game_session_participants.created_at')
+            ->pluck('platform_game_sessions.game_id')
+            ->unique()
+            ->take(8)
+            ->values();
+
+        $games = PlatformGame::whereIn('id', $recentIds)
+            ->where('is_master_active', true)
+            ->where('is_enabled', true)
+            ->get()
+            ->map(fn($g) => $g->toApiPayload())
+            ->values();
+
+        return response()->json(['status' => true, 'count' => $games->count(), 'data' => $games]);
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $game = PlatformGame::where('is_master_active', true)
+            ->where(fn($q) => $q->where('id', is_numeric($id) ? (int) $id : 0)->orWhere('slug', $id))
+            ->first();
+
+        if (!$game || (!$game->is_enabled && !$game->show_in_live_room)) {
+            return response()->json(['status' => false, 'message' => 'This game is currently unavailable.'], 404);
+        }
+
+        return response()->json(['status' => true, 'data' => $game->toApiPayload()]);
+    }
+
+    public function launch(Request $request, string $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+
+        $inLive = $request->boolean('in_live');
+        $game = PlatformGame::where('is_master_active', true)
+            ->where(fn($q) => $q->where('id', is_numeric($id) ? (int) $id : 0)->orWhere('slug', $id))
+            ->first();
+
+        if (!$game) {
+            return response()->json(['status' => false, 'message' => 'Game is inactive or not found.'], 404);
+        }
+        if ($inLive && !$game->show_in_live_room) {
+            return response()->json(['status' => false, 'message' => 'Game is not enabled for Live Rooms.'], 403);
+        }
+        if (!$inLive && !$game->is_enabled) {
+            return response()->json(['status' => false, 'message' => 'Game is not enabled in Flutter Game Center.'], 403);
+        }
+
+        $game->increment('total_plays');
+
+        $session = \App\Models\PlatformGameSession::create([
+            'session_uid'      => 'GMS_' . strtoupper(Str::random(12)),
+            'game_id'          => $game->id,
+            'live_room_id'     => $request->input('live_room_id'),
+            'host_id'          => $user->id,
+            'gameplay_mode'    => $request->input('gameplay_mode', 'solo'),
+            'max_participants' => 1,
+            'status'           => 'running',
+            'started_at'       => now(),
+            'expires_at'       => now()->addHours(2),
+        ]);
+
+        \App\Models\PlatformGameSessionParticipant::create([
+            'session_id' => $session->id,
+            'user_id'    => $user->id,
+            'role'       => 'player',
+            'status'     => 'playing',
+            'joined_at'  => now(),
+        ]);
+
+        if ($game->enable_xp && $game->participation_xp > 0) {
+            \App\Models\PlatformGameXpLog::create([
+                'user_id'    => $user->id,
+                'game_id'    => $game->id,
+                'session_id' => $session->id,
+                'xp_type'    => 'participation',
+                'xp_amount'  => (int) $game->participation_xp,
+            ]);
+        }
+
+        $signedUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'games.webview-launch',
+            now()->addHours(2),
+            [
+                'slug'        => $game->slug,
+                'uid'         => $user->id,
+                'session_uid' => $session->session_uid,
+                'free_play'   => $game->free_play_mode ? '1' : '0',
+            ]
+        );
+
+        return response()->json([
+            'status'      => true,
+            'session_uid' => $session->session_uid,
+            'webview_url' => $signedUrl,
+            'direct_url'  => $game->effective_launch_url,
+            'free_play'   => (bool) $game->free_play_mode,
+            'xp_awarded'  => $game->enable_xp ? (int) $game->participation_xp : 0,
+            'game'        => $game->toApiPayload(),
         ]);
     }
 
