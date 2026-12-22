@@ -1620,6 +1620,14 @@ Route::prefix('cohost')->group(function () {
     Route::post('/rtc-token', [\App\Http\Controllers\Api\CohostApiController::class, 'rtcToken']);
 });
 
+// ==========================================
+// 💎 Creator R-Coin Earnings Dashboard & Withdrawal APIs
+// ==========================================
+Route::prefix('earnings')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Api\CreatorEarningsApiController::class, 'dashboard']);
+    Route::post('/withdraw', [\App\Http\Controllers\Api\CreatorEarningsApiController::class, 'submitWithdrawal']);
+});
+
 
 
 

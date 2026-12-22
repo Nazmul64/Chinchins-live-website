@@ -141,6 +141,14 @@
             </div>
         </a>
 
+        <!-- R-Coin Earnings & Monetization Rules -->
+        <a href="{{ route('admin.monetization-rules.index') }}" class="menu-item {{ request()->routeIs('admin.monetization-rules.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-gem" style="color: #ec4899;"></i>
+                <span>R-Coin Monetization</span>
+            </div>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

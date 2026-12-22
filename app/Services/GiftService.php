@@ -50,23 +50,16 @@ class GiftService
                 ]);
             }
 
-            // 3. Atomically update balances (50/50 split to host earnings/balance)
-            $hostEarned = (int) round($totalCost * 0.50);
+            // 3. Deduct Diamonds ONLY from Sender's Spending Wallet
             $senderWallet->decrement('balance', $totalCost);
             $sender->decrement('coins', $totalCost);
 
-            $receiverWallet = Wallet::firstOrCreate(
-                ['user_id' => $data['receiver_id']],
-                ['balance' => 0, 'earnings' => 0]
-            );
-            $receiverWallet = Wallet::where('user_id', $data['receiver_id'])->lockForUpdate()->first();
-            $receiverWallet->increment('balance', $hostEarned);
-            $receiverWallet->increment('earnings', $hostEarned);
-
-            User::where('id', $data['receiver_id'])->increment('coins', $hostEarned);
-
-            // 4. Update Live Stream / Room Metrics if associated
+            // Detect whether recipient is Main Host or Co-Host (strictly isolated earnings!)
             $roomId = $data['live_room_id'] ?? $data['stream_id'] ?? null;
+            $recipientId = (int) $data['receiver_id'];
+            $recipientRole = $data['recipient_role'] ?? 'main_host';
+            $liveStream = null;
+
             if (!empty($roomId)) {
                 $liveRoom = LiveRoom::where('id', $roomId)->orWhere('channel_name', $roomId)->first();
                 if ($liveRoom) {
@@ -75,14 +68,18 @@ class GiftService
                 $liveStream = LiveStream::where('id', $roomId)->orWhere('channel_name', $roomId)->first();
                 if ($liveStream) {
                     $liveStream->increment('total_diamonds_earned', $totalCost);
+                    if ((int) $liveStream->host_id !== $recipientId) {
+                        $recipientRole = 'co_host';
+                    }
                 }
             }
 
-            // 5. Store Transaction Log
+            // 4. Store Transaction Log first (atomic inside DB::transaction)
             $transaction = GiftTransaction::create([
                 'idempotency_key' => $data['idempotency_key'] ?? ('tx_' . time() . '_' . rand(1000, 9999)),
                 'sender_id'       => $sender->id,
-                'receiver_id'     => $data['receiver_id'],
+                'receiver_id'     => $recipientId,
+                'recipient_role'  => $recipientRole,
                 'live_room_id'    => $roomId,
                 'stream_id'       => (string) $roomId,
                 'gift_id'         => $gift->id,
@@ -91,6 +88,30 @@ class GiftService
                 'coins_spent'     => $totalCost,
                 'status'          => 'completed',
             ]);
+
+            // 5. Credit Recipient's Separate Creator R-Coin Earnings Wallet (Commission + Conversion applied)
+            $earningResult = app(CreatorEarningsService::class)->creditGiftEarning(
+                giftTransactionId: (int) $transaction->id,
+                senderId: (int) $sender->id,
+                recipientId: $recipientId,
+                recipientRole: $recipientRole,
+                giftId: (int) $gift->id,
+                quantity: $quantity,
+                diamondValue: (float) $totalCost,
+                liveRoomId: $roomId ? (string) $roomId : null
+            );
+
+            $transaction->update([
+                'commission_diamonds' => $earningResult['commission_diamonds'],
+                'rcoins_earned'       => $earningResult['rcoins_earned'],
+            ]);
+
+            // Keep legacy Wallet.earnings synced (NOT Wallet.balance / NOT User.coins!)
+            $receiverWallet = Wallet::firstOrCreate(
+                ['user_id' => $recipientId],
+                ['balance' => 0, 'earnings' => 0]
+            );
+            $receiverWallet->increment('earnings', (int) round($earningResult['rcoins_earned']));
 
             // 5b. Host & Agency Commission Engine (safe, idempotent, active registered hosts only)
             try {

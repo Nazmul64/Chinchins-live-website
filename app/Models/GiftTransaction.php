@@ -17,10 +17,13 @@ class GiftTransaction extends Model
         'live_room_id',
         'sender_id',
         'receiver_id',
+        'recipient_role',
         'gift_id',
         'quantity',
         'total_coins',
         'coins_spent',
+        'commission_diamonds',
+        'rcoins_earned',
         'status',
     ];
 

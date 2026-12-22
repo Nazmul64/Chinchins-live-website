@@ -324,6 +324,13 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::delete('/{id}', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
     });
 
+    // R-Coin Earnings & Gift Monetization Rules
+    Route::prefix('monetization-rules')->name('monetization-rules.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\MonetizationAdminController::class, 'index'])->name('index');
+        Route::post('/update', [\App\Http\Controllers\Admin\MonetizationAdminController::class, 'updateRules'])->name('update');
+        Route::post('/withdrawals/{id}/status', [\App\Http\Controllers\Admin\MonetizationAdminController::class, 'updateWithdrawalStatus'])->whereNumber('id')->name('withdrawal-status');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');
