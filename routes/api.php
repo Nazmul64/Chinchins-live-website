@@ -1628,6 +1628,16 @@ Route::prefix('earnings')->group(function () {
     Route::post('/withdraw', [\App\Http\Controllers\Api\CreatorEarningsApiController::class, 'submitWithdrawal']);
 });
 
+// ==========================================
+// 🎮 Dynamic Platform Games Center APIs (Admin-Toggled)
+// ==========================================
+Route::prefix('games')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\GamesApiController::class, 'index']);
+    Route::get('/history/my', [\App\Http\Controllers\Api\GamesApiController::class, 'myHistory']);
+    Route::get('/{slug}', [\App\Http\Controllers\Api\GamesApiController::class, 'show']);
+    Route::post('/{slug}/play', [\App\Http\Controllers\Api\GamesApiController::class, 'play']);
+});
+
 
 
 
