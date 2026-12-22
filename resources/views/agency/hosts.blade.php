@@ -5,12 +5,23 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h4 class="fw-bold mb-1">Host Management</h4>
-        <p class="text-muted small mb-0">Monitor all hosts under {{ $agency->name }} with live Online, Busy &amp; Live status.</p>
+        <p class="text-muted small mb-0">Create, manage &amp; monitor all hosts under {{ $agency->name }} with live Online, Busy, Live &amp; R-Coin Earnings status.</p>
     </div>
-    <a href="{{ route('agency.host-requests') }}" class="btn btn-outline-primary rounded-pill px-4">
-        <i class="fa-solid fa-user-plus me-1"></i> Host Requests
-    </a>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary rounded-pill px-4" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;" data-bs-toggle="modal" data-bs-target="#createNewHostModal">
+            <i class="fa-solid fa-plus-circle me-1"></i> Create New Host
+        </button>
+        <a href="{{ route('agency.host-requests') }}" class="btn btn-outline-primary rounded-pill px-3">
+            <i class="fa-solid fa-user-plus me-1"></i> Host Requests
+        </a>
+    </div>
 </div>
+
+@if($errors->any())
+    <div class="alert alert-danger rounded-3 small">
+        <ul class="mb-0 ps-3">@foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach</ul>
+    </div>
+@endif
 
 <!-- 8 KPI Cards -->
 <div class="row g-3 mb-4">
@@ -58,7 +69,7 @@
                     <th>Gender</th>
                     <th>Country</th>
                     <th>ID Proof</th>
-                    <th>Coins</th>
+                    <th>R-Coin Earnings</th>
                     <th>Online</th>
                     <th>Busy</th>
                     <th>Live</th>
@@ -87,7 +98,11 @@
                     <td class="small">{{ ucfirst($u?->gender ?? 'N/A') }}</td>
                     <td class="small">{{ $u?->country ?? 'Global' }}</td>
                     <td class="small">{{ $u?->kycVerification?->document_type ?? 'Not Uploaded' }}</td>
-                    <td class="fw-bold text-warning">{{ number_format((int) ($u?->received_coins ?? 0)) }}</td>
+                    @php $hw = $u ? ($rcoinWallets[$u->id] ?? null) : null; @endphp
+                    <td>
+                        <div class="fw-bold text-primary">{{ number_format((float) ($hw?->total_lifetime_rcoins ?? ($u?->received_coins ?? 0)), 1) }} R</div>
+                        <div class="text-muted" style="font-size:11px;">Avail: {{ number_format((float) ($hw?->available_rcoins ?? 0), 1) }} R</div>
+                    </td>
                     <td>
                         <span class="badge rounded-pill {{ $isOnlineNow ? 'bg-success-subtle text-success' : 'bg-light text-muted' }}">
                             {{ $isOnlineNow ? 'Yes' : 'No' }}
@@ -139,6 +154,88 @@
         </table>
     </div>
     <div class="mt-3">{{ $hosts->links() }}</div>
+</div>
+
+<!-- Create New Host Modal (Same App Registration Fields) -->
+<div class="modal fade" id="createNewHostModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="POST" action="{{ route('agency.hosts.create') }}" class="modal-content border-0 rounded-4 shadow">
+            @csrf
+            <div class="modal-header border-bottom">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0"><i class="fa-solid fa-user-plus text-primary me-2"></i>Create New Host Account</h5>
+                    <small class="text-muted">Creates a verified Chinchins App user account linked directly to {{ $agency->name }}.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Full Name *</label>
+                        <input type="text" name="full_name" class="form-control" value="{{ old('full_name') }}" required placeholder="e.g. Rahim Uddin">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Username *</label>
+                        <input type="text" name="username" class="form-control" value="{{ old('username') }}" required placeholder="e.g. rahim123">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Email Address *</label>
+                        <input type="email" name="email" class="form-control" value="{{ old('email') }}" required placeholder="host@example.com">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Phone Number (with country code) *</label>
+                        <input type="text" name="phone" class="form-control" value="{{ old('phone') }}" required placeholder="+8801XXXXXXXXX">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Country *</label>
+                        <select name="country" class="form-select" required>
+                            @foreach(['Bangladesh', 'India', 'Pakistan', 'United Arab Emirates', 'Saudi Arabia', 'United States', 'United Kingdom', 'Malaysia', 'Indonesia', 'Turkey', 'Nigeria', 'Philippines', 'Nepal', 'Sri Lanka'] as $cname)
+                                <option value="{{ $cname }}" {{ old('country', $agency->country ?: 'Bangladesh') === $cname ? 'selected' : '' }}>{{ $cname }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Date of Birth *</label>
+                        <input type="date" name="date_of_birth" class="form-control" value="{{ old('date_of_birth', '2002-01-01') }}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Gender *</label>
+                        <select name="gender" class="form-select" required>
+                            <option value="female" {{ old('gender') === 'female' ? 'selected' : '' }}>Female</option>
+                            <option value="male" {{ old('gender') === 'male' ? 'selected' : '' }}>Male</option>
+                            <option value="other" {{ old('gender') === 'other' ? 'selected' : '' }}>Other</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Preferred Currency</label>
+                        <select name="currency_code" class="form-select">
+                            @forelse($activeCurrencies as $ac)
+                                <option value="{{ $ac->code }}">{{ $ac->symbol }} {{ $ac->name }} ({{ $ac->code }})</option>
+                            @empty
+                                <option value="BDT">৳ Bangladeshi Taka (BDT)</option>
+                            @endforelse
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Login Password *</label>
+                        <input type="password" name="password" class="form-control" minlength="6" required placeholder="Min 6 chars">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Confirm Password *</label>
+                        <input type="password" name="password_confirmation" class="form-control" minlength="6" required placeholder="Repeat password">
+                    </div>
+                </div>
+                <div class="alert alert-light border mt-3 mb-0 small text-muted">
+                    <i class="fa-solid fa-shield-halved text-primary me-1"></i>
+                    Password is securely hashed (never stored in plain text). Host will immediately log in to the Chinchins Mobile App with their Email/Phone &amp; Password, and their R-Coin Earnings Wallet is tracked separately from Agency Commission.
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;">Create &amp; Activate Host</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Send Notification Modal -->

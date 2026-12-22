@@ -716,6 +716,7 @@ Route::prefix('agency')->name('agency.')->group(function () {
 
         // Hosts & Profile Detail
         Route::get('/hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hosts'])->name('hosts');
+        Route::post('/hosts/create', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'createHost'])->name('hosts.create');
         Route::get('/hosts/{id}', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostProfile'])->whereNumber('id')->name('hosts.profile');
         Route::post('/hosts/{id}/notify', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'sendHostNotification'])->whereNumber('id')->name('hosts.notify');
         Route::post('/hosts/{id}/toggle-block', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'toggleBlockHost'])->whereNumber('id')->name('hosts.toggle-block');

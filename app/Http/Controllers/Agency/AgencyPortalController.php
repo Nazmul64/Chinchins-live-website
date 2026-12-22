@@ -290,8 +290,99 @@ class AgencyPortalController extends Controller
 
         $hosts = $query->latest()->paginate(15)->withQueryString();
         $countries = $allAgencyHosts->pluck('user.country')->filter()->unique()->values();
+        $rcoinWallets = \App\Models\CreatorEarningsWallet::whereIn('user_id', $hostUserIds)->get()->keyBy('user_id');
+        $activeCurrencies = \App\Models\Currency::where('is_active', true)->orderByDesc('is_default')->get();
 
-        return view('agency.hosts', compact('agency', 'hosts', 'counts', 'liveHostIds', 'countries', 'country', 'status', 'search'));
+        return view('agency.hosts', compact('agency', 'hosts', 'counts', 'liveHostIds', 'countries', 'country', 'status', 'search', 'rcoinWallets', 'activeCurrencies'));
+    }
+
+    /**
+     * Create a brand-new Host account directly from Agency Dashboard
+     * using the exact same registration fields & validation as Chinchins App.
+     */
+    public function createHost(Request $request)
+    {
+        $agency = $this->resolveAgency();
+        if (!$agency || $agency->status !== 'active') {
+            return back()->with('error', 'Only active agencies can create new hosts.');
+        }
+
+        $validated = $request->validate([
+            'full_name'     => 'required|string|max:120',
+            'username'      => 'required|string|max:60|unique:users,nickname',
+            'email'         => 'required|email|max:150|unique:users,email',
+            'phone'         => 'required|string|max:40|unique:users,phone',
+            'country'       => 'required|string|max:80',
+            'date_of_birth' => 'required|date|before:today',
+            'gender'        => 'required|in:female,male,other',
+            'password'      => 'required|string|min:6|confirmed',
+            'currency_code' => 'nullable|string|max:16',
+        ]);
+
+        $fullName = trim($validated['full_name']);
+        $parts = preg_split('/\s+/', $fullName, 2);
+        $firstName = $parts[0] ?? $fullName;
+        $lastName = $parts[1] ?? '';
+
+        $age = max(18, (int) \Carbon\Carbon::parse($validated['date_of_birth'])->age);
+        $country = trim($validated['country']);
+        $countryFlag = \App\Services\CountryService::toFlag($country);
+
+        $curCode = strtoupper(trim((string) ($validated['currency_code'] ?? '')));
+        $currency = $curCode !== ''
+            ? \App\Models\Currency::where('code', $curCode)->first()
+            : \App\Models\Currency::where('is_default', true)->first();
+
+        $created = DB::transaction(function () use ($agency, $validated, $fullName, $firstName, $lastName, $age, $country, $countryFlag, $currency) {
+            do {
+                $accountId = (string) random_int(10000000, 99999999);
+            } while (User::where('account_id', $accountId)->exists());
+
+            $user = User::create([
+                'account_id'      => $accountId,
+                'first_name'      => $firstName,
+                'last_name'       => $lastName,
+                'name'            => $fullName,
+                'display_name'    => $fullName,
+                'nickname'        => trim($validated['username']),
+                'email'           => strtolower(trim($validated['email'])),
+                'phone'           => trim($validated['phone']),
+                'country'         => $country,
+                'country_flag'    => $countryFlag,
+                'currency_code'   => $currency?->code ?? 'BDT',
+                'currency_symbol' => $currency?->symbol ?? '৳',
+                'gender'          => $validated['gender'],
+                'age'             => $age,
+                'password'        => Hash::make($validated['password']),
+                'status'          => 'active',
+                'is_active'       => true,
+                'level'           => 1,
+                'charm_level'     => 1,
+                'video_call_rate' => 100,
+            ]);
+
+            $host = Host::create([
+                'user_id'            => $user->id,
+                'host_code'          => Host::generateUniqueCode(),
+                'host_type'          => 'agency',
+                'agency_id'          => $agency->id,
+                'recruitment_source' => 'agency',
+                'status'             => 'active',
+                'joined_at'          => now(),
+                'approved_by'        => Auth::id(),
+                'approved_at'        => now(),
+            ]);
+
+            // Initialize Host's separate R-Coin Earnings Wallet
+            app(\App\Services\CreatorEarningsService::class)->getOrCreateWallet($user->id);
+
+            return ['user' => $user, 'host' => $host];
+        });
+
+        return back()->with(
+            'success',
+            "Host {$created['user']->display_name} ({$created['host']->host_code}, Account ID: {$created['user']->account_id}) created and activated! They can now log in to the Chinchins Mobile App."
+        );
     }
 
     public function hostProfile($id)
