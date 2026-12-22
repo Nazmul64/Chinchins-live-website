@@ -48,7 +48,9 @@ class GamesApiController extends Controller
             'category'          => $g->category,
             'icon_emoji'        => $g->icon_emoji ?: '🎮',
             'banner_gradient'   => $g->banner_gradient,
-            'thumbnail_url'     => $g->thumbnail_url,
+            'thumbnail_url'     => !empty($g->thumbnail_url)
+                ? (str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url))
+                : null,
             'launch_url'        => $g->effective_launch_url,
             'min_bet_coins'     => $g->min_bet_coins,
             'max_bet_coins'     => $g->max_bet_coins,

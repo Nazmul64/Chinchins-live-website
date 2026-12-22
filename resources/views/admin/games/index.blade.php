@@ -88,12 +88,18 @@
                     @endphp
                     <div class="col-md-4 col-lg-3">
                         <div class="border rounded-4 overflow-hidden h-100 d-flex flex-column shadow-sm bg-white">
-                            <div class="p-3 text-white d-flex justify-content-between align-items-start" style="background:{{ $g->banner_gradient }};min-height:92px;">
-                                <div>
-                                    <div class="fs-2 lh-1 mb-1">{{ $g->icon_emoji ?: '🎮' }}</div>
-                                    <div class="fw-bold small">{{ $g->name }}</div>
+                            <div class="position-relative text-white d-flex flex-column justify-content-end" style="background:{{ $g->banner_gradient }};height:135px;overflow:hidden;">
+                                @if(!empty($g->thumbnail_url))
+                                    <img src="{{ str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url) }}"
+                                         alt="{{ $g->name }}"
+                                         class="position-absolute top-0 start-0 w-100 h-100"
+                                         style="object-fit:cover;">
+                                    <div class="position-absolute top-0 start-0 w-100 h-100" style="background:linear-gradient(180deg,rgba(0,0,0,0.08) 0%,rgba(0,0,0,0.78) 100%);"></div>
+                                @endif
+                                <span class="badge bg-dark bg-opacity-75 text-uppercase position-absolute top-0 end-0 m-2" style="font-size:10px;">{{ $g->category }}</span>
+                                <div class="position-relative p-2 px-3">
+                                    <div class="fw-bold small text-truncate">{{ $g->icon_emoji ?: '🎮' }} {{ $g->name }}</div>
                                 </div>
-                                <span class="badge bg-dark bg-opacity-50 text-uppercase" style="font-size:10px;">{{ $g->category }}</span>
                             </div>
                             <div class="p-3 flex-grow-1 small">
                                 <div class="d-flex justify-content-between text-muted mb-2">

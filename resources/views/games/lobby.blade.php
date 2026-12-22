@@ -33,8 +33,15 @@
     @forelse($games as $g)
       <div class="col-6 col-md-4 col-lg-3">
         <a href="{{ $g->effective_launch_url }}" class="g-card h-100">
-          <div class="p-4 text-center" style="background:{{ $g->banner_gradient }};">
-            <div style="font-size: 46px; line-height: 1;">{{ $g->icon_emoji }}</div>
+          <div class="position-relative text-center" style="background:{{ $g->banner_gradient }};height:150px;overflow:hidden;">
+            @if(!empty($g->thumbnail_url))
+              <img src="{{ str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url) }}"
+                   alt="{{ $g->name }}"
+                   class="w-100 h-100"
+                   style="object-fit:cover;">
+            @else
+              <div class="d-flex align-items-center justify-content-center h-100" style="font-size: 46px; line-height: 1;">{{ $g->icon_emoji ?: '🎮' }}</div>
+            @endif
           </div>
           <div class="p-3">
             <div class="fw-bold mb-1 text-truncate">{{ $g->name }}</div>
