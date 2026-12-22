@@ -10,6 +10,8 @@ class PlatformGame extends Model
 {
     use HasFactory;
 
+    protected $table = 'platform_games';
+
     protected $fillable = [
         'slug',
         'name',
@@ -32,9 +34,9 @@ class PlatformGame extends Model
     ];
 
     protected $casts = [
+        'rtp_percent'       => 'decimal:2',
         'min_bet_coins'     => 'integer',
         'max_bet_coins'     => 'integer',
-        'rtp_percent'       => 'decimal:2',
         'is_enabled'        => 'boolean',
         'show_in_live_room' => 'boolean',
         'is_featured'       => 'boolean',
@@ -44,18 +46,26 @@ class PlatformGame extends Model
         'total_win_coins'   => 'integer',
     ];
 
-    protected $appends = ['play_url'];
+    protected $appends = ['game_key', 'banner_gradient'];
 
-    public function getPlayUrlAttribute(): string
+    public function getGameKeyAttribute(): string
     {
-        if (!empty($this->launch_url)) {
-            return $this->launch_url;
-        }
-        return url('/games/' . $this->slug . '/play');
+        return (string) $this->slug;
     }
 
-    public function bets(): HasMany
+    public function getBannerGradientAttribute(): string
     {
-        return $this->hasMany(PlatformGameBet::class, 'game_id');
+        $c = $this->accent_color ?: '#7c3aed';
+        return "linear-gradient(135deg, {$c}, #1e1b4b)";
+    }
+
+    public function getEffectiveLaunchUrlAttribute(): string
+    {
+        return url('/games/play/' . $this->slug);
+    }
+
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(PlatformGameRound::class, 'game_key', 'slug');
     }
 }

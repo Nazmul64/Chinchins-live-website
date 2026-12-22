@@ -331,12 +331,11 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/withdrawals/{id}/status', [\App\Http\Controllers\Admin\MonetizationAdminController::class, 'updateWithdrawalStatus'])->whereNumber('id')->name('withdrawal-status');
     });
 
-    // Games Center Management (29 Games from F:\game with Admin Toggle Sync)
+    // Games Center Management (22 Games from F:\game)
     Route::prefix('games')->name('games.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\GamesAdminController::class, 'index'])->name('index');
-        Route::post('/bulk-sync', [\App\Http\Controllers\Admin\GamesAdminController::class, 'bulkSyncVisibility'])->name('bulk-sync');
-        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\GamesAdminController::class, 'toggleEnabled'])->whereNumber('id')->name('toggle');
-        Route::post('/{id}/toggle-live', [\App\Http\Controllers\Admin\GamesAdminController::class, 'toggleLiveRoom'])->whereNumber('id')->name('toggle-live');
+        Route::post('/bulk-visibility', [\App\Http\Controllers\Admin\GamesAdminController::class, 'bulkVisibility'])->name('bulk-visibility');
+        Route::post('/{id}/toggle-active', [\App\Http\Controllers\Admin\GamesAdminController::class, 'toggleActive'])->whereNumber('id')->name('toggle-active');
         Route::put('/{id}', [\App\Http\Controllers\Admin\GamesAdminController::class, 'update'])->whereNumber('id')->name('update');
     });
 
@@ -748,10 +747,15 @@ Route::prefix('agency')->name('agency.')->group(function () {
 });
 
 // ==========================================
+// 🎮 Playable Games Frontend Lobby & WebView Routes
+// ==========================================
+Route::get('/games', [\App\Http\Controllers\GameFrontendController::class, 'lobby'])->name('games.lobby');
+Route::get('/games/play/{gameKey}', [\App\Http\Controllers\GameFrontendController::class, 'play'])->name('games.play');
+
+// ==========================================
 // 🛡️ Public Legal & Safety Policy Pages
 // ==========================================
 Route::view('/child-safety-standards', 'frontend.child-safety-standards')->name('child-safety-standards');
-Route::get('/games/{slug}/play', [\App\Http\Controllers\Admin\GamesAdminController::class, 'playPreview'])->name('games.play.web');
 
 // ==========================================
 // 🚀 Public Facebook Ads Landing Pages & Tracking

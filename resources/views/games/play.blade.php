@@ -3,80 +3,88 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{ $game->name }} - Chinchins Live Games</title>
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{{ $game->name }} - Chinchins Live</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <style>
-  body { background: radial-gradient(circle at top, #281056, #0b0914 70%); color: #fff; min-height: 100vh; font-family: 'Inter', system-ui, sans-serif; }
-  .game-shell { max-width: 460px; margin: 24px auto; background: #15112a; border: 1.5px solid {{ $game->accent_color }}88; border-radius: 26px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
-  .game-stage { background: linear-gradient(135deg, #0b0914, {{ $game->accent_color }}33); padding: 34px 20px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08); }
-  .reel-box { display: inline-flex; align-items: center; justify-content: center; width: 76px; height: 76px; font-size: 38px; border-radius: 18px; background: rgba(255,255,255,0.08); border: 1.5px solid {{ $game->accent_color }}; margin: 0 6px; box-shadow: 0 0 20px {{ $game->accent_color }}55; }
-  .bet-chip { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #fff; border-radius: 20px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
-  .bet-chip.active { background: linear-gradient(135deg, #e91e63, #9c27b0); border-color: transparent; }
-  .play-btn { background: linear-gradient(135deg, #e91e63, #9c27b0); border: none; color: #fff; font-weight: 800; padding: 14px; border-radius: 16px; width: 100%; font-size: 16px; box-shadow: 0 8px 24px rgba(233,30,99,0.4); }
+  body { background: #0b0914; color: #fff; font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
+  .stage { background: #15112a; border: 1.5px solid rgba(156,39,176,0.55); border-radius: 22px; padding: 24px; max-width: 520px; margin: 24px auto; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+  .reel-box { background: #0b0914; border: 2px solid #9c27b0; border-radius: 16px; padding: 24px; text-align: center; font-size: 46px; letter-spacing: 12px; min-height: 112px; display: flex; align-items: center; justify-content: center; }
+  .btn-play { background: linear-gradient(135deg,#e91e63,#9c27b0); border: none; color: #fff; font-weight: 800; border-radius: 16px; padding: 14px; font-size: 16px; width: 100%; }
+  .chip { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #fff; border-radius: 20px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .chip.active { background: #e91e63; border-color: #e91e63; }
 </style>
 </head>
-<body>
-<div class="game-shell">
-  <div class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom border-secondary border-opacity-25">
-    <div class="fw-bold">{{ $game->icon_emoji }} {{ $game->name }}</div>
-    <span class="badge rounded-pill text-uppercase" style="background:{{ $game->accent_color }};">{{ $game->category }}</span>
+<body class="px-3">
+<div class="stage">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="{{ route('games.lobby') }}" class="btn btn-sm btn-outline-light rounded-pill px-3">← Lobby</a>
+    <span class="badge rounded-pill px-3 py-2" style="background:{{ $game->banner_gradient }};">{{ $game->icon_emoji }} {{ $game->name }}</span>
+    <span class="badge bg-dark border border-warning text-warning rounded-pill px-3 py-2">💎 <span id="balVal">{{ auth()->check() ? number_format((int) auth()->user()->coins) : 'Demo' }}</span></span>
   </div>
 
-  <div class="game-stage">
-    <div class="mb-3">
-      <span class="reel-box" id="r1">{{ $game->icon_emoji }}</span>
-      <span class="reel-box" id="r2">💎</span>
-      <span class="reel-box" id="r3">{{ $game->icon_emoji }}</span>
+  <div class="reel-box mb-3" id="reelDisplay">{{ $game->icon_emoji }} {{ $game->icon_emoji }} {{ $game->icon_emoji }}</div>
+  <div class="text-center mb-3 fw-bold" id="resultMsg" style="min-height:24px;color:#fbbf24;">Place your bet &amp; tap Play!</div>
+
+  <div class="mb-3">
+    <div class="small text-white-50 mb-2">Bet Amount (Diamonds) • Min {{ $game->min_bet_coins }}</div>
+    <div class="d-flex flex-wrap gap-2">
+      @foreach([10, 50, 100, 500, 1000] as $b)
+        <button type="button" class="chip {{ $b === 100 ? 'active' : '' }}" onclick="selectBet({{ $b }}, this)">💎 {{ $b }}</button>
+      @endforeach
     </div>
-    <div id="resultBanner" class="fw-bold fs-5 text-warning">Ready to Play!</div>
-    <div class="small text-white-50 mt-1">{{ $game->description }}</div>
   </div>
 
-  <div class="p-4">
-    <div class="d-flex justify-content-between small text-white-50 mb-2">
-      <span>Select Bet (Diamonds)</span>
-      <span>RTP: {{ $game->rtp_percent }}%</span>
-    </div>
-    <div class="d-flex justify-content-between gap-2 mb-3">
-      <button type="button" class="bet-chip active" onclick="setBet(10, this)">10</button>
-      <button type="button" class="bet-chip" onclick="setBet(50, this)">50</button>
-      <button type="button" class="bet-chip" onclick="setBet(100, this)">100</button>
-      <button type="button" class="bet-chip" onclick="setBet(500, this)">500</button>
-    </div>
-    <button type="button" class="play-btn" id="playBtn" onclick="playRound()">⚡ PLAY NOW</button>
-    <div class="text-center small text-white-50 mt-3">
-      API Endpoint: <code>POST /api/games/{{ $game->slug }}/play</code>
-    </div>
-  </div>
+  <button type="button" class="btn-play" id="playBtn" onclick="playRound()">PLAY NOW ⚡</button>
+  <div class="text-center small text-white-50 mt-3">RTP: {{ $game->rtp_percent }}% • Category: {{ strtoupper($game->category) }}</div>
 </div>
 
 <script>
-let selectedBet = 10;
-function setBet(val, el) {
+let selectedBet = 100;
+function selectBet(val, el) {
   selectedBet = val;
-  document.querySelectorAll('.bet-chip').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
   el.classList.add('active');
 }
 async function playRound() {
   const btn = document.getElementById('playBtn');
-  const banner = document.getElementById('resultBanner');
+  const reel = document.getElementById('reelDisplay');
+  const msg = document.getElementById('resultMsg');
   btn.disabled = true;
-  banner.textContent = 'Spinning...';
+  reel.textContent = '✨ 🎲 ✨';
+  msg.textContent = 'Spinning...';
   try {
     const res = await fetch("{{ url('/api/games/' . $game->slug . '/play') }}", {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-      body: JSON.stringify({ bet_coins: selectedBet })
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+      },
+      body: JSON.stringify({ bet_coins: selectedBet, choice: 'spin' })
     });
     const json = await res.json();
-    banner.textContent = json.message || 'Round finished';
-    if (json.data && json.data.result_payload && json.data.result_payload.reels) {
-      document.getElementById('r1').textContent = json.data.result_payload.reels[0];
-      document.getElementById('r2').textContent = json.data.result_payload.reels[1];
-      document.getElementById('r3').textContent = json.data.result_payload.reels[2];
+    if (json.status && json.data) {
+      const d = json.data;
+      if (d.result_payload && d.result_payload.reels) {
+        reel.textContent = d.result_payload.reels.join(' ');
+      } else if (d.result_payload && d.result_payload.dice) {
+        reel.textContent = '🎲 ' + d.result_payload.dice.join(' + ') + ' = ' + d.result_payload.sum;
+      } else if (d.result_payload && d.result_payload.crash_point) {
+        reel.textContent = '🚀 ' + d.result_payload.crash_point + 'x';
+      } else {
+        reel.textContent = d.won ? '🏆 🎉 🏆' : '💫 💫 💫';
+      }
+      msg.textContent = d.won ? (d.result_summary + ' (+' + d.win_coins + ' 💎)') : d.result_summary;
+      msg.style.color = d.won ? '#34d399' : '#f87171';
+      document.getElementById('balVal').textContent = Number(d.balance_after).toLocaleString();
+    } else {
+      reel.textContent = '{{ $game->icon_emoji }}';
+      msg.textContent = json.message || 'Sign in to play with real Diamonds';
+      msg.style.color = '#fbbf24';
     }
   } catch (e) {
-    banner.textContent = 'Sign in from App/Web to play with live balance.';
+    msg.textContent = 'Network error';
   }
   btn.disabled = false;
 }
