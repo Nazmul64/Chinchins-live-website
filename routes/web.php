@@ -747,10 +747,11 @@ Route::prefix('agency')->name('agency.')->group(function () {
 });
 
 // ==========================================
-// 🎮 Playable Games Frontend Lobby & WebView Routes
+// 🎮 Playable Games Frontend Lobby & Imported Real Games from F:\game
 // ==========================================
 Route::get('/games', [\App\Http\Controllers\GameFrontendController::class, 'lobby'])->name('games.lobby');
 Route::get('/games/play/{gameKey}', [\App\Http\Controllers\GameFrontendController::class, 'play'])->name('games.play');
+require __DIR__ . '/games_imported.php';
 
 // ==========================================
 // 🛡️ Public Legal & Safety Policy Pages

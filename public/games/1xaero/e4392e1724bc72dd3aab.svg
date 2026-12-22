@@ -1,0 +1,12 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+    xmlns="http://www.w3.org/2000/svg">
+    <g id="Icon">
+        <g id="Vector">
+            <path d="M0 11.0769H3.69231V16H0V11.0769Z" fill="#ffffff"/>
+            <path d="M6.15385 9.84615H9.84615V16H6.15385V9.84615Z" fill="#ffffff"/>
+            <path d="M12.3077 7.38462H16V16H12.3077V7.38462Z" fill="#ffffff"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M0 6.15385C4.8812 6.15385 10.1819 5.53894 14.3061 0.825536L15.2324 1.636C10.7412 6.76876 4.96496 7.38462 0 7.38462V6.15385Z" fill="#ffffff"/>
+            <path d="M12.3077 1.23077L14.7692 1.23077V3.69231H16V0L12.3077 1.61396e-07V1.23077Z" fill="#ffffff"/>
+        </g>
+    </g>
+</svg>

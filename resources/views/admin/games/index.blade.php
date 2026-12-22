@@ -110,8 +110,8 @@
                                 </div>
                             </div>
                             <div class="p-2 border-top bg-light d-flex justify-content-between gap-1">
-                                <a href="{{ route('games.play', $g->slug) }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1" style="font-size:11px;">
-                                    <i class="fa-solid fa-play me-1"></i>Preview
+                                <a href="{{ $g->effective_launch_url }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1" style="font-size:11px;">
+                                    <i class="fa-solid fa-play me-1"></i>Play Game
                                 </a>
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" style="font-size:11px;" data-game='@json($gPayload)' onclick="openEditGame(this)">
                                     <i class="fa-solid fa-sliders"></i>

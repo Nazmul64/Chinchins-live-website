@@ -61,7 +61,63 @@ class PlatformGame extends Model
 
     public function getEffectiveLaunchUrlAttribute(): string
     {
-        return url('/games/play/' . $this->slug);
+        if (!empty($this->launch_url)) {
+            return str_starts_with($this->launch_url, 'http') ? $this->launch_url : url($this->launch_url);
+        }
+
+        $map = [
+            'wingo'            => '/wingo',
+            'k3'               => '/k3',
+            'trx_wingo'        => '/trx-wingo',
+            'trx-wingo'        => '/trx-wingo',
+            'olympus'          => '/gates-of-olympus',
+            'gates-of-olympus' => '/gates-of-olympus',
+            'abyss_of_glory'   => '/abyss-of-glory',
+            'abyss-of-glory'   => '/abyss-of-glory',
+            'temple-of-fortune'=> '/temple-of-fortune',
+            'big_bass'         => '/big-bass-splash',
+            'big-bass-splash'  => '/big-bass-splash',
+            'bonbon'           => '/bonbon-bonanza',
+            'bonbon-bonanza'   => '/bonbon-bonanza',
+            'boxing_king'      => '/boxing-king',
+            'boxing-king'      => '/boxing-king',
+            'burning_hot'      => '/burning-hot',
+            'burning-hot'      => '/burning-hot',
+            'card_games_21'    => '/card-games-21',
+            'card-games-21'    => '/card-games-21',
+            'crystal'          => '/crystal',
+            'easter_slots'     => '/easter-slot',
+            'easter-slot'      => '/easter-slot',
+            'fortune_gems'     => '/fortune-gems-2',
+            'fortune-gems-2'   => '/fortune-gems-2',
+            'heads_or_tails'   => '/heads-or-tails',
+            'heads-or-tails'   => '/heads-or-tails',
+            'indian_poker'     => '/indian-poker',
+            'indian-poker'     => '/indian-poker',
+            'juice_slots'      => '/juice-slots',
+            'juice-slots'      => '/juice-slots',
+            'lucky_joker'      => '/lucky-joker-100',
+            'lucky-joker-100'  => '/lucky-joker-100',
+            'roman_slots'      => '/roman-slot',
+            'roman-slot'       => '/roman-slot',
+            'royal_emirates'   => '/royal-emirates',
+            'royal-emirates'   => '/royal-emirates',
+            'the_emirate'      => '/the-emirate',
+            'the-emirate'      => '/the-emirate',
+            'under_and_over_7' => '/under-and-over-7',
+            'under-and-over-7' => '/under-and-over-7',
+            'western_vault'    => '/western-slot',
+            'western-slot'     => '/western-slot',
+            'helicopterx'      => '/play/helicopterx',
+            '1xaero'           => '/play/1xaero',
+            'gems-mines'       => '/gems-mines',
+            'elves-kingdom'    => '/elves-kingdom',
+            'treasure-climb'   => '/treasure-climb',
+            'super-ace-deluxe' => '/super-ace-deluxe',
+        ];
+
+        $slug = strtolower((string) $this->slug);
+        return url($map[$slug] ?? ('/games/play/' . $this->slug));
     }
 
     public function rounds(): HasMany

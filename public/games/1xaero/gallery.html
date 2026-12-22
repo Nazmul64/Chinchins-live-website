@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>1xAero Asset Gallery</title>
+    <style>
+        body { background: #111; color: #fff; font-family: sans-serif; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+        .item { background: #222; border: 1px solid #444; border-radius: 8px; padding: 10px; text-align: center; }
+        img { max-width: 100%; max-height: 120px; object-fit: contain; background: rgba(255,255,255,0.05); }
+        .name { font-size: 11px; margin-top: 8px; word-break: break-all; color: #aaa; }
+    </style>
+</head>
+<body>
+    <h2>1xAero Assets</h2>
+    <div class="grid" id="grid"></div>
+    <script>
+        const files = [
+            "0bc012a47e91a1aacb27.svg","0c1c1e77ac106f06b298.webp","0e3e0815e75ef50a6368.svg","182a58a4466a2e8fec98.webp",
+            "1cc6136607a1383124f2.svg","241518862c57a877a40f.webp","262f0807f83b48add1c8.webp","2a67602410581a1eeb86.webp",
+            "2b16a250845e0ae72724.webp","2be75fa683008136a4ea.svg","2c486ce496deff6e427a.webp","2e4351e5491509fe82fb.webp",
+            "34e0bd4318e81f5bf72e.webp","46602f7a27a65d8d19dd.svg","491800a077756d04b658.svg","49a218c22936078d1a62.webp",
+            "4a7dc0243705dba6639b.webp","4c659ba7bc9ed1f1f174.webp","5789af0b9b49e1a1a11e.svg","59aae32fff31bf871278.webp",
+            "5b3e583c0929c9b36d0f.webp","620dd7aaaf30e0506df8.svg","62ac28e898f027e1599f.webp","63dcb1bec54d4094ae89.webp",
+            "65a88dc937ba5739502f.svg","78799d98ac92bc1ff4cd.webp","80125f994cecaea50dbd.webp","84ba5156013327733ee7.svg",
+            "8609a8bc90085f563e1a.svg","873c23f16a3b6371aa36.svg","8844f5a0cdfd63dd3b12.webp","8958ecbe85a6f1f99837.svg",
+            "946c4df96d1efc19d116.webp","96cb80fb8e14d21e0887.svg","984e2e4f387857768fbe.webp","98e05fa9fcad60bd03ea.webp",
+            "9b8e640582add298d841.webp","9c879538c71c6b7abcca.svg","a7aa607df6b3a12e5eab.webp","b0d86e1fb3559b49dd17.svg",
+            "b2647d7d6425ea41a90c.webp","b3f3e3542731b92f2053.webp","b72815df06bffca07709.webp","b9edcb2dcdcdd47979b8.svg",
+            "bb2107ae9588ae6afb23.webp","c7771bc53052ac36339b.svg","d09b6ebff185216e699d.svg","d3792c94d08544928fcf.svg",
+            "e1af946cd75bc729c494.webp","e4392e1724bc72dd3aab.svg","e933c34ea93c0adf5f80.webp","f26701bfc11670aa4260.svg"
+        ];
+        const grid = document.getElementById('grid');
+        files.forEach(f => {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.innerHTML = `<img src="${f}"><div class="name">${f}</div>`;
+            grid.appendChild(div);
+        });
+    </script>
+</body>
+</html>

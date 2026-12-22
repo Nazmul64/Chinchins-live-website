@@ -1615,4 +1615,17 @@ class User extends Authenticatable
     {
         return $this->hasMany(AgencyStaff::class, 'user_id');
     }
+
+    /**
+     * Unified balance bridge for imported F:\game modules (maps directly to Chinchins Diamond `coins`).
+     */
+    public function getBalanceAttribute(): float
+    {
+        return (float) ($this->attributes['coins'] ?? 0);
+    }
+
+    public function setBalanceAttribute($value): void
+    {
+        $this->attributes['coins'] = max(0, (int) round((float) $value));
+    }
 }

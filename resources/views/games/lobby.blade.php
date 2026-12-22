@@ -32,7 +32,7 @@
   <div class="row g-3">
     @forelse($games as $g)
       <div class="col-6 col-md-4 col-lg-3">
-        <a href="{{ route('games.play', $g->slug) }}" class="g-card h-100">
+        <a href="{{ $g->effective_launch_url }}" class="g-card h-100">
           <div class="p-4 text-center" style="background:{{ $g->banner_gradient }};">
             <div style="font-size: 46px; line-height: 1;">{{ $g->icon_emoji }}</div>
           </div>
