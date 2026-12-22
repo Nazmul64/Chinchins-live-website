@@ -149,13 +149,13 @@
             </div>
         </a>
 
-        <!-- Games Center (22 Games) -->
+        <!-- Games Center -->
         <a href="{{ route('admin.games.index') }}" class="menu-item {{ request()->routeIs('admin.games.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">
                 <i class="fa-solid fa-gamepad" style="color: #f59e0b;"></i>
                 <span>Games Center</span>
             </div>
-            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">22</span>
+            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">{{ \App\Models\PlatformGame::count() }}</span>
         </a>
 
         <!-- Coin Seller List -->

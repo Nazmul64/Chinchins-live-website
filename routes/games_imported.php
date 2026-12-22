@@ -20,6 +20,75 @@ Route::get('/games-api/kyc-status', fn() => response()->json(['status' => true, 
 Route::post('/games-api/kyc-submit', fn() => response()->json(['status' => true, 'message' => 'Submitted']))->name('kyc.submit');
 Route::post('/games-api/exit-impersonation', fn() => redirect()->route('games.lobby'))->name('admin.exit-impersonation');
 
+// Additional compatibility endpoints required by Crash/Aero/Slots/Mines game blades
+Route::post('/games-api/update-theme', fn() => response()->json(['success' => true]))->name('dashboard.update-theme');
+Route::post('/games-api/update-balance', function (\Illuminate\Http\Request $request) {
+    $user = Auth::user();
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+    }
+    $amount = (float) $request->input('amount', 0);
+    $type = strtolower((string) $request->input('type', 'add'));
+    $current = (float) ($user->coins ?? 0);
+    if (in_array($type, ['deduct', 'subtract', 'bet', 'debit'], true)) {
+        if ($current < abs($amount)) {
+            return response()->json(['success' => false, 'message' => 'Insufficient balance', 'balance' => $current], 422);
+        }
+        $user->coins = max(0, $current - abs($amount));
+    } elseif ($type === 'set') {
+        $user->coins = max(0, $amount);
+    } else {
+        $user->coins = max(0, $current + $amount);
+    }
+    $user->save();
+    return response()->json(['success' => true, 'balance' => (float) $user->coins, 'new_balance' => (float) $user->coins]);
+})->name('dashboard.update-balance');
+
+Route::post('/games-api/bet/place', function (\Illuminate\Http\Request $request) {
+    $user = Auth::user();
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+    }
+    $bet = max(0, (float) $request->input('bet_amount', $request->input('amount', 0)));
+    $current = (float) ($user->coins ?? 0);
+    if ($bet <= 0 || $current < $bet) {
+        return response()->json(['success' => false, 'message' => 'Insufficient coins', 'balance' => $current], 422);
+    }
+    $user->coins = $current - $bet;
+    $user->save();
+    return response()->json([
+        'success' => true,
+        'bet_id' => uniqid('bet_'),
+        'balance' => (float) $user->coins,
+        'new_balance' => (float) $user->coins,
+    ]);
+})->name('game.bet.place');
+
+Route::post('/games-api/bet/cashout', function (\Illuminate\Http\Request $request) {
+    $user = Auth::user();
+    if (!$user) {
+        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+    }
+    $win = max(0, (float) $request->input('win_amount', $request->input('payout', $request->input('amount', 0))));
+    $user->coins = (float) ($user->coins ?? 0) + $win;
+    $user->save();
+    return response()->json([
+        'success' => true,
+        'win_amount' => $win,
+        'balance' => (float) $user->coins,
+        'new_balance' => (float) $user->coins,
+    ]);
+})->name('game.bet.cashout');
+
+Route::get('/games-api/support/messages', fn() => response()->json(['success' => true, 'messages' => []]))->name('support.messages');
+Route::post('/games-api/support/messages', fn() => response()->json(['success' => true, 'message' => 'Sent']))->name('support.messages.send');
+Route::get('/games-api/transactions', fn() => response()->json(['success' => true, 'transactions' => []]))->name('dashboard.transactions');
+Route::get('/games-api/referrals', fn() => response()->json(['success' => true, 'referrals' => []]))->name('dashboard.referrals');
+Route::post('/games-api/transfer', fn() => response()->json(['success' => true]))->name('dashboard.transfer');
+Route::post('/games-api/update-profile', fn() => response()->json(['success' => true]))->name('dashboard.update-profile');
+Route::post('/games-api/change-password', fn() => response()->json(['success' => true]))->name('password.change');
+Route::post('/games-api/blocked-checkin', fn() => response()->json(['success' => true]))->name('blocked.checkin');
+
 // Crash / Aero / HelicopterX Games
 Route::get('/play/{game?}', function ($game = null) {
     $gameParam = strtolower($game ?? request()->query('game', 'helicopterx'));
@@ -81,6 +150,7 @@ Route::prefix('games/big-bass-splash')->group(function () {
 
 // BonBon Bonanza
 Route::get('/bonbon-bonanza', [\App\Http\Controllers\BonBon\BonbonGameController::class, 'index'])->name('bonbon-bonanza');
+Route::get('/play-bonbon-bonanza', [\App\Http\Controllers\BonBon\BonbonGameController::class, 'index'])->name('bonbon.play');
 Route::prefix('games/bonbon-bonanza')->group(function () {
     Route::get('/', [\App\Http\Controllers\BonBon\BonbonGameController::class, 'index'])->name('bonbon.index');
     Route::post('/spin', [\App\Http\Controllers\BonBon\BonbonGameController::class, 'spin'])->name('bonbon.spin');

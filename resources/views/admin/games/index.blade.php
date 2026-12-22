@@ -6,7 +6,7 @@
 <div class="container-fluid px-0">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
-            <h1 class="h3 fw-bold mb-1"><i class="fa-solid fa-gamepad text-primary me-2"></i>Games Center (22 Games from F:\game)</h1>
+            <h1 class="h3 fw-bold mb-1"><i class="fa-solid fa-gamepad text-primary me-2"></i>Games Center ({{ $stats['total_games'] }} Games from F:\game)</h1>
             <p class="text-muted small mb-0">Checkmark which games appear in the Flutter App &amp; Live Streaming Rooms, configure RTP %, and preview the frontend.</p>
         </div>
         <a href="{{ route('games.lobby') }}" target="_blank" class="btn btn-primary rounded-pill px-4" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;">
