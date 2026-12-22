@@ -87,15 +87,27 @@
                     </thead>
                     <tbody>
                         @forelse($requests as $req)
+                            @php
+                                $reqUser = $isHostAgencyModel ? $req->requestedByUser : $req->user;
+                                $reqName = $reqUser?->display_name ?? $reqUser?->name ?? ($req->account_holder_name ?? ('User #' . ($req->user_id ?? $req->owner_id)));
+                                $reqUid = $reqUser?->account_id ?? ($req->user_id ?? $req->owner_id);
+                                $reqAmount = $isHostAgencyModel ? ($req->amount ?? 0) : ($req->net_payable_amount ?? $req->gross_amount ?? 0);
+                                $reqGateway = $req->payment_method_name ?? $req->payment_method ?? 'Bank / Wallet';
+                            @endphp
                             <tr>
                                 <td>
-                                    <div class="fw-bold">{{ $req->user?->display_name ?? 'User #' . $req->user_id }}</div>
-                                    <small class="text-muted">USR{{ $req->user?->account_id ?? $req->user_id }}</small>
+                                    <div class="fw-bold">{{ $reqName }}</div>
+                                    <small class="text-muted">ID: {{ $reqUid }}</small>
                                 </td>
                                 <td class="fw-semibold">WD{{ $req->id }}</td>
-                                <td class="fw-bold text-warning">{{ number_format($req->coins ?? 0) }}</td>
-                                <td class="fw-bold text-success">${{ number_format($req->amount ?? 0, 2) }}</td>
-                                <td>{{ $req->payment_method ?? $req->method ?? 'Bank / Wallet' }}</td>
+                                <td class="fw-bold text-warning">{{ number_format((int) ($req->coins ?? 0)) }}</td>
+                                <td class="fw-bold text-success">৳{{ number_format((float) $reqAmount, 2) }}</td>
+                                <td>
+                                    <div>{{ $reqGateway }}</div>
+                                    @if(!empty($req->account_number))
+                                        <small class="text-muted">{{ $req->account_number }}</small>
+                                    @endif
+                                </td>
                                 <td>
                                     <span class="badge rounded-pill px-3 py-1 {{ $req->status === 'approved' ? 'bg-success-subtle text-success' : ($req->status === 'rejected' ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning') }}">
                                         {{ ucfirst($req->status) }}
@@ -103,15 +115,26 @@
                                 </td>
                                 <td class="text-muted text-nowrap">{{ $req->created_at?->format('d/m/Y, h:i A') }}</td>
                                 <td class="text-end text-nowrap">
-                                    @if(!$isHostAgencyModel && $req->status === 'pending')
-                                        <form action="{{ route('admin.withdrawals.approve', $req->id) }}" method="POST" class="d-inline">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-success rounded-3">Approve</button>
-                                        </form>
-                                        <form action="{{ route('admin.withdrawals.reject', $req->id) }}" method="POST" class="d-inline">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">Reject</button>
-                                        </form>
+                                    @if($req->status === 'pending')
+                                        @if(!$isHostAgencyModel)
+                                            <form action="{{ route('admin.withdrawals.approve', $req->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-success rounded-3">Approve</button>
+                                            </form>
+                                            <form action="{{ route('admin.withdrawals.reject', $req->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">Reject</button>
+                                            </form>
+                                        @else
+                                            <form action="{{ route('admin.host-agency.withdrawals.approve', $req->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-success rounded-3">Approve</button>
+                                            </form>
+                                            <form action="{{ route('admin.host-agency.withdrawals.reject', $req->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">Reject</button>
+                                            </form>
+                                        @endif
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif

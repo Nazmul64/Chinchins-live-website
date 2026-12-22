@@ -680,34 +680,44 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin/host-agency')->name('
 // ==========================================
 // 🏢 Dedicated Agency Owner Web Portal (/agency/*)
 // ==========================================
-Route::middleware(['auth'])->prefix('agency')->name('agency.')->group(function () {
-    Route::get('/dashboard', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'dashboard'])->name('dashboard');
+Route::prefix('agency')->name('agency.')->group(function () {
+    // Public Agency Login & Registration / Application
+    Route::get('/login', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'login'])->name('login.submit');
+    Route::get('/register', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'showRegisterForm'])->name('register');
+    Route::post('/register', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'register'])->name('register.submit');
+    Route::post('/logout', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'logout'])->name('logout');
 
-    // Host Requests
-    Route::get('/host-requests', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostRequests'])->name('host-requests');
-    Route::post('/host-requests/{id}/accept', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'acceptHostRequest'])->whereNumber('id')->name('host-requests.accept');
-    Route::post('/host-requests/{id}/decline', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'declineHostRequest'])->whereNumber('id')->name('host-requests.decline');
+    // Authenticated Agency Portal Routes
+    Route::middleware(['auth'])->group(function () {
+        Route::get('/dashboard', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'dashboard'])->name('dashboard');
 
-    // Hosts & Profile Detail
-    Route::get('/hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hosts'])->name('hosts');
-    Route::get('/hosts/{id}', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostProfile'])->whereNumber('id')->name('hosts.profile');
-    Route::post('/hosts/{id}/notify', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'sendHostNotification'])->whereNumber('id')->name('hosts.notify');
-    Route::post('/hosts/{id}/toggle-block', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'toggleBlockHost'])->whereNumber('id')->name('hosts.toggle-block');
-    Route::post('/hosts/recruit', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'recruitHost'])->name('hosts.recruit');
+        // Host Requests
+        Route::get('/host-requests', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostRequests'])->name('host-requests');
+        Route::post('/host-requests/{id}/accept', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'acceptHostRequest'])->whereNumber('id')->name('host-requests.accept');
+        Route::post('/host-requests/{id}/decline', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'declineHostRequest'])->whereNumber('id')->name('host-requests.decline');
 
-    // Live Hosts
-    Route::get('/live-hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'liveHosts'])->name('live-hosts');
+        // Hosts & Profile Detail
+        Route::get('/hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hosts'])->name('hosts');
+        Route::get('/hosts/{id}', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostProfile'])->whereNumber('id')->name('hosts.profile');
+        Route::post('/hosts/{id}/notify', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'sendHostNotification'])->whereNumber('id')->name('hosts.notify');
+        Route::post('/hosts/{id}/toggle-block', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'toggleBlockHost'])->whereNumber('id')->name('hosts.toggle-block');
+        Route::post('/hosts/recruit', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'recruitHost'])->name('hosts.recruit');
 
-    // Finance: Payment Methods, Host Withdrawals, Agency Withdrawals, Earnings
-    Route::get('/payment-methods', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'paymentMethods'])->name('payment-methods');
-    Route::get('/host-withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostWithdrawals'])->name('host-withdrawals');
-    Route::get('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'withdrawals'])->name('withdrawals');
-    Route::post('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'requestWithdrawal'])->name('withdrawals.request');
-    Route::get('/earnings', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'earnings'])->name('earnings');
+        // Live Hosts
+        Route::get('/live-hosts', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'liveHosts'])->name('live-hosts');
 
-    // Profile & Settings
-    Route::get('/profile', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'profile'])->name('profile');
-    Route::post('/profile', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'updateProfile'])->name('profile.update');
+        // Finance: Payment Methods, Host Withdrawals, Agency Withdrawals, Earnings
+        Route::get('/payment-methods', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'paymentMethods'])->name('payment-methods');
+        Route::get('/host-withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'hostWithdrawals'])->name('host-withdrawals');
+        Route::get('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'withdrawals'])->name('withdrawals');
+        Route::post('/withdrawals', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'requestWithdrawal'])->name('withdrawals.request');
+        Route::get('/earnings', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'earnings'])->name('earnings');
+
+        // Profile & Settings
+        Route::get('/profile', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'profile'])->name('profile');
+        Route::post('/profile', [\App\Http\Controllers\Agency\AgencyPortalController::class, 'updateProfile'])->name('profile.update');
+    });
 });
 
 // ==========================================

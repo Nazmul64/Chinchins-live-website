@@ -325,9 +325,11 @@ class HostAgencyAdminController extends Controller
     {
         $validated = $request->validate([
             'name'                     => 'required|string|max:150',
-            'owner_user_id'            => 'required|exists:users,id',
-            'email'                    => 'nullable|email|max:150',
+            'owner_user_id'            => 'nullable|exists:users,id',
+            'owner_name'               => 'nullable|required_without:owner_user_id|string|max:120',
+            'email'                    => 'nullable|required_without:owner_user_id|email|max:150',
             'phone'                    => 'nullable|string|max:40',
+            'password'                 => 'nullable|required_without:owner_user_id|string|min:6',
             'country'                  => 'nullable|string|max:80',
             'address'                  => 'nullable|string|max:500',
             'description'              => 'nullable|string|max:1000',
@@ -340,11 +342,35 @@ class HostAgencyAdminController extends Controller
         ]);
 
         $agency = DB::transaction(function () use ($validated, $request) {
+            $ownerUserId = $validated['owner_user_id'] ?? null;
+
+            if (!$ownerUserId) {
+                $email = strtolower(trim((string) $validated['email']));
+                $existingUser = User::where('email', $email)->first();
+                if ($existingUser) {
+                    $ownerUserId = $existingUser->id;
+                    if (!empty($validated['password'])) {
+                        $existingUser->update(['password' => \Illuminate\Support\Facades\Hash::make($validated['password'])]);
+                    }
+                } else {
+                    $newOwner = User::create([
+                        'name'         => trim((string) $validated['owner_name']),
+                        'display_name' => trim((string) $validated['owner_name']),
+                        'email'        => $email,
+                        'phone'        => $validated['phone'] ?? null,
+                        'country'      => $validated['country'] ?? 'Bangladesh',
+                        'password'     => \Illuminate\Support\Facades\Hash::make($validated['password']),
+                        'account_id'   => (string) random_int(10000000, 99999999),
+                    ]);
+                    $ownerUserId = $newOwner->id;
+                }
+            }
+
             $agency = Agency::create([
                 'agency_code'              => Agency::generateUniqueCode($validated['country'] ?? 'BD'),
                 'invite_code'              => Agency::generateInviteCode(),
                 'name'                     => $validated['name'],
-                'owner_user_id'            => $validated['owner_user_id'],
+                'owner_user_id'            => $ownerUserId,
                 'email'                    => $validated['email'] ?? null,
                 'phone'                    => $validated['phone'] ?? null,
                 'country'                  => $validated['country'] ?? 'Bangladesh',
@@ -368,7 +394,7 @@ class HostAgencyAdminController extends Controller
             return $agency;
         });
 
-        return redirect()->back()->with('success', "Agency {$agency->name} ({$agency->agency_code}) created successfully!");
+        return redirect()->back()->with('success', "Agency {$agency->name} ({$agency->agency_code}) created! They can now log in at " . route('agency.login'));
     }
 
     public function updateAgency(Request $request, int $id)

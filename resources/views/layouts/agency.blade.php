@@ -89,7 +89,7 @@
                     <div class="text-muted" style="font-size: 11px;">Agency</div>
                 </div>
             </a>
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" action="{{ route('agency.logout') }}">
                 @csrf
                 <button type="submit" class="btn btn-sm w-100 rounded-3 fw-semibold" style="background: #fff1f2; color: #e11d48;">
                     <i class="fa-solid fa-right-from-bracket me-1"></i> Log Out

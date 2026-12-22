@@ -355,22 +355,32 @@ class AnalyticsAndHistoryAdminController extends Controller
         $uPending = WithdrawRequest::where('status', 'pending');
         $uRejected = WithdrawRequest::where('status', 'rejected');
 
+        $hasHA = Schema::hasTable('host_agency_withdrawals');
+        $haTotal = $hasHA ? HostAgencyWithdrawal::count() : 0;
+        $haApprovedCount = $hasHA ? HostAgencyWithdrawal::where('status', 'approved')->count() : 0;
+        $haPendingCount = $hasHA ? HostAgencyWithdrawal::where('status', 'pending')->count() : 0;
+        $haRejectedCount = $hasHA ? HostAgencyWithdrawal::where('status', 'rejected')->count() : 0;
+        $haTotalAmt = $hasHA ? (float) (HostAgencyWithdrawal::sum('amount') ?: 0) : 0;
+        $haApprovedAmt = $hasHA ? (float) (HostAgencyWithdrawal::where('status', 'approved')->sum('amount') ?: 0) : 0;
+        $haPendingAmt = $hasHA ? (float) (HostAgencyWithdrawal::where('status', 'pending')->sum('amount') ?: 0) : 0;
+        $haRejectedAmt = $hasHA ? (float) (HostAgencyWithdrawal::where('status', 'rejected')->sum('amount') ?: 0) : 0;
+
         $stats = [
-            'total_requests'    => WithdrawRequest::count(),
-            'approved_count'    => (clone $uApproved)->count(),
-            'pending_count'     => (clone $uPending)->count(),
-            'rejected_count'    => (clone $uRejected)->count(),
-            'total_amount'      => (float) (WithdrawRequest::sum('amount') ?: 0),
-            'approved_amount'   => (float) ((clone $uApproved)->sum('amount') ?: 0),
-            'pending_amount'    => (float) ((clone $uPending)->sum('amount') ?: 0),
-            'rejected_amount'   => (float) ((clone $uRejected)->sum('amount') ?: 0),
+            'total_requests'    => WithdrawRequest::count() + $haTotal,
+            'approved_count'    => (clone $uApproved)->count() + $haApprovedCount,
+            'pending_count'     => (clone $uPending)->count() + $haPendingCount,
+            'rejected_count'    => (clone $uRejected)->count() + $haRejectedCount,
+            'total_amount'      => (float) (WithdrawRequest::sum('net_payable_amount') ?: 0) + $haTotalAmt,
+            'approved_amount'   => (float) ((clone $uApproved)->sum('net_payable_amount') ?: 0) + $haApprovedAmt,
+            'pending_amount'    => (float) ((clone $uPending)->sum('net_payable_amount') ?: 0) + $haPendingAmt,
+            'rejected_amount'   => (float) ((clone $uRejected)->sum('net_payable_amount') ?: 0) + $haRejectedAmt,
             'total_coins'       => (int) (WithdrawRequest::sum('coins') ?: 0),
             'approved_coins'    => (int) ((clone $uApproved)->sum('coins') ?: 0),
             'pending_coins'     => (int) ((clone $uPending)->sum('coins') ?: 0),
             'rejected_coins'    => (int) ((clone $uRejected)->sum('coins') ?: 0),
         ];
 
-        if ($roleTab === 'user' || !Schema::hasTable('host_agency_withdrawals')) {
+        if ($roleTab === 'user' || !$hasHA) {
             $query = WithdrawRequest::with('user');
             if ($status !== 'all') $query->where('status', $status);
             if ($dateFilter) $query->whereDate('created_at', $dateFilter);
@@ -383,10 +393,18 @@ class AnalyticsAndHistoryAdminController extends Controller
             $requests = $query->latest()->paginate($perPage)->withQueryString();
             $isHostAgencyModel = false;
         } else {
-            $query = HostAgencyWithdrawal::with(['user']);
-            $query->where('requester_type', $roleTab === 'agency' ? 'agency' : 'host');
+            $query = HostAgencyWithdrawal::with(['requestedByUser']);
+            $query->where('owner_type', $roleTab === 'agency' ? 'agency' : 'host');
             if ($status !== 'all') $query->where('status', $status);
             if ($dateFilter) $query->whereDate('created_at', $dateFilter);
+            if ($search !== '') {
+                $query->where(function ($q) use ($search) {
+                    $q->where('id', $search)
+                      ->orWhere('account_holder_name', 'LIKE', "%{$search}%")
+                      ->orWhere('account_number', 'LIKE', "%{$search}%")
+                      ->orWhereHas('requestedByUser', fn($u) => $u->where('name', 'LIKE', "%{$search}%")->orWhere('account_id', 'LIKE', "%{$search}%"));
+                });
+            }
             $requests = $query->latest()->paginate($perPage)->withQueryString();
             $isHostAgencyModel = true;
         }

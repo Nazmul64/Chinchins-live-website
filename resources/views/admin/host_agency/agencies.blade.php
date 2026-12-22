@@ -20,6 +20,28 @@
     @if(session('error'))
         <div class="alert alert-danger alert-dismissible fade show rounded-3">{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
     @endif
+    @if($errors->any())
+        <div class="alert alert-danger rounded-3">{{ $errors->first() }}</div>
+    @endif
+
+    <!-- Public Agency Portal Links Info Bar -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4" style="background: linear-gradient(135deg, #f5f3ff, #ffffff);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="small">
+                <div class="fw-bold text-primary mb-1"><i class="fa-solid fa-link me-1"></i> Official Agency Portal URLs</div>
+                <div>
+                    <span class="text-muted">Agency Login:</span>
+                    <a href="{{ route('agency.login') }}" target="_blank" class="fw-semibold">{{ route('agency.login') }}</a>
+                    <span class="mx-2 text-muted">|</span>
+                    <span class="text-muted">Agency Registration / Apply:</span>
+                    <a href="{{ route('agency.register') }}" target="_blank" class="fw-semibold">{{ route('agency.register') }}</a>
+                </div>
+            </div>
+            <a href="{{ route('agency.dashboard') }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Agency Portal
+            </a>
+        </div>
+    </div>
 
     <div class="row g-4">
         @forelse($agencies as $ag)
@@ -92,16 +114,24 @@
                         <input type="text" name="name" class="form-control" placeholder="e.g. BD Official Agency" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Agency Owner (User Account) *</label>
-                        <select name="owner_user_id" class="form-select" required>
-                            <option value="">-- Select Owner User --</option>
+                        <label class="form-label fw-semibold">Existing User (Optional)</label>
+                        <select name="owner_user_id" class="form-select">
+                            <option value="">-- Create Brand New Agency Account Below --</option>
                             @foreach($users as $u)
                                 <option value="{{ $u->id }}">{{ $u->display_name ?? $u->name }} (ID: {{ $u->account_id ?? $u->id }})</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-4"><label class="form-label">Email</label><input type="email" name="email" class="form-control"></div>
-                    <div class="col-md-4"><label class="form-label">Phone</label><input type="text" name="phone" class="form-control"></div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Agency Owner Name</label>
+                        <input type="text" name="owner_name" class="form-control" placeholder="Required if creating new account">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Login Password</label>
+                        <input type="password" name="password" class="form-control" minlength="6" placeholder="Min 6 characters (for /agency/login)">
+                    </div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Login Email</label><input type="email" name="email" class="form-control" placeholder="agency@example.com"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Phone Number</label><input type="text" name="phone" class="form-control" placeholder="+8801XXXXXXXXX"></div>
                     <div class="col-md-4"><label class="form-label">Country</label><input type="text" name="country" class="form-control" value="Bangladesh"></div>
                     <div class="col-md-6">
                         <label class="form-label">Commission Rule</label>

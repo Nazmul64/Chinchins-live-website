@@ -46,6 +46,101 @@ class AgencyPortalController extends Controller
         return $owned;
     }
 
+    /* ==================== 0. AGENCY AUTH (LOGIN / REGISTER / LOGOUT) ==================== */
+
+    public function showLoginForm()
+    {
+        if (Auth::check() && $this->resolveAgency()) {
+            return redirect()->route('agency.dashboard');
+        }
+        return view('agency.auth.login');
+    }
+
+    public function login(Request $request)
+    {
+        $credentials = $request->validate([
+            'email'    => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
+            return back()->withErrors(['email' => 'Invalid email or password.'])->onlyInput('email');
+        }
+
+        $request->session()->regenerate();
+        $user = Auth::user();
+
+        $agency = Agency::where('owner_user_id', $user->id)->latest('id')->first();
+        if ($agency && $agency->status === 'active') {
+            return redirect()->route('agency.dashboard');
+        }
+        if ($agency && $agency->status === 'suspended') {
+            Auth::logout();
+            return back()->withErrors(['email' => 'Your agency account is currently suspended. Contact Super Admin.'])->onlyInput('email');
+        }
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return redirect()->route('agency.dashboard');
+        }
+
+        $pendingApp = \App\Models\AgencyApplication::where('user_id', $user->id)->where('status', 'pending')->latest()->first();
+        Auth::logout();
+        if ($pendingApp) {
+            return back()->withErrors(['email' => 'Your agency registration application is still pending Super Admin approval.'])->onlyInput('email');
+        }
+
+        return back()->withErrors(['email' => 'No active Agency account found for this email. Please apply first.'])->onlyInput('email');
+    }
+
+    public function showRegisterForm()
+    {
+        return view('agency.auth.register');
+    }
+
+    public function register(Request $request)
+    {
+        $validated = $request->validate([
+            'agency_name' => 'required|string|max:150',
+            'owner_name'  => 'required|string|max:120',
+            'email'       => 'required|email|max:150|unique:users,email',
+            'phone'       => 'required|string|max:40',
+            'country'     => 'nullable|string|max:80',
+            'password'    => 'required|string|min:6|confirmed',
+            'description' => 'nullable|string|max:1000',
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            $user = User::create([
+                'name'         => trim($validated['owner_name']),
+                'display_name' => trim($validated['owner_name']),
+                'email'        => strtolower(trim($validated['email'])),
+                'phone'        => trim($validated['phone']),
+                'country'      => $validated['country'] ?: 'Bangladesh',
+                'password'     => Hash::make($validated['password']),
+                'account_id'   => (string) random_int(10000000, 99999999),
+            ]);
+
+            \App\Models\AgencyApplication::create([
+                'user_id'     => $user->id,
+                'agency_name' => trim($validated['agency_name']),
+                'email'       => strtolower(trim($validated['email'])),
+                'phone'       => trim($validated['phone']),
+                'country'     => $validated['country'] ?: 'Bangladesh',
+                'description' => $validated['description'] ?? null,
+                'status'      => 'pending',
+            ]);
+        });
+
+        return redirect()->route('agency.login')->with('success', 'Agency registration application submitted! Once Super Admin approves it, you can log in with your email and password.');
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect()->route('agency.login')->with('success', 'You have been logged out of Agency Portal.');
+    }
+
     /* ==================== 1. DASHBOARD ==================== */
 
     public function dashboard(Request $request)
