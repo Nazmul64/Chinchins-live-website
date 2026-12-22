@@ -314,6 +314,16 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::delete('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'destroyTicket'])->whereNumber('id')->name('destroy');
     });
 
+    // Currency Management
+    Route::prefix('currencies')->name('currencies.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'store'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'update'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle-active', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'toggleActive'])->whereNumber('id')->name('toggle-active');
+        Route::post('/{id}/set-default', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'setDefault'])->whereNumber('id')->name('set-default');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\CurrencyAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');

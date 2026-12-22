@@ -78,16 +78,22 @@
                             <div><i class="fa-solid fa-globe me-1"></i> {{ $ag->country ?: 'Bangladesh' }}</div>
                         </div>
                     </div>
-                    <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center">
+                    <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center gap-1 flex-wrap">
                         <a href="{{ route('admin.host-agency.hosts', ['type' => 'agency', 'agency_id' => $ag->id]) }}" class="btn btn-sm btn-outline-primary rounded-3">View Hosts</a>
-                        <form method="POST" action="{{ route('admin.host-agency.agencies.update', $ag->id) }}" class="d-inline">
-                            @csrf @method('PUT')
-                            <input type="hidden" name="name" value="{{ $ag->name }}">
-                            <input type="hidden" name="status" value="{{ $ag->status === 'active' ? 'suspended' : 'active' }}">
-                            <button type="submit" class="btn btn-sm {{ $ag->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }} rounded-3">
-                                {{ $ag->status === 'active' ? 'Suspend' : 'Activate' }}
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-3"
+                                    onclick="openResetAgencyPwd({{ $ag->id }}, '{{ addslashes($ag->name) }}', '{{ addslashes($ag->email ?: ($ag->owner?->email ?? '')) }}', '{{ $ag->status }}')">
+                                <i class="fa-solid fa-key"></i> Password
                             </button>
-                        </form>
+                            <form method="POST" action="{{ route('admin.host-agency.agencies.update', $ag->id) }}" class="d-inline">
+                                @csrf @method('PUT')
+                                <input type="hidden" name="name" value="{{ $ag->name }}">
+                                <input type="hidden" name="status" value="{{ $ag->status === 'active' ? 'suspended' : 'active' }}">
+                                <button type="submit" class="btn btn-sm {{ $ag->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }} rounded-3">
+                                    {{ $ag->status === 'active' ? 'Suspend' : 'Activate' }}
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -166,4 +172,45 @@
         </form>
     </div>
 </div>
+
+<!-- Reset Agency Password Modal -->
+<div class="modal fade" id="resetAgencyPwdModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="resetAgencyPwdForm" method="POST" class="modal-content rounded-4 border-0">
+            @csrf @method('PUT')
+            <input type="hidden" name="name" id="rpAgencyNameInput">
+            <input type="hidden" name="status" id="rpAgencyStatusInput">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold">Set / Reset Login Password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2 small text-muted">Agency: <strong id="rpAgencyLabel" class="text-dark"></strong></div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Login Email</label>
+                    <input type="email" name="email" id="rpAgencyEmail" class="form-control" required>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label fw-semibold small">New Password *</label>
+                    <input type="password" name="new_password" class="form-control" minlength="6" required placeholder="Min 6 characters">
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light border rounded-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-ch-primary">Update Password</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openResetAgencyPwd(id, name, email, status) {
+    document.getElementById('rpAgencyLabel').textContent = name;
+    document.getElementById('rpAgencyNameInput').value = name;
+    document.getElementById('rpAgencyStatusInput').value = status;
+    document.getElementById('rpAgencyEmail').value = email;
+    document.getElementById('resetAgencyPwdForm').action = "{{ url('/admin/host-agency/agencies') }}/" + id;
+    new bootstrap.Modal(document.getElementById('resetAgencyPwdModal')).show();
+}
+</script>
 @endsection

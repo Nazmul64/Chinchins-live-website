@@ -133,6 +133,14 @@
         </a>
         @endhasPermission
 
+        <!-- Currency Management -->
+        <a href="{{ route('admin.currencies.index') }}" class="menu-item {{ request()->routeIs('admin.currencies.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-dollar-sign" style="color: #7c3aed;"></i>
+                <span>Currency</span>
+            </div>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

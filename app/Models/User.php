@@ -54,6 +54,8 @@ class User extends Authenticatable
         'level',
         'country',
         'country_flag',
+        'currency_code',
+        'currency_symbol',
         'city',
         'gender',
         'age',

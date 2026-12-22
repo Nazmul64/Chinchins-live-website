@@ -344,7 +344,12 @@ class HostAgencyAdminController extends Controller
         $agency = DB::transaction(function () use ($validated, $request) {
             $ownerUserId = $validated['owner_user_id'] ?? null;
 
-            if (!$ownerUserId) {
+            if ($ownerUserId) {
+                $existingOwner = User::find($ownerUserId);
+                if ($existingOwner && !empty($validated['password'])) {
+                    $existingOwner->update(['password' => \Illuminate\Support\Facades\Hash::make($validated['password'])]);
+                }
+            } else {
                 $email = strtolower(trim((string) $validated['email']));
                 $existingUser = User::where('email', $email)->first();
                 if ($existingUser) {
@@ -399,7 +404,7 @@ class HostAgencyAdminController extends Controller
 
     public function updateAgency(Request $request, int $id)
     {
-        $agency = Agency::findOrFail($id);
+        $agency = Agency::with('owner')->findOrFail($id);
 
         $validated = $request->validate([
             'name'                     => 'required|string|max:150',
@@ -407,6 +412,7 @@ class HostAgencyAdminController extends Controller
             'phone'                    => 'nullable|string|max:40',
             'country'                  => 'nullable|string|max:80',
             'status'                   => 'required|in:pending,active,suspended,rejected,terminated',
+            'new_password'             => 'nullable|string|min:6',
             'commission_config_id'     => 'nullable|exists:commission_configs,id',
             'custom_agency_percentage' => 'nullable|numeric|min:0|max:50',
             'min_host_requirement'     => 'nullable|integer|min:0',
@@ -414,6 +420,10 @@ class HostAgencyAdminController extends Controller
             'tier_level'               => 'nullable|string|max:10',
             'can_act_as_reseller'      => 'nullable|boolean',
         ]);
+
+        if (!empty($validated['new_password']) && $agency->owner) {
+            $agency->owner->update(['password' => \Illuminate\Support\Facades\Hash::make($validated['new_password'])]);
+        }
 
         $agency->update(array_merge($validated, [
             'can_act_as_reseller' => $request->boolean('can_act_as_reseller'),

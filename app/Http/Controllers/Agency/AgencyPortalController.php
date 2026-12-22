@@ -27,23 +27,22 @@ class AgencyPortalController extends Controller
     ) {}
 
     /**
-     * Resolve the authenticated user's owned Agency (or first agency for Super Admin preview).
+     * Resolve the authenticated user's owned Agency ONLY.
+     * Strictly isolated from Super Admin — Admins cannot log into Agency Portal with admin credentials.
      */
     protected function resolveAgency(): ?Agency
     {
         $user = Auth::user();
         if (!$user) return null;
 
-        $owned = Agency::where('owner_user_id', $user->id)
-            ->whereIn('status', ['active', 'suspended'])
-            ->latest('id')
-            ->first();
-
-        if (!$owned && method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
-            return Agency::latest('id')->first();
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return null;
         }
 
-        return $owned;
+        return Agency::where('owner_user_id', $user->id)
+            ->where('status', 'active')
+            ->latest('id')
+            ->first();
     }
 
     /* ==================== 0. AGENCY AUTH (LOGIN / REGISTER / LOGOUT) ==================== */
@@ -58,37 +57,45 @@ class AgencyPortalController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'email'    => 'required|email',
             'password' => 'required|string',
         ]);
 
-        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'Invalid email or password.'])->onlyInput('email');
+        $email = strtolower(trim($validated['email']));
+        $password = $validated['password'];
+
+        // 1. Check by Agency email first (supports cases where agency email != owner user's original email)
+        $agencyByEmail = Agency::with('owner')->whereRaw('LOWER(email) = ?', [$email])->latest('id')->first();
+        $user = $agencyByEmail?->owner ?: User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (!$user || !Hash::check($password, (string) $user->password)) {
+            return back()->withErrors(['email' => 'Invalid agency email or password.'])->onlyInput('email');
         }
 
-        $request->session()->regenerate();
-        $user = Auth::user();
+        // 2. Strictly block Admin / Super Admin accounts from using Agency Login
+        if ((method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) || strtolower((string) ($user->role ?? '')) === 'admin') {
+            return back()->withErrors(['email' => 'Admin accounts cannot log in to the Agency Portal. Please use a dedicated Agency Owner email & password.'])->onlyInput('email');
+        }
 
-        $agency = Agency::where('owner_user_id', $user->id)->latest('id')->first();
+        $agency = $agencyByEmail ?: Agency::where('owner_user_id', $user->id)->latest('id')->first();
+
         if ($agency && $agency->status === 'active') {
+            Auth::login($user, $request->boolean('remember'));
+            $request->session()->regenerate();
             return redirect()->route('agency.dashboard');
         }
+
         if ($agency && $agency->status === 'suspended') {
-            Auth::logout();
-            return back()->withErrors(['email' => 'Your agency account is currently suspended. Contact Super Admin.'])->onlyInput('email');
-        }
-        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
-            return redirect()->route('agency.dashboard');
+            return back()->withErrors(['email' => 'Your agency account is currently suspended. Please contact Super Admin.'])->onlyInput('email');
         }
 
         $pendingApp = \App\Models\AgencyApplication::where('user_id', $user->id)->where('status', 'pending')->latest()->first();
-        Auth::logout();
         if ($pendingApp) {
             return back()->withErrors(['email' => 'Your agency registration application is still pending Super Admin approval.'])->onlyInput('email');
         }
 
-        return back()->withErrors(['email' => 'No active Agency account found for this email. Please apply first.'])->onlyInput('email');
+        return back()->withErrors(['email' => 'No active Agency account found for this email. Please register/apply first.'])->onlyInput('email');
     }
 
     public function showRegisterForm()

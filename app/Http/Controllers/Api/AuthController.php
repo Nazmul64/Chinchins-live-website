@@ -82,6 +82,14 @@ class AuthController extends Controller
         $country = $request->filled('country') ? trim($request->country) : 'Bangladesh';
         $countryFlag = \App\Services\CountryService::toFlag($country);
 
+        // Currency Resolution (from Admin-managed active currencies)
+        $requestedCurrency = strtoupper(trim((string) $request->input('currency_code', '')));
+        $currencyModel = $requestedCurrency !== ''
+            ? \App\Models\Currency::where('code', $requestedCurrency)->where('is_active', true)->first()
+            : \App\Models\Currency::where('is_default', true)->first();
+        $currencyCode = $currencyModel?->code ?? ($requestedCurrency !== '' ? $requestedCurrency : 'BDT');
+        $currencySymbol = $currencyModel?->symbol ?? ($request->input('currency_symbol') ?: '৳');
+
         // Parse speaking languages
         $rawLangs = $request->input('speaking_languages', $request->input('languages', ['English', 'Bengali']));
         if (is_string($rawLangs)) {
@@ -112,6 +120,8 @@ class AuthController extends Controller
                 'password'        => Hash::make($request->password),
                 'country'         => $country,
                 'country_flag'    => $countryFlag,
+                'currency_code'   => $currencyCode,
+                'currency_symbol' => $currencySymbol,
                 'city'            => $request->input('city'),
                 'gender'          => $request->input('gender', 'male'),
                 'age'             => $request->input('age', 22),

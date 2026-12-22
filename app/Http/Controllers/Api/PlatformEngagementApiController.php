@@ -648,6 +648,23 @@ class PlatformEngagementApiController extends Controller
         return response()->json(['status' => true, 'data' => $agencies]);
     }
 
+    public function activeCurrencies(): JsonResponse
+    {
+        $currencies = \App\Models\Currency::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $default = $currencies->firstWhere('is_default', true) ?? $currencies->first();
+
+        return response()->json([
+            'status'  => true,
+            'default' => $default,
+            'data'    => $currencies,
+        ]);
+    }
+
     public function submitHostApplication(Request $request): JsonResponse
     {
         $user = $this->resolveUser($request);

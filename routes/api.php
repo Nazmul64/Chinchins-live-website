@@ -1598,6 +1598,7 @@ Route::post('/help/submit', [\App\Http\Controllers\Api\PlatformEngagementApiCont
 Route::get('/help/my-tickets', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'myHelpTickets']);
 Route::get('/agencies/active', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'activeAgencies']);
 Route::post('/host/apply', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitHostApplication']);
+Route::get('/currencies', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'activeCurrencies']);
 
 
 
