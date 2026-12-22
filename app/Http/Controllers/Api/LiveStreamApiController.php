@@ -340,9 +340,12 @@ class LiveStreamApiController extends Controller
               ?? $sessionTokenData['app_id'] 
               ?? config('services.agora.app_id', env('AGORA_APP_ID', '055d57db64394a149625cd4efbb0ebfc'));
 
+        $resolvedRtcProvider = str_contains(strtolower((string) $activeDriver), 'agora') ? 'agora' : 'livekit';
+
         $liveStream = LiveStream::create([
             'host_id'               => $host->id,
             'channel_name'          => $channelName,
+            'rtc_provider'          => $resolvedRtcProvider,
             'title'                 => $title,
             'cover_image'           => $coverImageUrl,
             'status'                => 'live',

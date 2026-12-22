@@ -39,6 +39,14 @@ Broadcast::channel('live-host.{hostId}', function ($user, $hostId) {
     return (int) $user->id === (int) $hostId;
 });
 
+// 3.1 Private Co-Host Session Channel (Only session participants & live host)
+Broadcast::channel('cohost-session.{sessionId}', function ($user, $sessionId) {
+    $session = \App\Models\CohostSession::find($sessionId);
+    if (!$session) return false;
+    return (int) $session->host_a_id === (int) $user->id
+        || (int) $session->host_b_id === (int) $user->id;
+});
+
 // 4. User Personal Sync Channel (Balance Drops, Call Signaling, Join Status)
 Broadcast::channel('user.{userId}', function ($user, $userId) {
     return (int) $user->id === (int) $userId;

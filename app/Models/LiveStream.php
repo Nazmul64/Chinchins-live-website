@@ -16,6 +16,7 @@ class LiveStream extends Model
     protected $fillable = [
         'host_id',
         'channel_name',
+        'rtc_provider',
         'title',
         'cover_image',
         'status',

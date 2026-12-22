@@ -1600,6 +1600,26 @@ Route::get('/agencies/active', [\App\Http\Controllers\Api\PlatformEngagementApiC
 Route::post('/host/apply', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitHostApplication']);
 Route::get('/currencies', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'activeCurrencies']);
 
+// ==========================================
+// ⚔️ Co-Host / VS Live Streaming System (LiveKit + Agora + Reverb)
+// ==========================================
+Route::prefix('cohost')->group(function () {
+    Route::get('/eligible-hosts', [\App\Http\Controllers\Api\CohostApiController::class, 'eligibleHosts']);
+    Route::post('/invite', [\App\Http\Controllers\Api\CohostApiController::class, 'invite']);
+    Route::post('/accept', [\App\Http\Controllers\Api\CohostApiController::class, 'accept']);
+    Route::post('/reject', [\App\Http\Controllers\Api\CohostApiController::class, 'reject']);
+    Route::post('/cancel', [\App\Http\Controllers\Api\CohostApiController::class, 'cancel']);
+    Route::get('/invitations', [\App\Http\Controllers\Api\CohostApiController::class, 'invitations']);
+    Route::get('/status', [\App\Http\Controllers\Api\CohostApiController::class, 'status']);
+    Route::get('/session/{id}', [\App\Http\Controllers\Api\CohostApiController::class, 'showSession'])->whereNumber('id');
+    Route::post('/confirm-joined', [\App\Http\Controllers\Api\CohostApiController::class, 'confirmJoined']);
+    Route::post('/connection-status', [\App\Http\Controllers\Api\CohostApiController::class, 'updateConnectionStatus']);
+    Route::post('/leave', [\App\Http\Controllers\Api\CohostApiController::class, 'leave']);
+    Route::post('/remove-participant', [\App\Http\Controllers\Api\CohostApiController::class, 'removeParticipant']);
+    Route::post('/end', [\App\Http\Controllers\Api\CohostApiController::class, 'end']);
+    Route::post('/rtc-token', [\App\Http\Controllers\Api\CohostApiController::class, 'rtcToken']);
+});
+
 
 
 
