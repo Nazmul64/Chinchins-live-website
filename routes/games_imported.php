@@ -9,6 +9,17 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
+// Compatibility route aliases required by imported F:\game header.blade.php
+Route::get('/games-dashboard', fn() => redirect()->route('games.lobby'))->name('dashboard');
+Route::get('/games-home', fn() => redirect()->route('games.lobby'))->name('home');
+Route::get('/games-register', fn() => redirect()->route('login'))->name('register');
+Route::get('/games-api/gateways', fn() => response()->json(['status' => true, 'data' => \App\Models\PaymentMethod::where('is_active', true)->get()]))->name('dashboard.gateways');
+Route::post('/games-api/deposit', fn() => response()->json(['status' => true, 'message' => 'Please use Chinchins Wallet to recharge Diamonds.']))->name('dashboard.deposit');
+Route::post('/games-api/withdraw', fn() => response()->json(['status' => true, 'message' => 'Please use Chinchins Wallet to withdraw.']))->name('dashboard.withdraw');
+Route::get('/games-api/kyc-status', fn() => response()->json(['status' => true, 'kyc_status' => 'approved']))->name('kyc.status');
+Route::post('/games-api/kyc-submit', fn() => response()->json(['status' => true, 'message' => 'Submitted']))->name('kyc.submit');
+Route::post('/games-api/exit-impersonation', fn() => redirect()->route('games.lobby'))->name('admin.exit-impersonation');
+
 // Crash / Aero / HelicopterX Games
 Route::get('/play/{game?}', function ($game = null) {
     $gameParam = strtolower($game ?? request()->query('game', 'helicopterx'));
