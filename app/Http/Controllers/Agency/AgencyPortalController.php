@@ -160,7 +160,7 @@ class AgencyPortalController extends Controller
 
         $stats = [
             'active_hosts'       => Host::where('agency_id', $agency->id)->where('status', 'active')->count(),
-            'live_hosts'         => LiveStream::whereIn('host_id', $hostUserIds)->where('status', 'live')->count(),
+            'live_hosts'         => LiveStream::whereIn('host_id', $hostUserIds)->whereIn('status', ['live', 'active'])->count(),
             'suspended_hosts'    => Host::where('agency_id', $agency->id)->where('status', 'suspended')->count(),
             'total_hosts'        => Host::where('agency_id', $agency->id)->count(),
             'payout_pending'     => HostAgencyWithdrawal::where('owner_type', 'agency')->where('owner_id', $agency->id)->where('status', 'pending')->count(),
@@ -264,7 +264,7 @@ class AgencyPortalController extends Controller
 
         $allAgencyHosts = Host::with('user')->where('agency_id', $agency->id)->get();
         $hostUserIds = $allAgencyHosts->pluck('user_id');
-        $liveHostIds = LiveStream::whereIn('host_id', $hostUserIds)->where('status', 'live')->pluck('host_id')->flip()->toArray();
+        $liveHostIds = LiveStream::whereIn('host_id', $hostUserIds)->whereIn('status', ['live', 'active'])->pluck('host_id')->flip()->toArray();
 
         $counts = [
             'total'    => $allAgencyHosts->count(),
@@ -439,7 +439,7 @@ class AgencyPortalController extends Controller
         if (!$agency) return view('agency.no_agency');
 
         $hostUserIds = Host::where('agency_id', $agency->id)->pluck('user_id');
-        $liveStreams = LiveStream::with('host')->whereIn('host_id', $hostUserIds)->where('status', 'live')->latest()->get();
+        $liveStreams = LiveStream::with('host')->whereIn('host_id', $hostUserIds)->whereIn('status', ['live', 'active'])->latest()->get();
 
         $counts = [
             'total'  => $liveStreams->count(),
@@ -567,15 +567,24 @@ class AgencyPortalController extends Controller
         $base = AgencyEarning::where('agency_id', $agency->id);
         if ($dateFilter) $base->whereDate('created_at', $dateFilter);
 
+        $sumBySource = function (array $sources) use ($base): float {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('host_earnings', 'source_type')) {
+                return 0.0;
+            }
+            return (float) (clone $base)
+                ->whereHas('hostEarning', fn($q) => $q->whereIn('source_type', $sources))
+                ->sum('commission_amount');
+        };
+
         $breakdown = [
             'total'          => (float) (clone $base)->sum('commission_amount'),
-            'live_gift'      => (float) (clone $base)->where('source_type', 'live_gift')->sum('commission_amount'),
-            'video_gift'     => (float) (clone $base)->where('source_type', 'video_call_gift')->sum('commission_amount'),
-            'chat_host'      => (float) (clone $base)->where('source_type', 'chat')->sum('commission_amount'),
-            'chat_gift'      => (float) (clone $base)->where('source_type', 'chat_gift')->sum('commission_amount'),
-            'private_audio'  => (float) (clone $base)->where('source_type', 'audio_call')->sum('commission_amount'),
-            'private_video'  => (float) (clone $base)->where('source_type', 'video_call')->sum('commission_amount'),
-            'random_video'   => (float) (clone $base)->where('source_type', 'random_call')->sum('commission_amount'),
+            'live_gift'      => $sumBySource(['live_gift', 'gift_transaction', 'gift']),
+            'video_gift'     => $sumBySource(['video_call_gift']),
+            'chat_host'      => $sumBySource(['chat', 'message']),
+            'chat_gift'      => $sumBySource(['chat_gift']),
+            'private_audio'  => $sumBySource(['audio_call', 'private_audio_call']),
+            'private_video'  => $sumBySource(['video_call', 'private_video_call']),
+            'random_video'   => $sumBySource(['random_call', 'random_video_call']),
         ];
 
         $query = AgencyEarning::with(['host.user', 'hostEarning'])->where('agency_id', $agency->id);

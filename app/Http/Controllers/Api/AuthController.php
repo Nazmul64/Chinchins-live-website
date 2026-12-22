@@ -206,10 +206,11 @@ class AuthController extends Controller
         $identifier = trim($request->input('identifier', $request->input('email', $request->input('phone', $request->input('account_id', '')))));
         $password   = $request->input('password');
 
-        // Check if identifier matches email, phone, or account_id
+        // Check if identifier matches email, phone, account_id, or username (nickname)
         $user = User::where('email', $identifier)
             ->orWhere('phone', $identifier)
             ->orWhere('account_id', $identifier)
+            ->orWhere('nickname', $identifier)
             ->first();
 
         // Also check if phone has/lacks country code or leading 0 format
