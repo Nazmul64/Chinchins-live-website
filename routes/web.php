@@ -244,6 +244,44 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/{id}/remove', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'removeFlaggedContent'])->whereNumber('id')->name('remove');
     });
 
+    // Analytics & Business Intelligence
+    Route::get('/analytics', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'analytics'])->name('analytics.index');
+
+    // Host Management, Host Documents & Host Levels
+    Route::prefix('hosts-manage')->name('hosts-manage.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'hosts'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'storeHost'])->name('store');
+    });
+    Route::prefix('host-documents')->name('host-documents.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'documents'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'storeDocument'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'updateDocument'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'toggleDocument'])->whereNumber('id')->name('toggle');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'destroyDocument'])->whereNumber('id')->name('destroy');
+    });
+    Route::prefix('host-levels')->name('host-levels.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'levels'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'storeLevel'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'updateLevel'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'toggleLevel'])->whereNumber('id')->name('toggle');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\HostManagementAdminController::class, 'destroyLevel'])->whereNumber('id')->name('destroy');
+    });
+
+    // Live Stream History & Coin History
+    Route::get('/live-stream-history', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'liveStreamHistory'])->name('live-stream-history.index');
+    Route::get('/coin-history', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'coinHistory'])->name('coin-history.index');
+
+    // Coin Plans (with Store SKU) & Unified Withdraw Manage
+    Route::prefix('coin-plans')->name('coin-plans.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'coinPlans'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'storeCoinPlan'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'updateCoinPlan'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'toggleCoinPlanStatus'])->whereNumber('id')->name('toggle');
+        Route::post('/{id}/featured', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'toggleCoinPlanFeatured'])->whereNumber('id')->name('featured');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'destroyCoinPlan'])->whereNumber('id')->name('destroy');
+    });
+    Route::get('/withdraw-manage', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'withdrawManage'])->name('withdraw-manage.index');
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');

@@ -1585,6 +1585,13 @@ Route::get('/live/fake-streams', [\App\Http\Controllers\Api\PlatformEngagementAp
 Route::get('/fake-live-streams', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'fakeLiveStreams']);
 Route::post('/flagged-content/report', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'reportFlaggedContent']);
 
+// Host Documents, Host Levels, Live Stream History, Coin History & Coin Plans APIs
+Route::get('/host/documents', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'hostDocuments']);
+Route::get('/host/levels', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'hostLevels']);
+Route::get('/live/history', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'liveStreamHistory']);
+Route::get('/wallet/coin-history', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'coinHistory']);
+Route::get('/coin-plans', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'coinPlans']);
+
 
 
 

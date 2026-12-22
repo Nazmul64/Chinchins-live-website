@@ -21,6 +21,8 @@ class CoinPackage extends Model
         'badge',
         'badge_color',
         'is_popular',
+        'is_featured',
+        'store_product_key',
         'is_active',
         'sort_order',
     ];

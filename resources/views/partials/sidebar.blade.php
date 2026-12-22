@@ -62,6 +62,14 @@
             </div>
         </a>
 
+        <!-- Analytics & BI -->
+        <a href="{{ route('admin.analytics.index') }}" class="menu-item {{ request()->routeIs('admin.analytics.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-chart-column" style="color: #ec4899;"></i>
+                <span>Analytics</span>
+            </div>
+        </a>
+
         <!-- Live Platform & Coin Management -->
         <div class="menu-category-title">Management</div>
 
@@ -372,6 +380,54 @@
             <div class="menu-item-left">
                 <i class="fa-solid fa-flag" style="color: #ef4444;"></i>
                 <span>Flagged Content</span>
+            </div>
+        </a>
+
+        <!-- Host Management (Hosts, Host Documents, Host Levels) -->
+        <div class="menu-item-group {{ request()->routeIs('admin.hosts-manage.*') || request()->routeIs('admin.host-documents.*') || request()->routeIs('admin.host-levels.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-star" style="color: #f43f5e;"></i>
+                    <span>Host Setup</span>
+                </div>
+                <i class="fa-solid fa-chevron-right menu-arrow"></i>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.hosts-manage.*') || request()->routeIs('admin.host-documents.*') || request()->routeIs('admin.host-levels.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.hosts-manage.index') }}" class="submenu-item {{ request()->routeIs('admin.hosts-manage.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host List</span>
+                </a>
+                <a href="{{ route('admin.host-documents.index') }}" class="submenu-item {{ request()->routeIs('admin.host-documents.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Document</span>
+                </a>
+                <a href="{{ route('admin.host-levels.index') }}" class="submenu-item {{ request()->routeIs('admin.host-levels.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span><span>Host Level</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- History & Monetization (Live Stream History, Coin History, Coin Plans, Withdraw Manage) -->
+        <a href="{{ route('admin.live-stream-history.index') }}" class="menu-item {{ request()->routeIs('admin.live-stream-history.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-clock-rotate-left" style="color: #ec4899;"></i>
+                <span>Live Stream History</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.coin-history.index') }}" class="menu-item {{ request()->routeIs('admin.coin-history.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-coins" style="color: #f59e0b;"></i>
+                <span>Coin History</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.coin-plans.index') }}" class="menu-item {{ request()->routeIs('admin.coin-plans.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-layer-group" style="color: #10b981;"></i>
+                <span>Coin Plans</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.withdraw-manage.index') }}" class="menu-item {{ request()->routeIs('admin.withdraw-manage.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-wallet" style="color: #6366f1;"></i>
+                <span>Withdraw Manage</span>
             </div>
         </a>
 

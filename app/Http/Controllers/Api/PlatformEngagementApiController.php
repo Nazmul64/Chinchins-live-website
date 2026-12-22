@@ -419,4 +419,117 @@ class PlatformEngagementApiController extends Controller
             'data'    => $flag,
         ], 201);
     }
+
+    /* ==================== HOST DOCUMENTS, HOST LEVELS, LIVE HISTORY, COIN HISTORY, COIN PLANS ==================== */
+
+    public function hostDocuments(): JsonResponse
+    {
+        $docs = \App\Models\HostDocument::where('is_active', true)->orderBy('sort_order')->get();
+        return response()->json(['status' => true, 'data' => $docs]);
+    }
+
+    public function hostLevels(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $levels = \App\Models\HostLevel::where('is_active', true)->orderBy('level_number')->get();
+        $earnedCoins = (int) ($user?->received_coins ?? 0);
+        $currentLevel = $levels->where('required_coins', '<=', $earnedCoins)->last() ?? $levels->first();
+
+        return response()->json([
+            'status'        => true,
+            'earned_coins'  => $earnedCoins,
+            'current_level' => $currentLevel,
+            'data'          => $levels,
+        ]);
+    }
+
+    public function liveStreamHistory(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $type = $request->input('type', 'all');
+        $query = \App\Models\LiveStream::with('host:id,name,display_name,account_id,avatar');
+        if ($request->boolean('mine') && $user) {
+            $query->where('host_id', $user->id);
+        }
+        if (in_array($type, ['video', 'audio', 'multi'], true)) {
+            $query->where('stream_type', $type);
+        }
+
+        $sessions = $query->latest()->limit(50)->get()->map(fn($s) => [
+            'id'           => $s->id,
+            'session'      => $s->channel_name ?: ('Live_' . $s->id),
+            'title'        => $s->title ?: 'Live Session',
+            'stream_type'  => $s->stream_type ?: 'video',
+            'viewer_count' => (int) ($s->viewer_count ?? 0),
+            'coins'        => (int) ($s->total_gifts_coins ?? 0),
+            'status'       => $s->status ?? 'ended',
+            'started_at'   => $s->started_at?->toIso8601String() ?? $s->created_at?->toIso8601String(),
+            'ended_at'     => $s->ended_at?->toIso8601String(),
+            'host'         => [
+                'id'         => $s->host?->id,
+                'name'       => $s->host?->display_name ?? $s->host?->name ?? 'Host',
+                'avatar_url' => $s->host?->avatar_url,
+            ],
+        ]);
+
+        return response()->json(['status' => true, 'data' => $sessions]);
+    }
+
+    public function coinHistory(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $tab = $request->input('tab', 'plan_buy');
+        $items = [];
+
+        if ($tab === 'plan_buy') {
+            $items = \App\Models\DepositRequest::with(['coinPackage', 'paymentMethod'])
+                ->where('user_id', $user->id)
+                ->latest()->limit(50)->get()
+                ->map(fn($r) => [
+                    'id'      => $r->transaction_id ?: ('TXN' . $r->id),
+                    'title'   => $r->coinPackage?->title ?? 'Coin Plan',
+                    'gateway' => $r->paymentMethod?->name ?? 'Wallet',
+                    'coins'   => (int) ($r->coins ?? 0),
+                    'amount'  => (float) ($r->amount ?? 0),
+                    'status'  => $r->status,
+                    'date'    => $r->created_at?->toIso8601String(),
+                ]);
+        } elseif ($tab === 'admin_add' || $tab === 'admin_deduct') {
+            $q = \App\Models\CoinTransaction::where('user_id', $user->id);
+            $tab === 'admin_add' ? $q->where('amount', '>', 0) : $q->where('amount', '<', 0);
+            $items = $q->latest()->limit(50)->get()->map(fn($r) => [
+                'id'      => 'CTX' . $r->id,
+                'title'   => $r->description ?: ($tab === 'admin_add' ? 'Coin Added' : 'Coin Deducted'),
+                'gateway' => $r->type ?? 'Admin',
+                'coins'   => (int) $r->amount,
+                'amount'  => 0,
+                'status'  => 'completed',
+                'date'    => $r->created_at?->toIso8601String(),
+            ]);
+        } else {
+            $q = \App\Models\UserGift::with('gift');
+            $tab === 'spend_gift' ? $q->where('sender_id', $user->id) : $q->where('user_id', $user->id);
+            $items = $q->latest()->limit(50)->get()->map(fn($r) => [
+                'id'      => 'GFT' . $r->id,
+                'title'   => ($r->gift?->name ?? 'Gift') . ' x' . ($r->quantity ?? 1),
+                'gateway' => 'Gift',
+                'coins'   => $tab === 'earned_gift' ? (int) $r->total_coins : -((int) $r->total_coins),
+                'amount'  => 0,
+                'status'  => 'completed',
+                'date'    => $r->created_at?->toIso8601String(),
+            ]);
+        }
+
+        return response()->json(['status' => true, 'tab' => $tab, 'data' => $items]);
+    }
+
+    public function coinPlans(): JsonResponse
+    {
+        $plans = \App\Models\CoinPackage::where('is_active', true)->orderBy('coins')->get();
+        return response()->json(['status' => true, 'data' => $plans]);
+    }
 }
