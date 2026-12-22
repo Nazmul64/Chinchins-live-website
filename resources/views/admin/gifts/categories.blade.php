@@ -74,8 +74,16 @@
                                 </td>
                                 <td class="text-muted small">{{ $cat->created_at?->format('M j, Y') }}</td>
                                 <td class="text-end">
+                                    @php
+                                        $catEditData = [
+                                            'id' => $cat->id,
+                                            'name' => $cat->name,
+                                            'sort_order' => $cat->sort_order,
+                                            'is_active' => (bool) $cat->is_active,
+                                        ];
+                                    @endphp
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 me-1"
-                                        onclick='openEditCategoryModal(@json(["id" => $cat->id, "name" => $cat->name, "sort_order" => $cat->sort_order, "is_active" => (bool) $cat->is_active]))'>
+                                        onclick='openEditCategoryModal(@json($catEditData))'>
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
                                     <form action="{{ route('admin.gifts.categories.destroy', $cat->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete category {{ addslashes($cat->name) }}?');">

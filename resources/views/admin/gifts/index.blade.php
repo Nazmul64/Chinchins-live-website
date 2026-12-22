@@ -413,19 +413,22 @@
                                         </button>
                                     </form>
                                     <div class="d-flex gap-1">
+                                        @php
+                                            $giftEditData = [
+                                                'id' => $gift->id,
+                                                'name' => $gift->name,
+                                                'coins' => $gift->coins,
+                                                'category' => $gift->category,
+                                                'format' => $fmt,
+                                                'badge' => $gift->badge,
+                                                'is_active' => (bool) $gift->is_active,
+                                                'is_broadcast' => (bool) $gift->is_broadcast,
+                                                'image_url' => $gift->image_url,
+                                                'animation_url' => $gift->animation_full_url,
+                                            ];
+                                        @endphp
                                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" title="Edit Gift"
-                                            onclick='openEditGiftModal(@json([
-                                                "id" => $gift->id,
-                                                "name" => $gift->name,
-                                                "coins" => $gift->coins,
-                                                "category" => $gift->category,
-                                                "format" => $fmt,
-                                                "badge" => $gift->badge,
-                                                "is_active" => (bool) $gift->is_active,
-                                                "is_broadcast" => (bool) $gift->is_broadcast,
-                                                "image_url" => $gift->image_url,
-                                                "animation_url" => $gift->animation_full_url,
-                                            ]))'>
+                                            onclick='openEditGiftModal(@json($giftEditData))'>
                                             <i class="fa-solid fa-pen"></i>
                                         </button>
                                         <form action="{{ route('admin.gifts.destroy', $gift->id) }}" method="POST" onsubmit="return confirm('Delete gift {{ addslashes($gift->name) }}?');">

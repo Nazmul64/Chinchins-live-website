@@ -297,6 +297,84 @@
         </div>
         @endhasPermission
 
+        <!-- Store (Ride, Theme, Frame) -->
+        <div class="menu-item-group {{ request()->routeIs('admin.store.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.store.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-bag-shopping" style="color: #ec4899;"></i>
+                    <span>Store</span>
+                </div>
+                <i class="fa-solid fa-chevron-right menu-arrow"></i>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.store.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.store.rides') }}" class="submenu-item {{ request()->routeIs('admin.store.rides') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Ride</span>
+                </a>
+                <a href="{{ route('admin.store.themes') }}" class="submenu-item {{ request()->routeIs('admin.store.themes') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Theme</span>
+                </a>
+                <a href="{{ route('admin.store.frames') }}" class="submenu-item {{ request()->routeIs('admin.store.frames') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Frame</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Reactions -->
+        <a href="{{ route('admin.reactions.index') }}" class="menu-item {{ request()->routeIs('admin.reactions.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-regular fa-face-smile" style="color: #f59e0b;"></i>
+                <span>Reactions</span>
+            </div>
+        </a>
+
+        <!-- Suggested Messages -->
+        <a href="{{ route('admin.suggested-messages.index') }}" class="menu-item {{ request()->routeIs('admin.suggested-messages.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-regular fa-comment-dots" style="color: #06b6d4;"></i>
+                <span>Suggested Messages</span>
+            </div>
+        </a>
+
+        <!-- Social Media (Posts & Shorts) -->
+        <div class="menu-item-group {{ request()->routeIs('admin.social.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.social.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-brands fa-instagram" style="color: #e11d48;"></i>
+                    <span>Social Media</span>
+                </div>
+                <i class="fa-solid fa-chevron-right menu-arrow"></i>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.social.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.social.posts') }}" class="submenu-item {{ request()->routeIs('admin.social.posts') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Posts</span>
+                </a>
+                <a href="{{ route('admin.social.shorts') }}" class="submenu-item {{ request()->routeIs('admin.social.shorts') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Shorts</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Fake Live Stream -->
+        <a href="{{ route('admin.fake-live.index') }}" class="menu-item {{ request()->routeIs('admin.fake-live.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-podcast" style="color: #8b5cf6;"></i>
+                <span>Fake Live Stream</span>
+            </div>
+        </a>
+
+        <!-- Flagged Content (AI Moderation) -->
+        <a href="{{ route('admin.flagged-content.index') }}" class="menu-item {{ request()->routeIs('admin.flagged-content.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-flag" style="color: #ef4444;"></i>
+                <span>Flagged Content</span>
+            </div>
+        </a>
+
         <!-- My Bag (আমার ব্যাগ) Items & Backpack System -->
         @hasPermission('bag_items.view')
         <div class="menu-item-group {{ request()->routeIs('admin.my-bag.*') ? 'active open' : '' }}">

@@ -1555,5 +1555,36 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:60,1'])->group(functi
 Route::match(['post', 'delete'], '/fcm/clear-token', [\App\Http\Controllers\Api\FirebaseApiController::class, 'clearFcmToken']);
 Route::match(['post', 'delete'], '/v1/fcm/clear-token', [\App\Http\Controllers\Api\FirebaseApiController::class, 'clearFcmToken']);
 
+// ==========================================
+// 🛍️ Store (Rides, Themes, Frames), Reactions, Suggested Messages, Social Posts/Shorts, Fake Live & Flagged Content APIs
+// ==========================================
+Route::prefix('store')->group(function () {
+    Route::get('/items', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'storeItems']);
+    Route::get('/rides', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->storeItems($r, 'ride'));
+    Route::get('/themes', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->storeItems($r, 'theme'));
+    Route::get('/frames', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->storeItems($r, 'frame'));
+    Route::post('/purchase', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'purchaseStoreItem']);
+    Route::get('/my-items', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'myStoreItems']);
+});
+
+Route::get('/reactions', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'reactions']);
+Route::get('/suggested-messages', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'suggestedMessages']);
+
+Route::prefix('social')->group(function () {
+    Route::get('/posts', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->socialFeed($r, 'post'));
+    Route::get('/shorts', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->socialFeed($r, 'short'));
+    Route::post('/posts', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'createSocialPost']);
+    Route::put('/posts/{id}', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'updateSocialPost'])->whereNumber('id');
+    Route::delete('/posts/{id}', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'deleteSocialPost'])->whereNumber('id');
+    Route::post('/posts/{id}/like', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'toggleLike'])->whereNumber('id');
+    Route::get('/posts/{id}/comments', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'comments'])->whereNumber('id');
+    Route::post('/posts/{id}/comments', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'addComment'])->whereNumber('id');
+});
+
+Route::get('/live/fake-streams', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'fakeLiveStreams']);
+Route::get('/fake-live-streams', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'fakeLiveStreams']);
+Route::post('/flagged-content/report', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'reportFlaggedContent']);
+
+
 
 

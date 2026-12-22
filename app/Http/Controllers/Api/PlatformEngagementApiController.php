@@ -1,0 +1,422 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\FakeLiveStream;
+use App\Models\FlaggedContent;
+use App\Models\Reaction;
+use App\Models\SocialPost;
+use App\Models\SocialPostComment;
+use App\Models\SocialPostLike;
+use App\Models\StoreItem;
+use App\Models\SuggestedMessage;
+use App\Models\User;
+use App\Models\UserStoreItem;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+
+class PlatformEngagementApiController extends Controller
+{
+    protected function resolveUser(Request $request): ?User
+    {
+        if (Auth::guard('sanctum')->check()) {
+            return Auth::guard('sanctum')->user();
+        }
+        $uid = $request->header('X-User-Id') ?? $request->input('user_id');
+        if ($uid) {
+            return User::find($uid) ?? User::where('account_id', $uid)->first();
+        }
+        return null;
+    }
+
+    /* ==================== STORE (RIDE, THEME, FRAME) ==================== */
+
+    public function storeItems(Request $request, ?string $type = null): JsonResponse
+    {
+        $t = $type ?: $request->input('type');
+        $query = StoreItem::where('is_active', true)->orderBy('sort_order')->latest();
+        if (in_array($t, ['ride', 'theme', 'frame'], true)) {
+            $query->where('type', $t);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data'   => $query->get(),
+        ]);
+    }
+
+    public function purchaseStoreItem(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate(['store_item_id' => 'required|exists:store_items,id']);
+        $item = StoreItem::where('is_active', true)->findOrFail($request->store_item_id);
+
+        if ((int) $user->coins < (int) $item->coin_price) {
+            return response()->json([
+                'status' => false,
+                'code'   => 'INSUFFICIENT_BALANCE',
+                'message' => 'Insufficient coins to purchase this item.',
+            ], 402);
+        }
+
+        DB::beginTransaction();
+        try {
+            $user->decrement('coins', $item->coin_price);
+
+            // Unequip other items of same type
+            UserStoreItem::where('user_id', $user->id)
+                ->where('type', $item->type)
+                ->update(['is_equipped' => false]);
+
+            $owned = UserStoreItem::create([
+                'user_id'         => $user->id,
+                'store_item_id'   => $item->id,
+                'type'            => $item->type,
+                'purchased_price' => $item->coin_price,
+                'expires_at'      => now()->addDays($item->validity_days),
+                'is_equipped'     => true,
+            ]);
+
+            if ($item->type === 'frame' && $item->full_asset_url) {
+                $user->update(['avatar_frame' => $item->asset_url]);
+            }
+
+            DB::commit();
+            return response()->json([
+                'status'     => true,
+                'message'    => "{$item->name} purchased and equipped for {$item->validity_days} days!",
+                'new_coins'  => (int) $user->fresh()->coins,
+                'data'       => $owned->load('storeItem'),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json(['status' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function myStoreItems(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $items = UserStoreItem::with('storeItem')
+            ->where('user_id', $user->id)
+            ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->latest()
+            ->get();
+
+        return response()->json(['status' => true, 'data' => $items]);
+    }
+
+    /* ==================== REACTIONS & SUGGESTED MESSAGES ==================== */
+
+    public function reactions(): JsonResponse
+    {
+        $reactions = Reaction::where('is_active', true)->orderBy('sort_order')->latest()->get();
+        return response()->json(['status' => true, 'data' => $reactions]);
+    }
+
+    public function suggestedMessages(): JsonResponse
+    {
+        $messages = SuggestedMessage::where('is_active', true)->orderBy('sort_order')->latest()->get();
+        return response()->json(['status' => true, 'data' => $messages]);
+    }
+
+    /* ==================== SOCIAL MEDIA: POSTS & SHORTS ==================== */
+
+    public function socialFeed(Request $request, string $type = 'post'): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $perPage = min(50, max(5, (int) $request->input('per_page', 20)));
+
+        $posts = SocialPost::with(['user:id,name,display_name,account_id,avatar,country,gender'])
+            ->where('type', $type === 'short' ? 'short' : 'post')
+            ->where('is_active', true)
+            ->latest()
+            ->paginate($perPage);
+
+        $likedIds = $user
+            ? SocialPostLike::where('user_id', $user->id)->whereIn('social_post_id', $posts->pluck('id'))->pluck('social_post_id')->flip()->toArray()
+            : [];
+
+        $items = collect($posts->items())->map(function ($p) use ($likedIds, $user) {
+            return [
+                'id'               => $p->id,
+                'code'             => $p->code,
+                'type'             => $p->type,
+                'caption'          => $p->caption,
+                'media_url'        => $p->full_media_url,
+                'thumbnail_url'    => $p->full_thumbnail_url,
+                'duration_seconds' => $p->duration_seconds,
+                'privacy'          => $p->privacy,
+                'likes_count'      => $p->likes_count,
+                'comments_count'   => $p->comments_count,
+                'views_count'      => $p->views_count,
+                'is_liked'         => isset($likedIds[$p->id]),
+                'is_owner'         => $user && (int) $user->id === (int) $p->user_id,
+                'created_at'       => $p->created_at?->toIso8601String(),
+                'user'             => [
+                    'id'           => $p->user?->id,
+                    'name'         => $p->user?->display_name ?? $p->user?->name ?? 'User',
+                    'account_id'   => $p->user?->account_id,
+                    'avatar_url'   => $p->user?->avatar_url,
+                ],
+            ];
+        });
+
+        return response()->json([
+            'status' => true,
+            'data'   => $items,
+            'meta'   => [
+                'current_page' => $posts->currentPage(),
+                'last_page'    => $posts->lastPage(),
+                'total'        => $posts->total(),
+            ],
+        ]);
+    }
+
+    public function createSocialPost(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate([
+            'type'             => 'required|in:post,short',
+            'caption'          => 'nullable|string|max:1000',
+            'media_file'       => 'required|file|max:102400',
+            'thumbnail_file'   => 'nullable|image|max:10240',
+            'duration_seconds' => 'nullable|integer|min:0|max:300',
+            'privacy'          => 'nullable|in:everyone,fans,private',
+        ]);
+
+        $type = $request->input('type', 'post');
+        $dir = public_path("uploads/social/{$type}s");
+        if (!File::exists($dir)) File::makeDirectory($dir, 0777, true, true);
+
+        $file = $request->file('media_file');
+        $fileName = "{$type}_" . time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
+        $file->move($dir, $fileName);
+        $mediaUrl = "uploads/social/{$type}s/{$fileName}";
+
+        $thumbUrl = $type === 'post' ? $mediaUrl : null;
+        if ($request->hasFile('thumbnail_file')) {
+            $tFile = $request->file('thumbnail_file');
+            $tName = "thumb_{$type}_" . time() . '_' . Str::random(6) . '.' . $tFile->getClientOriginalExtension();
+            $tFile->move($dir, $tName);
+            $thumbUrl = "uploads/social/{$type}s/{$tName}";
+        }
+
+        $prefix = $type === 'short' ? 'SH' : 'PO';
+        $post = SocialPost::create([
+            'code'             => $prefix . random_int(10000000, 99999999),
+            'user_id'          => $user->id,
+            'type'             => $type,
+            'caption'          => $request->input('caption'),
+            'media_url'        => $mediaUrl,
+            'thumbnail_url'    => $thumbUrl,
+            'duration_seconds' => (int) $request->input('duration_seconds', 0),
+            'privacy'          => $request->input('privacy', 'everyone'),
+            'post_source'      => ($user->is_fake ?? false) ? 'fake' : 'real',
+            'is_active'        => true,
+        ]);
+
+        return response()->json([
+            'status'  => true,
+            'message' => ucfirst($type) . ' published successfully!',
+            'data'    => $post,
+        ], 201);
+    }
+
+    public function updateSocialPost(Request $request, $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $post = SocialPost::findOrFail($id);
+        if (!$user || (int) $post->user_id !== (int) $user->id) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $post->update([
+            'caption' => $request->input('caption', $post->caption),
+            'privacy' => $request->input('privacy', $post->privacy),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Updated successfully', 'data' => $post]);
+    }
+
+    public function deleteSocialPost(Request $request, $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $post = SocialPost::findOrFail($id);
+        if (!$user || (int) $post->user_id !== (int) $user->id) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        SocialPostComment::where('social_post_id', $post->id)->delete();
+        $post->delete();
+
+        return response()->json(['status' => true, 'message' => 'Deleted successfully']);
+    }
+
+    public function toggleLike(Request $request, $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $post = SocialPost::findOrFail($id);
+        $existing = SocialPostLike::where('social_post_id', $post->id)->where('user_id', $user->id)->first();
+        if ($existing) {
+            $existing->delete();
+            $post->decrement('likes_count');
+            $liked = false;
+        } else {
+            SocialPostLike::create(['social_post_id' => $post->id, 'user_id' => $user->id]);
+            $post->increment('likes_count');
+            $liked = true;
+        }
+
+        return response()->json([
+            'status'      => true,
+            'is_liked'    => $liked,
+            'likes_count' => max(0, (int) $post->fresh()->likes_count),
+        ]);
+    }
+
+    public function comments($id): JsonResponse
+    {
+        $comments = SocialPostComment::with('user:id,name,display_name,account_id,avatar')
+            ->where('social_post_id', $id)
+            ->where('is_active', true)
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn($c) => [
+                'id'         => $c->id,
+                'comment'    => $c->comment,
+                'created_at' => $c->created_at?->toIso8601String(),
+                'user'       => [
+                    'id'         => $c->user?->id,
+                    'name'       => $c->user?->display_name ?? $c->user?->name ?? 'User',
+                    'avatar_url' => $c->user?->avatar_url,
+                ],
+            ]);
+
+        return response()->json(['status' => true, 'data' => $comments]);
+    }
+
+    public function addComment(Request $request, $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate(['comment' => 'required|string|max:500']);
+        $post = SocialPost::findOrFail($id);
+
+        $comment = SocialPostComment::create([
+            'social_post_id' => $post->id,
+            'user_id'        => $user->id,
+            'comment'        => trim($request->comment),
+            'is_active'      => true,
+        ]);
+        $post->increment('comments_count');
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Comment added',
+            'data'    => [
+                'id'         => $comment->id,
+                'comment'    => $comment->comment,
+                'created_at' => $comment->created_at?->toIso8601String(),
+                'user'       => [
+                    'id'         => $user->id,
+                    'name'       => $user->display_name ?? $user->name,
+                    'avatar_url' => $user->avatar_url,
+                ],
+            ],
+        ], 201);
+    }
+
+    /* ==================== FAKE LIVE STREAMS ==================== */
+
+    public function fakeLiveStreams(Request $request): JsonResponse
+    {
+        $streamType = $request->input('stream_type');
+        $query = FakeLiveStream::with('user:id,name,display_name,account_id,avatar,country,gender,is_locked')
+            ->where('is_streaming', true)
+            ->whereHas('user', fn($q) => $q->where('is_locked', false));
+
+        if (in_array($streamType, ['video', 'audio'], true)) {
+            $query->where('stream_type', $streamType);
+        }
+
+        $streams = $query->latest()->get()->map(fn($s) => [
+            'id'            => $s->id,
+            'is_fake'       => true,
+            'title'         => $s->title ?: 'Live Stream',
+            'stream_type'   => $s->stream_type,
+            'room_name'     => $s->room_name ?: ('fake_live_' . $s->id),
+            'thumbnail_url' => $s->full_thumbnail_url ?: $s->user?->avatar_url,
+            'stream_url'    => $s->full_stream_url,
+            'viewer_count'  => $s->viewer_count,
+            'host'          => [
+                'id'         => $s->user?->id,
+                'name'       => $s->user?->display_name ?? $s->user?->name ?? 'Host',
+                'account_id' => $s->user?->account_id,
+                'avatar_url' => $s->user?->avatar_url,
+                'country'    => $s->user?->country ?: 'Bangladesh',
+            ],
+        ]);
+
+        return response()->json(['status' => true, 'data' => $streams]);
+    }
+
+    /* ==================== FLAG CONTENT API ==================== */
+
+    public function reportFlaggedContent(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        $request->validate([
+            'content_type' => 'required|in:user,post,short,comment',
+            'content_id'   => 'nullable|integer',
+            'target_user_id' => 'nullable|integer',
+            'reason'       => 'nullable|string|max:500',
+        ]);
+
+        $flag = FlaggedContent::create([
+            'flag_code'            => 'FLG' . random_int(100000, 999999),
+            'user_id'              => $request->input('target_user_id'),
+            'reporter_id'          => $user?->id,
+            'content_type'         => $request->content_type,
+            'content_id'           => $request->input('content_id'),
+            'content_preview'      => $request->input('content_preview'),
+            'ai_detection_details' => $request->input('reason', 'User reported / Flagged content'),
+            'status'               => 'pending',
+        ]);
+
+        if (in_array($request->content_type, ['post', 'short'], true) && $request->filled('content_id')) {
+            SocialPost::where('id', $request->content_id)->increment('reports_count');
+        }
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Content flagged for moderation review.',
+            'data'    => $flag,
+        ], 201);
+    }
+}

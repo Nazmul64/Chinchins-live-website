@@ -191,6 +191,59 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::post('/gifts/levels', [\App\Http\Controllers\Admin\GiftController::class, 'updateLevels'])->name('gifts.levels.update')->middleware('permission:gifts.settings');
     Route::get('/gifts/logs', [\App\Http\Controllers\Admin\GiftController::class, 'logs'])->name('gifts.logs')->middleware('permission:gifts.view');
 
+    // Store (Rides, Themes, Avatar Frames)
+    Route::prefix('store')->name('store.')->group(function () {
+        Route::get('/rides', [\App\Http\Controllers\Admin\StoreAdminController::class, 'rides'])->name('rides');
+        Route::get('/themes', [\App\Http\Controllers\Admin\StoreAdminController::class, 'themes'])->name('themes');
+        Route::get('/frames', [\App\Http\Controllers\Admin\StoreAdminController::class, 'frames'])->name('frames');
+        Route::post('/items/{type}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'storeItem'])->name('items.store');
+        Route::put('/items/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'updateItem'])->whereNumber('id')->name('items.update');
+        Route::post('/items/{id}/toggle', [\App\Http\Controllers\Admin\StoreAdminController::class, 'toggleItemStatus'])->whereNumber('id')->name('items.toggle');
+        Route::delete('/items/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'destroyItem'])->whereNumber('id')->name('items.destroy');
+    });
+
+    // Engagement: Reactions & Suggested Messages
+    Route::prefix('reactions')->name('reactions.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\StoreAdminController::class, 'reactions'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\StoreAdminController::class, 'storeReaction'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'updateReaction'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\StoreAdminController::class, 'toggleReaction'])->whereNumber('id')->name('toggle');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'destroyReaction'])->whereNumber('id')->name('destroy');
+    });
+
+    Route::prefix('suggested-messages')->name('suggested-messages.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\StoreAdminController::class, 'suggestedMessages'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\StoreAdminController::class, 'storeSuggestedMessage'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'updateSuggestedMessage'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\StoreAdminController::class, 'toggleSuggestedMessage'])->whereNumber('id')->name('toggle');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'destroySuggestedMessage'])->whereNumber('id')->name('destroy');
+    });
+
+    // Social Media (Posts & Shorts)
+    Route::prefix('social-media')->name('social.')->group(function () {
+        Route::get('/posts', [\App\Http\Controllers\Admin\SocialMediaAdminController::class, 'posts'])->name('posts');
+        Route::get('/shorts', [\App\Http\Controllers\Admin\SocialMediaAdminController::class, 'shorts'])->name('shorts');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\SocialMediaAdminController::class, 'update'])->whereNumber('id')->name('update');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\SocialMediaAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::delete('/comments/{id}', [\App\Http\Controllers\Admin\SocialMediaAdminController::class, 'destroyComment'])->whereNumber('id')->name('comments.destroy');
+    });
+
+    // Fake Live Stream Management
+    Route::prefix('fake-live-streams')->name('fake-live.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'fakeLiveStreams'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'storeFakeLive'])->name('store');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'toggleFakeLive'])->whereNumber('id')->name('toggle');
+        Route::post('/{id}/toggle-block', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'toggleFakeLiveUserBlock'])->whereNumber('id')->name('toggle-block');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'destroyFakeLive'])->whereNumber('id')->name('destroy');
+    });
+
+    // AI Flagged Content Moderation
+    Route::prefix('flagged-content')->name('flagged-content.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'flaggedContent'])->name('index');
+        Route::post('/{id}/approve', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'approveFlag'])->whereNumber('id')->name('approve');
+        Route::post('/{id}/remove', [\App\Http\Controllers\Admin\FakeLiveAndModerationAdminController::class, 'removeFlaggedContent'])->whereNumber('id')->name('remove');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');
