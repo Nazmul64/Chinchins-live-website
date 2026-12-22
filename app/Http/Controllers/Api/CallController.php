@@ -606,9 +606,10 @@ class CallController extends Controller
             $callData = [
                 'event'                 => 'call.incoming',
                 'action'                => 'incoming_call',
-                'call_id'               => $callModel->id,
-                'id'                    => $callModel->id,
+                'call_id'               => $call->id,
+                'id'                    => $call->id,
                 'session_id'            => $call->id,
+                'legacy_call_id'        => $callModel->id,
                 'channel_name'          => $channelName,
                 'channel'               => $channelName,
                 'room_name'             => $channelName,
@@ -660,8 +661,26 @@ class CallController extends Controller
             \Illuminate\Support\Facades\Log::error("Real-time call socket broadcast error: " . $e->getMessage());
         }
 
-        $callerToken = $this->generateFastLivekitToken($channelName, $caller);
-        $receiverToken = $this->generateFastLivekitToken($channelName, $receiver);
+        // Generate RTC tokens matching active Admin streaming engine (Agora vs LiveKit/WebRTC)
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        $isAgora = $streamingSetting->isAgora();
+        $agoraAppId = $streamingSetting->agora_app_id;
+        $agoraIsTempToken = false;
+        $callerUid = (int) $caller->id;
+        $receiverUid = (int) $receiver->id;
+
+        if ($isAgora) {
+            $agoraDriver = app(\App\Services\Calling\Drivers\AgoraDriver::class);
+            $callerSession = $agoraDriver->initializeSession($caller, $channelName, $callType, 'publisher', ['uid' => $callerUid]);
+            $receiverSession = $agoraDriver->initializeSession($receiver, $channelName, $callType, 'publisher', ['uid' => $receiverUid]);
+            $callerToken = $callerSession['token'] ?? '';
+            $receiverToken = $receiverSession['token'] ?? '';
+            $agoraAppId = $callerSession['agora_app_id'] ?? $agoraAppId;
+            $agoraIsTempToken = (bool) ($callerSession['is_temp_token'] ?? false);
+        } else {
+            $callerToken = $this->generateFastLivekitToken($channelName, $caller);
+            $receiverToken = $this->generateFastLivekitToken($channelName, $receiver);
+        }
         $livekitUrl = config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
 
         $maxMinutes = $ratePerMinute > 0 ? ($isCallerFree ? 999999 : (int) floor($caller->coins / $ratePerMinute)) : 0;
@@ -673,9 +692,10 @@ class CallController extends Controller
                 ? "Free trial call initiated! Ringing receiver... You have {$freeDuration} seconds of free preview calling."
                 : "Call initiated! Ringing receiver...",
             'data' => [
-                'call_id' => $callModel->id,
-                'id' => $callModel->id,
+                'call_id' => $call->id,
+                'id' => $call->id,
                 'session_id' => $call->id,
+                'legacy_call_id' => $callModel->id,
                 'channel_name' => $channelName,
                 'room_name' => $channelName,
                 'call_type' => $callType,
@@ -683,7 +703,15 @@ class CallController extends Controller
                 'token' => $callerToken,
                 'caller_token' => $callerToken,
                 'receiver_token' => $receiverToken,
-                'livekit_token' => $callerToken,
+                'agora_token' => $isAgora ? $callerToken : null,
+                'agora_app_id' => $isAgora ? $agoraAppId : null,
+                'agora_uid' => $isAgora ? $callerUid : null,
+                'uid' => $isAgora ? $callerUid : null,
+                'is_temp_token' => $agoraIsTempToken,
+                'driver' => $isAgora ? 'agora' : 'vps_webrtc',
+                'active_driver' => $isAgora ? 'agora' : 'vps_webrtc',
+                'is_agora' => $isAgora,
+                'livekit_token' => $isAgora ? null : $callerToken,
                 'livekit_url' => $livekitUrl,
                 'ice_servers' => CallSetting::getIceServers(),
                 'rate_per_minute' => $ratePerMinute,
@@ -2381,9 +2409,13 @@ class CallController extends Controller
         $callId = $data['call_id'] ?? $request->input('call_id');
         $channelName = $data['channel_name'] ?? $request->input('channel_name');
 
-        $call = CallSession::when($callId, fn($q) => $q->where('id', $callId))
-            ->when($channelName, fn($q) => $q->where('channel_name', $channelName))
-            ->first();
+        $call = $this->resolveCallSession($callId, $channelName, $user?->id);
+        if (!$call && $channelName) {
+            $call = CallSession::where('channel_name', $channelName)->latest('id')->first();
+        }
+        if (!$call && $callId) {
+            $call = CallSession::find($callId);
+        }
 
         $senderId = $data['sender_id'] ?? $request->input('sender_id') ?? $user?->id;
         if (!$senderId && $call) {
@@ -2517,11 +2549,43 @@ class CallController extends Controller
 
         $query = \App\Models\CallSignal::with(['sender']);
 
-        if ($callId) {
-            $query->where('call_session_id', $callId);
+        // Resolve canonical CallSession even if client passed calls.id instead of call_sessions.id
+        $resolvedCall = null;
+        if (!empty($channelName)) {
+            $resolvedCall = CallSession::where('channel_name', $channelName)->latest('id')->first();
         }
-        if ($channelName) {
-            $query->where('channel_name', $channelName);
+        if (!$resolvedCall && !empty($callId)) {
+            $resolvedCall = CallSession::find($callId);
+            if (!$resolvedCall) {
+                $legacyCall = \App\Models\Call::find($callId);
+                if ($legacyCall && !empty($legacyCall->room_id)) {
+                    $resolvedCall = CallSession::where('channel_name', $legacyCall->room_id)->latest('id')->first();
+                    if (empty($channelName)) {
+                        $channelName = $legacyCall->room_id;
+                    }
+                }
+            }
+        }
+
+        if ($resolvedCall && !empty($resolvedCall->channel_name)) {
+            $query->where(function ($q) use ($resolvedCall, $callId) {
+                $q->where('call_session_id', $resolvedCall->id)
+                  ->orWhere('channel_name', $resolvedCall->channel_name);
+                if ($callId && (int) $callId !== (int) $resolvedCall->id) {
+                    $q->orWhere('call_session_id', $callId);
+                }
+            });
+        } else {
+            if ($callId && $channelName) {
+                $query->where(function ($q) use ($callId, $channelName) {
+                    $q->where('call_session_id', $callId)
+                      ->orWhere('channel_name', $channelName);
+                });
+            } elseif ($callId) {
+                $query->where('call_session_id', $callId);
+            } elseif ($channelName) {
+                $query->where('channel_name', $channelName);
+            }
         }
 
         // If current user is identified, exclude own signals and only retrieve signals meant for this user or from partner

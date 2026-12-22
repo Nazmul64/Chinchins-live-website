@@ -15,8 +15,10 @@ class Gift extends Model
         'coins',
         'coin_price',
         'category',
+        'gift_category_id',
         'image',
         'icon_url',
+        'thumbnail_url',
         'animation_url',
         'animation_asset_url',
         'file_url',
@@ -27,6 +29,7 @@ class Gift extends Model
         'sort_order',
         'is_active',
         'is_broadcast',
+        'is_top_gift',
         'badge',
         'description',
     ];
@@ -37,6 +40,7 @@ class Gift extends Model
         'sort_order'   => 'integer',
         'is_active'    => 'boolean',
         'is_broadcast' => 'boolean',
+        'is_top_gift'  => 'boolean',
     ];
 
     protected $appends = [

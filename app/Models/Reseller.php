@@ -35,6 +35,8 @@ class Reseller extends Authenticatable
         'is_active',
         'is_online',
         'last_seen_at',
+        'approval_status',
+        'tier',
     ];
 
     protected $hidden = [

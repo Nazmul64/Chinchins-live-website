@@ -78,6 +78,13 @@ class User extends Authenticatable
         'failed_login_attempts',
         'locked_until',
         'avatar_frame',
+        'is_fake',
+        'ban_type',
+        'banned_until',
+        'ban_reason',
+        'is_live_banned',
+        'live_banned_at',
+        'live_ban_reason',
     ];
 
     /**

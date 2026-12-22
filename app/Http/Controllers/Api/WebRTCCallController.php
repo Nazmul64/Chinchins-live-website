@@ -13,6 +13,7 @@ use App\Events\WebRTCICECandidate;
 use App\Events\WebRTCOffer;
 use App\Http\Controllers\Controller;
 use App\Models\Call;
+use App\Models\CallSession;
 use App\Models\CallSignal;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -158,17 +159,18 @@ class WebRTCCallController extends Controller
         ]);
 
         // Also create CallSession
+        $callSession = null;
         try {
-            CallSession::create([
+            $callSession = CallSession::create([
                 'caller_id'             => $user->id,
                 'receiver_id'           => $receiverId,
                 'channel_name'          => $roomId,
                 'call_type'             => $callType,
-                'status'                => 'calling',
-                'rate_per_minute'       => 100,
-                'is_free_trial'         => false,
+                'status'                => 'ringing',
+                'rate_per_minute'       => $ratePerMinute,
+                'is_free_trial'         => $isFree,
                 'charged_user_id'       => $user->id,
-                'free_duration_seconds' => 0,
+                'free_duration_seconds' => $isFree ? 16 : 0,
             ]);
         } catch (\Throwable $e) {}
 
@@ -191,14 +193,12 @@ class WebRTCCallController extends Controller
             } catch (\Throwable $e) {}
         }
 
-        // 📲 Trigger Real-Time High-Priority Push Notification (Direct Send + Queue Backup)
-        // 1-to-1 WebRTC Call Push Notification (VPS-Only: Bypassed for Laravel Reverb WebSockets)
-        // try {
-        //     \App\Services\PushNotificationService::sendIncomingCallPush($callSession, $user, $receiver);
-        // } catch (\Throwable $e) {}
-        // try {
-        //     dispatch(new \App\Jobs\SendCallNotificationJob($user, $receiverId, $roomId, $callType));
-        // } catch (\Throwable $e) {}
+        // 📲 Trigger Real-Time High-Priority Push Notification (wakes up receiver when backgrounded/killed)
+        if ($callSession && $receiver) {
+            try {
+                \App\Services\PushNotificationService::sendIncomingCallPush($callSession, $user, $receiver);
+            } catch (\Throwable $e) {}
+        }
 
         // Broadcast call.incoming and IncomingCallEvent to receiver's private channel (private-user.{receiverId})
         try {
@@ -663,6 +663,20 @@ class WebRTCCallController extends Controller
         // Extract extra fields without modifying sdp
         $extraPayload = $request->except(['sdp', 'call_id', 'room_id', 'type', 'description', 'payload']);
 
+        // Persist SDP offer to CallSignal so HTTP polling fallback reliably receives it
+        try {
+            $sessionId = CallSession::where('channel_name', $callInstance->room_id)->value('id') ?? $callInstance->id;
+            CallSignal::create([
+                'call_session_id' => $sessionId,
+                'channel_name'    => $callInstance->room_id,
+                'sender_id'       => $user->id,
+                'receiver_id'     => (int) $targetUserId,
+                'type'            => 'offer',
+                'payload'         => array_merge($extraPayload, ['sdp' => $sdp, 'type' => 'offer', 'sender_id' => $user->id, 'sender_role' => ($callInstance->caller_id === $user->id ? 'caller' : 'receiver')]),
+                'is_read'         => false,
+            ]);
+        } catch (\Throwable $e) {}
+
         // Broadcast unmodified SDP offer to receiver
         try {
             event(new WebRTCOffer(
@@ -710,6 +724,20 @@ class WebRTCCallController extends Controller
 
         $targetUserId = ($callInstance->caller_id === $user->id) ? $callInstance->receiver_id : $callInstance->caller_id;
         $extraPayload = $request->except(['sdp', 'call_id', 'room_id', 'type', 'description', 'payload']);
+
+        // Persist SDP answer to CallSignal so HTTP polling fallback reliably receives it
+        try {
+            $sessionId = CallSession::where('channel_name', $callInstance->room_id)->value('id') ?? $callInstance->id;
+            CallSignal::create([
+                'call_session_id' => $sessionId,
+                'channel_name'    => $callInstance->room_id,
+                'sender_id'       => $user->id,
+                'receiver_id'     => (int) $targetUserId,
+                'type'            => 'answer',
+                'payload'         => array_merge($extraPayload, ['sdp' => $sdp, 'type' => 'answer', 'sender_id' => $user->id, 'sender_role' => ($callInstance->caller_id === $user->id ? 'caller' : 'receiver')]),
+                'is_read'         => false,
+            ]);
+        } catch (\Throwable $e) {}
 
         // Broadcast unmodified SDP answer to caller
         try {
@@ -762,6 +790,26 @@ class WebRTCCallController extends Controller
 
         $targetUserId = ($callInstance->caller_id === $user->id) ? $callInstance->receiver_id : $callInstance->caller_id;
         $extraPayload = $request->except(['candidate', 'ice_candidate', 'sdpMid', 'sdp_mid', 'sdpMLineIndex', 'sdp_m_line_index', 'call_id', 'room_id', 'payload']);
+
+        // Persist ICE candidate to CallSignal for HTTP polling fallback
+        try {
+            $sessionId = CallSession::where('channel_name', $callInstance->room_id)->value('id') ?? $callInstance->id;
+            CallSignal::create([
+                'call_session_id' => $sessionId,
+                'channel_name'    => $callInstance->room_id,
+                'sender_id'       => $user->id,
+                'receiver_id'     => (int) $targetUserId,
+                'type'            => 'candidate',
+                'payload'         => array_merge($extraPayload, [
+                    'candidate'     => $candidate,
+                    'sdpMid'        => $sdpMid,
+                    'sdpMLineIndex' => $sdpMLineIndex !== null ? (int)$sdpMLineIndex : 0,
+                    'sender_id'     => $user->id,
+                    'sender_role'   => ($callInstance->caller_id === $user->id ? 'caller' : 'receiver'),
+                ]),
+                'is_read'         => false,
+            ]);
+        } catch (\Throwable $e) {}
 
         // Broadcast unmodified ICE Candidate to the peer
         try {

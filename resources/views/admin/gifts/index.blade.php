@@ -2,709 +2,965 @@
 
 @section('title', 'Gifts & In-App Rewards Management')
 
+@push('styles')
+<style>
+    .gift-format-card {
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 14px 10px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        position: relative;
+        background: #fff;
+    }
+    .gift-format-card:hover { border-color: #f43f5e; transform: translateY(-1px); }
+    .gift-format-card.active-image { border-color: #06b6d4; background: rgba(6, 182, 212, 0.06); }
+    .gift-format-card.active-gif { border-color: #64748b; background: rgba(100, 116, 139, 0.08); }
+    .gift-format-card.active-svga { border-color: #f43f5e; background: rgba(244, 63, 94, 0.06); }
+    .gift-format-check {
+        position: absolute; top: 8px; right: 8px; width: 20px; height: 20px;
+        border-radius: 50%; display: none; align-items: center; justify-content: center;
+        color: #fff; font-size: 11px;
+    }
+    .gift-format-card.active-image .gift-format-check { display: flex; background: #06b6d4; }
+    .gift-format-card.active-gif .gift-format-check { display: flex; background: #64748b; }
+    .gift-format-card.active-svga .gift-format-check { display: flex; background: #f43f5e; }
+    .gift-dropzone {
+        border: 2px dashed #cbd5e1;
+        border-radius: 14px;
+        padding: 24px 16px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: #f8fafc;
+    }
+    .gift-dropzone:hover { border-color: #f43f5e; background: #fff1f2; }
+    .gift-item-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+        transition: all 0.2s ease;
+    }
+    .gift-item-card:hover { box-shadow: 0 10px 25px rgba(15, 23, 42, 0.07); transform: translateY(-2px); }
+    .gift-play-overlay {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(15, 23, 42, 0.22); border-radius: 12px; cursor: pointer; transition: background 0.2s;
+    }
+    .gift-play-overlay:hover { background: rgba(15, 23, 42, 0.42); }
+    .gift-play-btn {
+        width: 42px; height: 42px; border-radius: 50%; background: rgba(244, 63, 94, 0.92);
+        color: #fff; display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 14px rgba(244, 63, 94, 0.45);
+    }
+    .gift-kpi-soft {
+        border-radius: 16px; padding: 18px 20px; border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container-fluid px-0">
-    <!-- Header Banner -->
-    <div class="premium-page-header d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <a href="{{ route('admin.dashboard') }}" class="text-muted text-decoration-none" style="font-size: 13px;">Dashboard</a>
-                <i class="fa-solid fa-chevron-right text-muted" style="font-size: 10px;"></i>
-                <span class="text-primary fw-bold" style="font-size: 13px;">Gifts & Rewards</span>
-            </div>
-            <h1 class="page-title">
-                <i class="fa-solid fa-gift text-pink" style="color: #f43f5e;"></i>
-                <span>Gifts & In-App Rewards</span>
-            </h1>
-            <p class="page-subtitle">Manage animated gifts, diamond/coin prices (e.g. 17.70K, 9.99K, 5.55K), icons, badges, categories, and review users' gifts received ledger.</p>
+            <h1 class="h3 fw-bold mb-1">Gifts</h1>
+            <p class="text-muted mb-0" style="font-size: 13px;">Manage your gift categories, Static Image / Animated GIF / SVGA Vector items, and live revenue analytics.</p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" class="btn btn-outline-purple rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px; border-color: #8b5cf6; color: #8b5cf6;" onclick="openLevelsModal()">
-                <i class="fa-solid fa-layer-group me-1"></i> Charm Levels (10K/lvl)
-            </button>
-            <button type="button" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;" onclick="openGiveGiftModal()">
-                <i class="fa-solid fa-paper-plane me-1"></i> Direct Give / Reward User
-            </button>
-            <a href="{{ route('admin.gifts.logs') }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;">
-                <i class="fa-solid fa-list-check me-1"></i> Received Logs
+            <a href="{{ route('admin.gifts.categories') }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;">
+                <i class="fa-solid fa-folder-tree me-1"></i> Categories
             </a>
-            <button type="button" class="btn-ch-primary px-3 py-2" onclick="openCreateGiftModal()">
-                <i class="fa-solid fa-plus-circle me-1"></i> Add New Gift
+            <a href="{{ route('admin.gifts.transactions') }}" class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;">
+                <i class="fa-solid fa-receipt me-1"></i> Gift Transactions
+            </a>
+            <a href="{{ route('admin.gifts.broadcast') }}" class="btn btn-outline-warning rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;">
+                <i class="fa-solid fa-bullhorn me-1"></i> Broadcast Gifts
+            </a>
+            <button type="button" class="btn btn-outline-purple rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px; border-color: #8b5cf6; color: #8b5cf6;" onclick="openLevelsModal()">
+                <i class="fa-solid fa-layer-group me-1"></i> Charm Levels
+            </button>
+            <button type="button" class="btn btn-outline-dark rounded-pill px-3 py-2 fw-semibold" style="font-size: 13px;" onclick="openGiveGiftModal()">
+                <i class="fa-solid fa-paper-plane me-1"></i> Direct Give
+            </button>
+            <button type="button" class="btn text-white rounded-pill px-4 py-2 fw-bold shadow-sm" style="background: linear-gradient(135deg, #f43f5e, #ec4899); font-size: 13px;" onclick="openCreateGiftModal()">
+                <i class="fa-solid fa-plus me-1"></i> Add New Gift
             </button>
         </div>
     </div>
 
-    <!-- Quick Stats Cards -->
+    <!-- Top Analytics Row: Most Popular Gifts Chart + Revenue by Gift -->
     <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="premium-stat-card" style="border-left: 4px solid #f43f5e;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted fw-bold" style="font-size: 11px; text-transform: uppercase;">Total System Gifts</span>
-                        <h3 class="fw-bolder mt-1 mb-0">{{ $totalGiftsCount }}</h3>
-                        <small class="text-muted">{{ $activeGiftsCount }} Active in App</small>
+        <div class="col-12 col-xl-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; background: rgba(244,63,94,0.12); color: #f43f5e;">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold mb-0">Most Popular Gifts</h6>
+                            <small class="text-muted">Gifts sent, all time</small>
+                        </div>
                     </div>
-                    <div class="stat-icon-box" style="background: rgba(244, 63, 94, 0.15); color: #f43f5e;">
-                        <i class="fa-solid fa-gift"></i>
+
+                    <div style="height: 190px; position: relative;">
+                        <canvas id="popularGiftsChart"></canvas>
+                    </div>
+
+                    <!-- 3 Sub-Stat Cards -->
+                    <div class="row g-2 mt-3">
+                        <div class="col-12 col-sm-4">
+                            <div class="p-3 rounded-3 border bg-light h-100 d-flex align-items-center gap-3">
+                                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: rgba(244,63,94,0.12); color: #f43f5e;">
+                                    <i class="fa-solid fa-gift"></i>
+                                </div>
+                                <div>
+                                    <div class="text-muted" style="font-size: 11px;">Total Active Gifts</div>
+                                    <div class="fw-bolder fs-5 lh-sm">{{ $activeGiftsCount }}</div>
+                                    <small class="text-muted" style="font-size: 11px;">In catalog</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <div class="p-3 rounded-3 border h-100 d-flex align-items-center gap-3" style="background: #fff7ed; border-color: #fed7aa !important;">
+                                @if($mostSentGift)
+                                    <img src="{{ $mostSentGift['gift']->image_url }}" alt="" style="width: 38px; height: 38px; border-radius: 10px; object-fit: cover;">
+                                    <div class="overflow-hidden">
+                                        <div class="text-muted" style="font-size: 11px;">Most Sent Gift</div>
+                                        <div class="fw-bold text-truncate">{{ $mostSentGift['gift']->name }}</div>
+                                        <small class="text-warning fw-semibold" style="font-size: 11px;">{{ number_format($mostSentGift['sent']) }} sent &middot; {{ number_format($mostSentGift['gift']->coins) }} coins</small>
+                                    </div>
+                                @else
+                                    <div>
+                                        <div class="text-muted" style="font-size: 11px;">Most Sent Gift</div>
+                                        <div class="fw-bold">—</div>
+                                        <small class="text-muted" style="font-size: 11px;">No sends yet</small>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <div class="p-3 rounded-3 border h-100 d-flex align-items-center gap-3" style="background: #ecfeff; border-color: #a5f3fc !important;">
+                                @if($topRevenueGift)
+                                    <img src="{{ $topRevenueGift['gift']->image_url }}" alt="" style="width: 38px; height: 38px; border-radius: 10px; object-fit: cover;">
+                                    <div class="overflow-hidden">
+                                        <div class="text-muted" style="font-size: 11px;">Top Revenue Gift</div>
+                                        <div class="fw-bold text-truncate">{{ $topRevenueGift['gift']->name }}</div>
+                                        <small class="text-info fw-semibold" style="font-size: 11px;">{{ number_format($topRevenueGift['revenue']) }} rev &middot; {{ number_format($topRevenueGift['admin_rev']) }} admin</small>
+                                    </div>
+                                @else
+                                    <div>
+                                        <div class="text-muted" style="font-size: 11px;">Top Revenue Gift</div>
+                                        <div class="fw-bold">—</div>
+                                        <small class="text-muted" style="font-size: 11px;">No revenue yet</small>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="premium-stat-card" style="border-left: 4px solid #10b981;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted fw-bold" style="font-size: 11px; text-transform: uppercase;">Total Sent Quantity</span>
-                        <h3 class="fw-bolder mt-1 mb-0">{{ number_format($totalSentCount) }}</h3>
-                        <small class="text-success fw-semibold"><i class="fa-solid fa-arrow-up"></i> Across all hosts</small>
-                    </div>
-                    <div class="stat-icon-box" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
-                        <i class="fa-solid fa-boxes-stacked"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="premium-stat-card" style="border-left: 4px solid #f59e0b;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted fw-bold" style="font-size: 11px; text-transform: uppercase;">Total Gift Coin Volume</span>
-                        <h3 class="fw-bolder mt-1 mb-0">{{ \App\Models\Gift::formatCoins($totalSentCoins) }}</h3>
-                        <small class="text-muted">{{ number_format($totalSentCoins) }} coins circulating</small>
-                    </div>
-                    <div class="stat-icon-box" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">
-                        <i class="fa-solid fa-coins"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="premium-stat-card" style="border-left: 4px solid #8b5cf6;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-muted fw-bold" style="font-size: 11px; text-transform: uppercase;">Highest Tier Gift</span>
-                        <h3 class="fw-bolder mt-1 mb-0">{{ \App\Models\Gift::formatCoins(\App\Models\Gift::max('coins') ?: 0) }}</h3>
-                        <small class="text-muted">Top Luxury Item</small>
-                    </div>
-                    <div class="stat-icon-box" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6;">
-                        <i class="fa-solid fa-crown"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <!-- Filters & Search Toolbar -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: var(--card-bg, #ffffff);">
-        <div class="card-body p-3">
-            <form action="{{ route('admin.gifts.index') }}" method="GET" class="row g-2 align-items-center">
-                <!-- Category Tabs Toolbar with Emojis & Counts -->
-                @php
-                    $catIcons = [
-                        'hot'       => ['emoji' => '🔥', 'label' => 'Hot'],
-                        'lucky'     => ['emoji' => '🍀', 'label' => 'Lucky'],
-                        'svip'      => ['emoji' => '👑', 'label' => 'SVIP'],
-                        'intimacy'  => ['emoji' => '💖', 'label' => 'Intimacy'],
-                        'wealth'    => ['emoji' => '💰', 'label' => 'Wealth'],
-                        'festival'  => ['emoji' => '🎉', 'label' => 'Festival'],
-                        'bag'       => ['emoji' => '🎒', 'label' => 'Bag'],
-                        'popular'   => ['emoji' => '⭐', 'label' => 'Popular'],
-                        'romantic'  => ['emoji' => '💕', 'label' => 'Romantic'],
-                        'luxury'    => ['emoji' => '💎', 'label' => 'Luxury'],
-                        'effects'   => ['emoji' => '⚡', 'label' => 'Effects/3D'],
-                        'vip'       => ['emoji' => '🌟', 'label' => 'VIP'],
-                    ];
-                @endphp
-                <div class="col-12 d-flex gap-1 flex-wrap pb-2 border-bottom mb-2">
-                    <a href="{{ route('admin.gifts.index') }}" class="btn btn-sm rounded-pill px-3 {{ !request('category') || request('category') == 'all' ? 'btn-primary' : 'btn-outline-secondary' }}">
-                        All ({{ $totalGiftsCount }})
-                    </a>
-                    @foreach($categories as $cat)
-                        @php
-                            $info = $catIcons[$cat] ?? ['emoji' => '🎁', 'label' => ucfirst($cat)];
-                            $cnt = $categoryCounts[$cat] ?? 0;
-                        @endphp
-                        <a href="{{ route('admin.gifts.index', array_merge(request()->query(), ['category' => $cat])) }}" class="btn btn-sm rounded-pill px-3 {{ request('category') == $cat ? 'btn-primary' : 'btn-outline-secondary' }}" style="font-size: 12px; font-weight: 500;">
-                            {{ $info['emoji'] }} {{ $info['label'] }} ({{ $cnt }})
-                        </a>
-                    @endforeach
-                </div>
-
-                <!-- Search Input -->
-                <div class="col-12 col-sm-6 col-md ms-auto">
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-transparent border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                        <input type="text" name="search" class="form-control border-start-0" placeholder="Search gift name, coins (e.g. 17.70K, 17700), badge..." value="{{ request('search') }}">
+        <div class="col-12 col-xl-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; background: rgba(16,185,129,0.12); color: #10b981;">
+                            <i class="fa-solid fa-dollar-sign"></i>
+                        </div>
+                        <h6 class="fw-bold mb-0">Revenue by Gift</h6>
                     </div>
-                </div>
 
-                <!-- Status Filter -->
-                <div class="col-6 col-sm-3 col-md-auto">
-                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">All Status</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-sm-3 col-md-auto d-flex gap-1">
-                    <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">Filter</button>
-                    @if(request()->hasAny(['search', 'category', 'status']))
-                        <a href="{{ route('admin.gifts.index') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Reset Filters"><i class="fa-solid fa-xmark"></i></a>
+                    @if($revenueByGift->isNotEmpty())
+                        <div class="d-flex flex-column gap-3">
+                            @foreach($revenueByGift as $idx => $item)
+                                <div class="d-flex align-items-center justify-content-between p-2 rounded-3 bg-light">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img src="{{ $item['gift']->image_url }}" alt="{{ $item['gift']->name }}" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover;">
+                                        <div>
+                                            <div class="fw-bold" style="font-size: 14px;">{{ $item['gift']->name }}</div>
+                                            <small class="text-muted">{{ number_format($item['gift']->coins) }} coins</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-bold text-success" style="font-size: 14px;">{{ number_format($item['admin_rev']) }} coins</div>
+                                        <small class="text-muted">#{{ $idx + 1 }} Rank</small>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-chart-simple fs-2 mb-2 opacity-50"></i>
+                            <p class="mb-0 small">No gift revenue recorded yet.</p>
+                        </div>
                     @endif
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 
-    <!-- Live Mobile Preview Grid (Matching Mobile Screen 1 & 2 Design) -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-bold mb-0" style="font-size: 16px;">
-            <i class="fa-solid fa-mobile-screen text-pink me-2" style="color: #f43f5e;"></i> Gifts Catalog (Mobile App Live Items)
-        </h5>
-        <span class="text-muted" style="font-size: 13px;">Showing {{ $gifts->count() }} of {{ $gifts->total() }} gifts</span>
-    </div>
-
+    <!-- 4 Gradient KPI Cards -->
     <div class="row g-3 mb-4">
-        @forelse($gifts as $gift)
-            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
-                <div class="card h-100 border-0 shadow-sm rounded-4 position-relative text-center p-2 transition-all gift-admin-card {{ !$gift->is_active ? 'opacity-50' : '' }}" style="background: var(--card-bg, #ffffff); border: 1px solid rgba(244, 63, 94, 0.12) !important;">
-                    <!-- Badge Top Corner -->
-                    <div class="position-absolute top-0 start-0 m-2 z-1">
-                        @if($gift->badge)
-                            <span class="badge rounded-pill" style="background: linear-gradient(135deg, #f43f5e, #ec4899); font-size: 9px; padding: 2px 6px;">{{ $gift->badge }}</span>
-                        @endif
-                    </div>
-
-                    <div class="position-absolute top-0 end-0 m-2 z-1">
-                        <form action="{{ route('admin.gifts.toggle-status', $gift->id) }}" method="POST" class="d-inline">
-                            @csrf
-                            <button type="submit" class="btn btn-sm p-0 border-0" title="Toggle active status">
-                                <i class="fa-solid {{ $gift->is_active ? 'fa-toggle-on text-success' : 'fa-toggle-off text-muted' }}" style="font-size: 20px;"></i>
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Gift Icon Preview -->
-                    <div class="my-2 d-flex justify-content-center align-items-center" style="min-height: 80px;">
-                        <img src="{{ $gift->image_url }}" alt="{{ $gift->name }}" loading="lazy" class="img-fluid rounded-3" style="max-height: 72px; width: 72px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(244, 63, 94, 0.25));" onerror="this.src='{{ asset('assets/images/gifts/gift-box-default.png') }}'">
-                    </div>
-
-                    <!-- Gift Name -->
-                    <div class="fw-bold text-truncate mb-1" style="font-size: 12px;" title="{{ $gift->name }}">{{ $gift->name }}</div>
-
-                    <!-- Diamond / Coin Price Pill (e.g. 💎 17.70K) -->
-                    <div class="mb-2">
-                        <span class="badge rounded-pill text-white px-2 py-1" style="background: linear-gradient(135deg, #a855f7, #6366f1); font-size: 11px; font-family: 'Fira Code', monospace; letter-spacing: 0.3px;">
-                            💎 {{ $gift->formatted_coins }}
-                        </span>
-                        <div class="text-muted mt-1" style="font-size: 10px;">({{ number_format($gift->coins) }} coins)</div>
-                    </div>
-
-                    <!-- Actions Footer -->
-                    <div class="mt-auto pt-2 border-top d-flex justify-content-center gap-1">
-                        <button type="button" class="btn btn-xs btn-outline-primary rounded-circle" style="width: 28px; height: 28px; padding: 0;" onclick="openEditGiftModal({{ json_encode($gift) }})" title="Edit Gift">
-                            <i class="fa-solid fa-pen" style="font-size: 11px;"></i>
-                        </button>
-                        <form action="{{ route('admin.gifts.destroy', $gift->id) }}" method="POST" onsubmit="return confirm('Delete {{ addslashes($gift->name) }}?');" class="d-inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-xs btn-outline-danger rounded-circle" style="width: 28px; height: 28px; padding: 0;" title="Delete Gift">
-                                <i class="fa-solid fa-trash" style="font-size: 11px;"></i>
-                            </button>
-                        </form>
-                    </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="gift-kpi-soft shadow-sm d-flex align-items-center gap-3" style="background: linear-gradient(135deg, #fff1f2, #ffffff);">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(244,63,94,0.14); color: #f43f5e;">
+                    <i class="fa-solid fa-gift fs-5"></i>
+                </div>
+                <div>
+                    <div class="text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.4px;">TOTAL GIFT SENT</div>
+                    <div class="fw-bolder fs-4">{{ number_format($totalSentCount) }}</div>
                 </div>
             </div>
-        @empty
-            <div class="col-12 text-center py-5">
-                <div class="stat-icon-box mx-auto mb-3" style="width: 64px; height: 64px; font-size: 28px; background: rgba(244, 63, 94, 0.1); color: #f43f5e;">
-                    <i class="fa-solid fa-gift"></i>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="gift-kpi-soft shadow-sm d-flex align-items-center gap-3" style="background: linear-gradient(135deg, #ecfdf5, #ffffff);">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(16,185,129,0.14); color: #10b981;">
+                    <i class="fa-solid fa-clock-rotate-left fs-5"></i>
                 </div>
-                <h5 class="fw-bold">No Gifts Found</h5>
-                <p class="text-muted">Click "Add New Gift" to add your first in-app reward item.</p>
-                <button type="button" class="btn-ch-primary px-4 py-2" onclick="openCreateGiftModal()">
-                    <i class="fa-solid fa-plus-circle me-1"></i> Add New Gift
-                </button>
+                <div>
+                    <div class="text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.4px;">GIFT SENT TODAY</div>
+                    <div class="fw-bolder fs-4">{{ number_format($giftsSentToday) }}</div>
+                </div>
             </div>
-        @endforelse
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="gift-kpi-soft shadow-sm d-flex align-items-center gap-3" style="background: linear-gradient(135deg, #fffbeb, #ffffff);">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(245,158,11,0.14); color: #f59e0b;">
+                    <i class="fa-solid fa-coins fs-5"></i>
+                </div>
+                <div>
+                    <div class="text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.4px;">TOTAL COIN USED</div>
+                    <div class="fw-bolder fs-4">{{ number_format($totalSentCoins) }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="gift-kpi-soft shadow-sm d-flex align-items-center gap-3" style="background: linear-gradient(135deg, #fdf2f8, #ffffff);">
+                <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(236,72,153,0.14); color: #ec4899;">
+                    <i class="fa-solid fa-percent fs-5"></i>
+                </div>
+                <div>
+                    <div class="text-muted fw-semibold" style="font-size: 11px; letter-spacing: 0.4px;">ADMIN COMMISSION ({{ $adminSharePercent }}%)</div>
+                    <div class="fw-bolder fs-4">{{ number_format($adminCommission) }}</div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Pagination -->
-    <div class="d-flex justify-content-center mb-5">
-        {{ $gifts->withQueryString()->links('pagination::bootstrap-5') }}
-    </div>
-</div>
-
-<!-- ========================================== -->
-<!-- 🎁 Modal: Create New Gift (Cleaned up) -->
-<!-- ========================================== -->
-<div class="modal fade" id="createGiftModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: var(--card-bg, #ffffff);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="stat-icon-box" style="width: 44px; height: 44px; font-size: 20px; background: rgba(244, 63, 94, 0.15); color: #f43f5e;">
+    <!-- Gift Catalog Filter & Category Tabs -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: rgba(244,63,94,0.12); color: #f43f5e;">
                         <i class="fa-solid fa-gift"></i>
                     </div>
                     <div>
-                        <h5 class="modal-title fw-bolder mb-0">Add New In-App Gift</h5>
-                        <p class="text-muted small mb-0">Upload icon image and set diamond coin price</p>
+                        <h6 class="fw-bold mb-0">Gift Catalog</h6>
+                        <small class="text-muted">Browse gifts by category or format</small>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                <form action="{{ route('admin.gifts.index') }}" method="GET" class="d-flex align-items-center gap-2 flex-wrap">
+                    @if(request('category'))
+                        <input type="hidden" name="category" value="{{ request('category') }}">
+                    @endif
+                    <select name="format" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        <option value="all">All Formats</option>
+                        <option value="svga" {{ request('format') === 'svga' ? 'selected' : '' }}>SVGA Vector</option>
+                        <option value="gif" {{ request('format') === 'gif' ? 'selected' : '' }}>Animated GIF</option>
+                        <option value="image" {{ request('format') === 'image' ? 'selected' : '' }}>Static Image</option>
+                    </select>
+                    <select name="status" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        <option value="">All Status</option>
+                        <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Inactive</option>
+                    </select>
+                    <div class="input-group input-group-sm" style="width: 220px;">
+                        <input type="text" name="search" class="form-control" placeholder="Search gift..." value="{{ request('search') }}">
+                        <button class="btn btn-outline-secondary" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    </div>
+                </form>
             </div>
 
-            <form action="{{ route('admin.gifts.store') }}" method="POST" enctype="multipart/form-data">
-                @csrf
-                <div class="modal-body p-4">
-                    <div class="row g-3">
-                        <!-- Gift Name -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Gift Name <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control" placeholder="e.g. Romantic Couple, Fire Dragon, Castle" required>
-                        </div>
-
-                        <!-- Diamond / Coin Price (Supports 17.70, 17.70K, 17700, 500) -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Coin / Diamond Price <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-transparent"><i class="fa-solid fa-gem text-primary"></i></span>
-                                <input type="text" name="coins" id="createGiftCoinsInput" class="form-control" placeholder="e.g. 17.70K, 17.70, 500, 9.99K" required oninput="handleSmartCoinInput(this.value, 'createCoinsPreviewBadge')">
-                            </div>
-                            <small class="text-muted" style="font-size: 11px;">
-                                Mobile App Display: <span class="badge bg-purple rounded-pill text-white" id="createCoinsPreviewBadge" style="background: #8b5cf6;">💎 0</span>
-                                <span class="text-muted ms-1">(Accepts 17.70, 17.70K, 17700, 500)</span>
-                            </small>
-                        </div>
-
-                        <!-- Category -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Category</label>
-                            <select name="category" class="form-select">
-                                <option value="hot" selected>🔥 Hot</option>
-                                <option value="lucky">🍀 Lucky</option>
-                                <option value="svip">👑 SVIP</option>
-                                <option value="intimacy">💖 Intimacy</option>
-                                <option value="wealth">💰 Wealth</option>
-                                <option value="festival">🎉 Festival</option>
-                                <option value="bag">🎒 Bag / Backpack</option>
-                                <option value="popular">⭐ Popular</option>
-                                <option value="romantic">💕 Romantic</option>
-                                <option value="luxury">💎 Luxury</option>
-                                <option value="effects">⚡ Effects / 3D</option>
-                                <option value="vip">🌟 VIP Exclusive</option>
-                            </select>
-                        </div>
-
-                        <!-- Badge Tag -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Badge / Ribbon (Optional)</label>
-                            <input type="text" name="badge" class="form-control" placeholder="e.g. HOT, 3D, VIP, NEW">
-                        </div>
-
-                        <!-- Image File Upload (Stored in public/uploads/gifts/icons) -->
-                        <div class="col-12 col-md-7">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Gift Icon File (Tray Icon)</label>
-                            <input type="file" name="icon" class="form-control" accept="image/*" onchange="previewImageFile(this, 'createImagePreview')">
-                            <small class="text-muted" style="font-size: 11px;">PNG, WebP, SVG transparent icon for gift tray</small>
-                        </div>
-
-                        <!-- Image Preview Box -->
-                        <div class="col-12 col-md-5 text-center">
-                            <label class="form-label fw-semibold d-block" style="font-size: 13px;">Live Icon Preview</label>
-                            <div class="p-2 border rounded-3 d-inline-block" style="background: rgba(0,0,0,0.05); min-width: 80px; min-height: 80px;">
-                                <img id="createImagePreview" src="{{ asset('assets/images/gifts/gift-box-default.png') }}" class="img-fluid" style="height: 68px; width: 68px; object-fit: contain;">
-                            </div>
-                        </div>
-
-                        <!-- Animation File Upload (SVGA, Lottie JSON) -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Upload Animation File (.svga / .json)</label>
-                            <input type="file" name="animation_file" class="form-control" accept=".svga,.json,.lottie,.webp,.mp4">
-                            <small class="text-muted" style="font-size: 11px;">Max 25MB (SVGA, Lottie JSON, WebP)</small>
-                        </div>
-
-                        <!-- Display Type & Format -->
-                        <div class="col-12 col-md-3">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Format</label>
-                            <select name="format" class="form-select">
-                                <option value="svga" selected>SVGA (.svga)</option>
-                                <option value="lottie">Lottie JSON (.json)</option>
-                                <option value="webp">WebP Animation</option>
-                                <option value="image">Static Image</option>
-                            </select>
-                        </div>
-
-                        <div class="col-12 col-md-3">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Display Type</label>
-                            <select name="display_type" class="form-select">
-                                <option value="fullscreen" selected>Fullscreen (Full Screen FX)</option>
-                                <option value="bubble">Bubble (Chat / Avatar Float)</option>
-                            </select>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Animation File URL (Optional Remote URL)</label>
-                            <input type="text" name="animation_url" class="form-control" placeholder="https://.../dragon.svga (Or upload file above)">
-                        </div>
-
-                        <!-- Toggles -->
-                        <div class="col-12 d-flex gap-4 pt-2">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_active" id="createIsActive" checked value="1">
-                                <label class="form-check-label fw-semibold" for="createIsActive" style="font-size: 13px;">Active in Mobile App</label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_broadcast" id="createIsBroadcast" value="1">
-                                <label class="form-check-label fw-semibold" for="createIsBroadcast" style="font-size: 13px;">Global Screen Broadcast</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 pb-4 px-4">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn-ch-primary px-4">Save & Publish Gift</button>
-                </div>
-            </form>
+            <!-- Category Tabs -->
+            <div class="d-flex gap-2 flex-wrap border-bottom pb-2">
+                <a href="{{ route('admin.gifts.index') }}"
+                   class="btn btn-sm rounded-pill px-3 {{ !request('category') || request('category') === 'all' ? 'text-white fw-bold' : 'btn-light text-dark' }}"
+                   style="{{ !request('category') || request('category') === 'all' ? 'background:#ec4899;' : '' }}">
+                    All Categories ({{ $totalGiftsCount }})
+                </a>
+                @foreach($categories as $cat)
+                    <a href="{{ route('admin.gifts.index', array_merge(request()->except('page'), ['category' => $cat])) }}"
+                       class="btn btn-sm rounded-pill px-3 {{ request('category') === $cat ? 'text-white fw-bold' : 'btn-light text-dark' }}"
+                       style="{{ request('category') === $cat ? 'background:#ec4899;' : '' }}">
+                        {{ ucfirst($cat) }} ({{ $categoryCounts[$cat] ?? 0 }})
+                    </a>
+                @endforeach
+            </div>
         </div>
     </div>
-</div>
 
-<!-- ========================================== -->
-<!-- ✏️ Modal: Edit Existing Gift -->
-<!-- ========================================== -->
-<div class="modal fade" id="editGiftModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: var(--card-bg, #ffffff);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="stat-icon-box" style="width: 44px; height: 44px; font-size: 20px; background: rgba(59, 130, 246, 0.15); color: #3b82f6;">
-                        <i class="fa-solid fa-pen-to-square"></i>
-                    </div>
+    <!-- Categorized Gift Grid -->
+    @php
+        $groupedGifts = $gifts->getCollection()->groupBy(fn($g) => $g->category ?: 'uncategorized');
+    @endphp
+
+    @forelse($groupedGifts as $catSlug => $catGifts)
+        @php
+            $catModel = $giftCategories->firstWhere('slug', $catSlug);
+        @endphp
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <div>
-                        <h5 class="modal-title fw-bolder mb-0">Edit In-App Gift</h5>
-                        <p class="text-muted small mb-0">Update coin price, image, and category</p>
+                        <h5 class="fw-bold mb-0">{{ $catModel ? $catModel->name : ucfirst($catSlug) }}</h5>
+                        <small class="text-muted">{{ $catGifts->count() }} gifts</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        @if($catModel)
+                            <a href="{{ route('admin.gifts.categories') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                <i class="fa-solid fa-pen me-1"></i> Edit Category
+                            </a>
+                        @endif
+                        <button type="button" class="btn btn-sm text-white rounded-pill px-3 fw-semibold" style="background: linear-gradient(135deg, #f43f5e, #ec4899);" onclick="openCreateGiftModal('{{ $catSlug }}')">
+                            <i class="fa-solid fa-plus me-1"></i> Add Gift
+                        </button>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
 
-            <form id="editGiftForm" method="POST" enctype="multipart/form-data">
-                @csrf
-                @method('PUT')
-                <div class="modal-body p-4">
-                    <div class="row g-3">
-                        <!-- Gift Name -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Gift Name <span class="text-danger">*</span></label>
-                            <input type="text" name="name" id="editGiftName" class="form-control" required>
-                        </div>
+                <div class="row g-3">
+                    @foreach($catGifts as $gift)
+                        @php
+                            $fmt = strtolower($gift->format ?: ($gift->animation_type ?: 'image'));
+                            $isSvga = $fmt === 'svga' || str_ends_with(strtolower((string) $gift->animation_url), '.svga');
+                            $isGif = $fmt === 'gif' || str_ends_with(strtolower((string) $gift->image_url), '.gif');
+                            $fmtLabel = $isSvga ? 'SVGA' : ($isGif ? 'GIF' : 'IMAGE');
+                            $fmtClass = $isSvga ? 'background:rgba(244,63,94,0.12);color:#e11d48;' : ($isGif ? 'background:rgba(99,102,241,0.12);color:#4f46e5;' : 'background:rgba(6,182,212,0.12);color:#0891b2;');
+                            $st = $giftStats[$gift->id] ?? ['sent' => 0, 'revenue' => 0];
+                            $adminRev = (int) round($st['revenue'] * ($adminSharePercent / 100));
+                        @endphp
+                        <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                            <div class="gift-item-card p-3 h-100 d-flex flex-column">
+                                <!-- Card Header -->
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                    <div class="d-flex align-items-center gap-1 overflow-hidden">
+                                        <form action="{{ route('admin.gifts.toggle-top', $gift->id) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-link p-0 border-0" title="Toggle Top Gift">
+                                                <i class="fa-{{ $gift->is_top_gift ? 'solid' : 'regular' }} fa-star text-warning"></i>
+                                            </button>
+                                        </form>
+                                        <span class="fw-bold text-truncate" style="font-size: 14px;" title="{{ $gift->name }}">{{ $gift->name }}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                        <span class="badge rounded-pill fw-bold" style="font-size: 10px; {{ $fmtClass }}">{{ $fmtLabel }}</span>
+                                        <span class="badge rounded-pill fw-bold" style="font-size: 10px; background: #fef3c7; color: #b45309;">
+                                            <i class="fa-solid fa-coins me-1"></i>{{ number_format($gift->coins) }}
+                                        </span>
+                                    </div>
+                                </div>
 
-                        <!-- Diamond / Coin Price -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Coin / Diamond Price <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-transparent"><i class="fa-solid fa-gem text-primary"></i></span>
-                                <input type="text" name="coins" id="editGiftCoins" class="form-control" required oninput="handleSmartCoinInput(this.value, 'editCoinsPreviewBadge')">
-                            </div>
-                            <small class="text-muted" style="font-size: 11px;">
-                                Mobile App Display: <span class="badge bg-purple rounded-pill text-white" id="editCoinsPreviewBadge" style="background: #8b5cf6;">💎 0</span>
-                            </small>
-                        </div>
-
-                        <!-- Category -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Category</label>
-                            <select name="category" id="editGiftCategory" class="form-select">
-                                <option value="hot">🔥 Hot</option>
-                                <option value="lucky">🍀 Lucky</option>
-                                <option value="svip">👑 SVIP</option>
-                                <option value="intimacy">💖 Intimacy</option>
-                                <option value="wealth">💰 Wealth</option>
-                                <option value="festival">🎉 Festival</option>
-                                <option value="bag">🎒 Bag / Backpack</option>
-                                <option value="popular">⭐ Popular</option>
-                                <option value="romantic">💕 Romantic</option>
-                                <option value="luxury">💎 Luxury</option>
-                                <option value="effects">⚡ Effects / 3D</option>
-                                <option value="vip">🌟 VIP Exclusive</option>
-                            </select>
-                        </div>
-
-                        <!-- Badge -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Badge</label>
-                            <input type="text" name="badge" id="editGiftBadge" class="form-control">
-                        </div>
-
-                        <!-- Replace Image File -->
-                        <div class="col-12 col-md-7">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Replace Image (Uploads to public/uploads/gifts)</label>
-                            <input type="file" name="image_file" class="form-control" accept="image/*" onchange="previewImageFile(this, 'editImagePreview')">
-                            <small class="text-muted" style="font-size: 11px;">Leave empty to keep current image</small>
-                        </div>
-
-                        <!-- Current Image Preview -->
-                        <div class="col-12 col-md-5 text-center">
-                            <label class="form-label fw-semibold d-block" style="font-size: 13px;">Current Icon</label>
-                            <div class="p-2 border rounded-3 d-inline-block" style="background: rgba(0,0,0,0.05); min-width: 80px; min-height: 80px;">
-                                <img id="editImagePreview" src="" class="img-fluid" style="height: 68px; width: 68px; object-fit: contain;">
-                            </div>
-                        </div>
-
-                        <!-- Animation Format & URL -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Animation Format</label>
-                            <select name="animation_type" id="editGiftAnimationType" class="form-select">
-                                <option value="image">Standard Static / PNG</option>
-                                <option value="svga">SVGA Animation</option>
-                                <option value="lottie">Lottie JSON</option>
-                                <option value="webp">Animated WebP</option>
-                                <option value="mp4">MP4 Video Alpha</option>
-                            </select>
-                        </div>
-
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 13px;">Animation File URL</label>
-                            <input type="text" name="animation_url" id="editGiftAnimationUrl" class="form-control">
-                        </div>
-
-                        <!-- Toggles -->
-                        <div class="col-12 d-flex gap-4 pt-2">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_active" id="editIsActive" value="1">
-                                <label class="form-check-label fw-semibold" for="editIsActive" style="font-size: 13px;">Active in Mobile App</label>
-                            </div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_broadcast" id="editIsBroadcast" value="1">
-                                <label class="form-check-label fw-semibold" for="editIsBroadcast" style="font-size: 13px;">Global Screen Broadcast</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 pt-0 pb-4 px-4">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn-ch-primary px-4">Save Changes</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- ========================================== -->
-<!-- ⚙️ Modal: Charm Level Settings (Level 1..10) -->
-<!-- ========================================== -->
-<div class="modal fade" id="levelsModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: var(--card-bg, #ffffff);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="stat-icon-box" style="width: 44px; height: 44px; font-size: 20px; background: rgba(139, 92, 246, 0.15); color: #8b5cf6;">
-                        <i class="fa-solid fa-crown"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title fw-bolder mb-0">Charm Level Thresholds Configuration</h5>
-                        <p class="text-muted small mb-0">Configure required coin amounts for each level (Lv1: 10K, Lv2: 20K, Lv3: 30K, etc.)</p>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <form action="{{ route('admin.gifts.levels.update') }}" method="POST">
-                @csrf
-                <div class="modal-body p-4">
-                    <div class="table-responsive">
-                        <table class="table align-middle table-hover mb-0">
-                            <thead class="table-light">
-                                <tr style="font-size: 12px; text-transform: uppercase;">
-                                    <th>Level</th>
-                                    <th>Level Title</th>
-                                    <th>Required Received Coins (e.g. 10K, 20K)</th>
-                                    <th>Badge Icon</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($levelSettings as $lvl)
-                                    <tr>
-                                        <td>
-                                            <span class="badge rounded-pill text-white px-3 py-2 fw-bold" style="background: {{ $lvl->badge_color ?: '#8b5cf6' }};">
-                                                Lv{{ $lvl->level }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <input type="text" name="levels[{{ $lvl->level }}][title]" class="form-control form-control-sm" value="{{ $lvl->title }}">
-                                        </td>
-                                        <td>
-                                            <div class="input-group input-group-sm">
-                                                <span class="input-group-text bg-transparent"><i class="fa-solid fa-gem text-primary"></i></span>
-                                                <input type="text" name="levels[{{ $lvl->level }}][required_coins]" class="form-control" value="{{ \App\Models\Gift::formatCoins($lvl->required_coins) }}">
+                                <!-- Preview Thumbnail + Play Button for SVGA/GIF -->
+                                <div class="position-relative mx-auto mb-3 d-flex align-items-center justify-content-center rounded-3 bg-light" style="width: 120px; height: 120px; overflow: hidden;">
+                                    <img src="{{ $gift->image_url }}" alt="{{ $gift->name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                    @if($gift->badge)
+                                        <span class="badge bg-danger position-absolute top-0 end-0 m-1" style="font-size: 9px;">{{ $gift->badge }}</span>
+                                    @endif
+                                    @if($isSvga || $isGif)
+                                        <div class="gift-play-overlay" onclick="openAnimationPreview(@json($gift->name), @json($fmtLabel), @json($isSvga ? $gift->animation_full_url : $gift->image_url))">
+                                            <div class="gift-play-btn" title="Play {{ $fmtLabel }} Animation">
+                                                <i class="fa-solid fa-play ms-1"></i>
                                             </div>
-                                        </td>
-                                        <td>
-                                            <select name="levels[{{ $lvl->level }}][badge_icon]" class="form-select form-select-sm">
-                                                <option value="crown" {{ $lvl->badge_icon == 'crown' ? 'selected' : '' }}>Crown 👑</option>
-                                                <option value="gem" {{ $lvl->badge_icon == 'gem' ? 'selected' : '' }}>Diamond 💎</option>
-                                                <option value="star" {{ $lvl->badge_icon == 'star' ? 'selected' : '' }}>Star ⭐</option>
-                                                <option value="fire" {{ $lvl->badge_icon == 'fire' ? 'selected' : '' }}>Fire 🔥</option>
-                                            </select>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <!-- Per-Gift Stats Box -->
+                                <div class="row g-1 text-center border rounded-3 py-2 px-1 mb-2 bg-light-subtle" style="font-size: 11px;">
+                                    <div class="col-4 border-end">
+                                        <div class="text-muted">Total Sent</div>
+                                        <div class="fw-bold text-dark">{{ number_format($st['sent']) }}</div>
+                                    </div>
+                                    <div class="col-4 border-end">
+                                        <div class="text-muted">Revenue</div>
+                                        <div class="fw-bold text-success">{{ number_format($st['revenue']) }}</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted">Admin Rev</div>
+                                        <div class="fw-bold text-primary">{{ number_format($adminRev) }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center mb-2" style="font-size: 11px;">
+                                    <span class="text-muted">Created: {{ $gift->created_at?->format('d/m/Y') }}</span>
+                                    @if($gift->is_top_gift)
+                                        <span class="badge rounded-pill" style="background: #fef3c7; color: #b45309;"><i class="fa-solid fa-star me-1"></i>Top Gift</span>
+                                    @endif
+                                </div>
+
+                                <!-- Card Footer -->
+                                <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+                                    <form action="{{ route('admin.gifts.toggle-status', $gift->id) }}" method="POST" class="d-flex align-items-center gap-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm p-0 border-0 bg-transparent d-flex align-items-center gap-1">
+                                            <span class="badge rounded-pill {{ $gift->is_active ? 'bg-danger' : 'bg-secondary' }}" style="font-size: 10px;">
+                                                {{ $gift->is_active ? 'Active' : 'Inactive' }}
+                                            </span>
+                                        </button>
+                                    </form>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" title="Edit Gift"
+                                            onclick='openEditGiftModal(@json([
+                                                "id" => $gift->id,
+                                                "name" => $gift->name,
+                                                "coins" => $gift->coins,
+                                                "category" => $gift->category,
+                                                "format" => $fmt,
+                                                "badge" => $gift->badge,
+                                                "is_active" => (bool) $gift->is_active,
+                                                "is_broadcast" => (bool) $gift->is_broadcast,
+                                                "image_url" => $gift->image_url,
+                                                "animation_url" => $gift->animation_full_url,
+                                            ]))'>
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <form action="{{ route('admin.gifts.destroy', $gift->id) }}" method="POST" onsubmit="return confirm('Delete gift {{ addslashes($gift->name) }}?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3" title="Delete Gift">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @empty
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+            <i class="fa-solid fa-gift fs-1 text-muted mb-3"></i>
+            <h5 class="fw-bold">No Gifts Found</h5>
+            <p class="text-muted">Click "Add New Gift" to upload Static Image, Animated GIF, or SVGA Vector gifts.</p>
+        </div>
+    @endforelse
+
+    <div class="d-flex justify-content-center mt-3">
+        {{ $gifts->links() }}
+    </div>
+</div>
+
+<!-- Add / Edit Gift Modal (Static Image / Animated GIF / SVGA Vector + Live Preview) -->
+<div class="modal fade" id="giftModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <form id="giftForm" method="POST" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="_method" id="giftFormMethod" value="POST">
+                <input type="hidden" name="format" id="giftFormatInput" value="image">
+
+                <div class="modal-header border-0 pb-2 px-4 pt-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; background: rgba(244,63,94,0.12); color: #f43f5e;">
+                            <i class="fa-solid fa-gift fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h5 class="modal-title fw-bold mb-0" id="giftModalTitle">Add New Gift</h5>
+                                <span class="badge rounded-pill" id="giftModalModeBadge" style="background: rgba(244,63,94,0.12); color: #e11d48; font-size: 11px;">New Gift</span>
+                            </div>
+                            <small class="text-muted" id="giftModalSubtitle">Configure gift parameters and upload animations or artwork.</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body px-4 py-3">
+                    <!-- Category -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Category</label>
+                        <select name="category" id="giftCategoryInput" class="form-select rounded-3">
+                            @foreach($categories as $cat)
+                                <option value="{{ $cat }}">{{ ucfirst($cat) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Gift Name & Coins Price -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-7">
+                            <label class="form-label fw-semibold small">Gift Name</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fa-solid fa-gift text-muted"></i></span>
+                                <input type="text" name="name" id="giftNameInput" class="form-control" placeholder="e.g. Diamond Heart" required>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label class="form-label fw-semibold small">Coins Price</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fa-solid fa-coins text-warning"></i></span>
+                                <input type="text" name="coins" id="giftCoinsInput" class="form-control" placeholder="e.g. 500" required>
+                                <span class="input-group-text bg-white fw-bold text-muted" style="font-size: 11px;">COINS</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gift Format Type (3 Cards) -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-semibold small mb-0">Gift Format Type</label>
+                            <small class="text-muted">Choose static, GIF, or SVGA animation</small>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-4">
+                                <div class="gift-format-card active-image" id="fmtCard-image" onclick="selectGiftFormat('image')">
+                                    <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
+                                    <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #06b6d4; color: #fff;">
+                                        <i class="fa-regular fa-image"></i>
+                                    </div>
+                                    <div class="fw-bold small">Static Image</div>
+                                    <div class="text-muted" style="font-size: 11px;">JPG, PNG, WEBP</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="gift-format-card" id="fmtCard-gif" onclick="selectGiftFormat('gif')">
+                                    <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
+                                    <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #64748b; color: #fff;">
+                                        <i class="fa-solid fa-film"></i>
+                                    </div>
+                                    <div class="fw-bold small">Animated GIF</div>
+                                    <div class="text-muted" style="font-size: 11px;">Animated GIF</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="gift-format-card" id="fmtCard-svga" onclick="selectGiftFormat('svga')">
+                                    <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
+                                    <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #f43f5e; color: #fff;">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    </div>
+                                    <div class="fw-bold small">SVGA Vector</div>
+                                    <div class="text-muted" style="font-size: 11px;">Vector animation</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Upload Asset File -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-semibold small mb-0">Upload Asset File</label>
+                            <span class="badge rounded-pill border" id="assetExtBadge" style="background: #ecfeff; color: #0891b2; border-color: #67e8f9 !important;">.JPG,.JPEG,.PNG,.WEBP</span>
+                        </div>
+                        <div class="gift-dropzone" onclick="document.getElementById('giftAssetFileInput').click()">
+                            <input type="file" name="asset_file" id="giftAssetFileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp" onchange="handleAssetFileSelect(this)">
+                            <div class="mb-2">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 44px; height: 44px; background: rgba(244,63,94,0.1); color: #f43f5e;">
+                                    <i class="fa-solid fa-cloud-arrow-up fs-5"></i>
+                                </span>
+                            </div>
+                            <div class="fw-semibold small" id="assetDropText">Click to browse or drag and drop your Static Image file</div>
+                            <small class="text-muted" id="assetAcceptedHint">Accepted formats: JPG, JPEG, PNG, WEBP</small>
+                            <div id="selectedAssetName" class="mt-2 text-primary fw-bold small d-none"></div>
+                        </div>
+                    </div>
+
+                    <!-- Catalog Thumbnail (shown for SVGA Vector) -->
+                    <div class="mb-3 p-3 rounded-3 border bg-light d-none" id="svgaThumbnailSection">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold small"><i class="fa-regular fa-image me-1 text-danger"></i> Catalog Thumbnail</span>
+                            <span class="badge bg-secondary-subtle text-secondary">Store Preview</span>
+                        </div>
+                        <p class="text-muted small mb-2">Upload a PNG/JPG/WEBP thumbnail for the gift store grid (optional for SVGA animations).</p>
+                        <input type="file" name="thumbnail_file" id="giftThumbInput" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" onchange="previewThumbImage(this)">
+                    </div>
+
+                    <!-- Live Preview Box -->
+                    <div class="mb-3 p-3 rounded-3 border bg-white d-none" id="livePreviewSection">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold small"><i class="fa-regular fa-eye me-1 text-danger"></i> Live Preview</span>
+                            <span class="badge bg-danger rounded-pill" id="previewFormatTag">SVGA Vector</span>
+                        </div>
+                        <div class="row g-2 align-items-center">
+                            <div class="col-6 text-center">
+                                <div class="text-muted small mb-1">Animation / Asset</div>
+                                <div id="modalSvgaCanvas" class="mx-auto border rounded-3 bg-light d-flex align-items-center justify-content-center" style="width: 150px; height: 150px; overflow: hidden;">
+                                    <img id="modalAssetPreviewImg" src="" alt="" style="max-width: 100%; max-height: 100%; display: none;">
+                                </div>
+                            </div>
+                            <div class="col-6 text-center">
+                                <div class="text-muted small mb-1">Store Thumbnail</div>
+                                <div class="mx-auto border rounded-3 bg-light d-flex align-items-center justify-content-center" style="width: 150px; height: 150px; overflow: hidden;">
+                                    <img id="modalThumbPreviewImg" src="" alt="" style="max-width: 100%; max-height: 100%; display: none;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Options Row -->
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Badge (Optional)</label>
+                            <input type="text" name="badge" id="giftBadgeInput" class="form-control form-control-sm" placeholder="e.g. HOT, VIP, NEW">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_broadcast" id="giftBroadcastInput" value="1">
+                                <label class="form-check-label small fw-semibold" for="giftBroadcastInput">Broadcast Gift (Fullscreen)</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_active" id="giftActiveInput" value="1" checked>
+                                <label class="form-check-label small fw-semibold" for="giftActiveInput">Active in Store</label>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0 pb-4 px-4">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Save Level Thresholds</button>
+
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="giftSubmitBtn" class="btn text-white rounded-pill px-4 fw-bold" style="background: linear-gradient(135deg, #f43f5e, #ec4899);">
+                        <i class="fa-solid fa-plus me-1"></i> Create Gift
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- ========================================== -->
-<!-- 🎁 Modal: Direct Award Gift to User (Admin Tool) -->
-<!-- ========================================== -->
+<!-- Live SVGA / GIF Animation Preview Modal (when clicking Play on any gift card) -->
+<div class="modal fade" id="animationPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-header border-0 bg-dark text-white">
+                <h6 class="modal-title fw-bold mb-0"><i class="fa-solid fa-wand-magic-sparkles text-danger me-2"></i><span id="animPreviewTitle">Gift Preview</span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-dark text-center p-4">
+                <div id="svgaPlayerContainer" class="mx-auto" style="width: 320px; height: 320px; display: none;"></div>
+                <img id="gifPlayerContainer" src="" alt="" style="max-width: 320px; max-height: 320px; display: none;" class="mx-auto rounded-3">
+                <div id="animPreviewError" class="text-warning small mt-2 d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Direct Give Gift Modal -->
 <div class="modal fade" id="giveGiftModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: var(--card-bg, #ffffff);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="stat-icon-box" style="width: 44px; height: 44px; font-size: 20px; background: rgba(16, 185, 129, 0.15); color: #10b981;">
-                        <i class="fa-solid fa-paper-plane"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title fw-bolder mb-0">Award / Give Gift to Host</h5>
-                        <p class="text-muted small mb-0">Directly add received gifts count to any host's profile</p>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
+        <div class="modal-content border-0 rounded-4">
             <form action="{{ route('admin.gifts.give') }}" method="POST">
                 @csrf
-                <div class="modal-body p-4">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">Direct Give / Reward Gift</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold" style="font-size: 13px;">Select Receiver Host / User <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold">Select User</label>
                         <select name="user_id" class="form-select" required>
-                            <option value="">-- Choose Host User --</option>
                             @foreach($users as $u)
-                                <option value="{{ $u->id }}">{{ $u->display_name }} (#{{ $u->account_id ?? $u->id }}) - {{ $u->gender ?? 'user' }}</option>
+                                <option value="{{ $u->id }}">{{ $u->display_name }} (ID: {{ $u->account_id ?? $u->id }})</option>
                             @endforeach
                         </select>
                     </div>
-
                     <div class="mb-3">
-                        <label class="form-label fw-semibold" style="font-size: 13px;">Select Gift <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold">Select Gift</label>
                         <select name="gift_id" class="form-select" required>
-                            <option value="">-- Choose Gift Item --</option>
                             @foreach($gifts as $g)
-                                <option value="{{ $g->id }}">{{ $g->name }} (💎 {{ $g->formatted_coins }})</option>
+                                <option value="{{ $g->id }}">{{ $g->name }} ({{ number_format($g->coins) }} coins)</option>
                             @endforeach
                         </select>
                     </div>
-
                     <div class="mb-3">
-                        <label class="form-label fw-semibold" style="font-size: 13px;">Quantity / Count Slot (e.g. x1, x2, x4, x32) <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold">Quantity</label>
                         <input type="number" name="quantity" class="form-control" value="1" min="1" max="1000" required>
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0 pb-4 px-4">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-semibold">Send Reward</button>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Send Gift</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
+<!-- Charm Levels Modal -->
+<div class="modal fade" id="levelsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4">
+            <form action="{{ route('admin.gifts.levels.update') }}" method="POST">
+                @csrf
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">Charm Level Coin Thresholds</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+                    <div class="row g-2">
+                        @foreach($levelSettings as $lvl)
+                            <div class="col-md-6">
+                                <div class="p-2 border rounded-3 d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary">Lv.{{ $lvl->level }}</span>
+                                    <input type="text" name="levels[{{ $lvl->level }}][title]" value="{{ $lvl->title }}" class="form-control form-control-sm">
+                                    <input type="text" name="levels[{{ $lvl->level }}][required_coins]" value="{{ $lvl->required_coins }}" class="form-control form-control-sm" style="width: 110px;">
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Levels</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
+<!-- SVGA Web Player CDN for real-time .svga animation preview -->
+<script src="https://cdn.jsdelivr.net/npm/svgaplayerweb@2.3.1/build/svga.min.js"></script>
 <script>
-    function openCreateGiftModal() {
-        const modal = new bootstrap.Modal(document.getElementById('createGiftModal'));
-        modal.show();
-    }
-
-    function openLevelsModal() {
-        const modal = new bootstrap.Modal(document.getElementById('levelsModal'));
-        modal.show();
-    }
-
-    function openGiveGiftModal() {
-        const modal = new bootstrap.Modal(document.getElementById('giveGiftModal'));
-        modal.show();
-    }
-
-    function openEditGiftModal(gift) {
-        document.getElementById('editGiftForm').action = `/admin/gifts/${gift.id}`;
-        document.getElementById('editGiftName').value = gift.name || '';
-        document.getElementById('editGiftCoins').value = gift.formatted_coins || gift.coins || '';
-        document.getElementById('editGiftCategory').value = gift.category || 'popular';
-        document.getElementById('editGiftBadge').value = gift.badge || '';
-        document.getElementById('editGiftAnimationType').value = gift.animation_type || 'image';
-        document.getElementById('editGiftAnimationUrl').value = gift.animation_url || '';
-        document.getElementById('editIsActive').checked = !!gift.is_active;
-        document.getElementById('editIsBroadcast').checked = !!gift.is_broadcast;
-        
-        document.getElementById('editImagePreview').src = gift.image_url || '';
-        handleSmartCoinInput(gift.formatted_coins || gift.coins, 'editCoinsPreviewBadge');
-
-        const modal = new bootstrap.Modal(document.getElementById('editGiftModal'));
-        modal.show();
-    }
-
-    /**
-     * Smart coin parser & preview updater.
-     * Supports: 17.70, 17.70K, 17.70k, 17700, 500, 9.99K, 10K
-     */
-    function handleSmartCoinInput(rawVal, targetBadgeId) {
-        if (!rawVal) {
-            document.getElementById(targetBadgeId).innerText = '💎 0';
-            return;
-        }
-
-        let str = String(rawVal).trim().toUpperCase().replace(/[💎\s,]/g, '');
-        let num = 0;
-
-        if (str.endsWith('M')) {
-            num = parseFloat(str.replace('M', '')) * 1000000;
-        } else if (str.endsWith('K')) {
-            num = parseFloat(str.replace('K', '')) * 1000;
-        } else if (!isNaN(parseFloat(str))) {
-            let val = parseFloat(str);
-            if (val > 0 && val < 1000 && str.includes('.')) {
-                num = val * 1000; // e.g. 17.70 -> 17700
-            } else {
-                num = val;
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('popularGiftsChart');
+    if (ctx && typeof Chart !== 'undefined') {
+        const labels = @json($mostPopularGifts->map(fn($x) => $x['gift']->name)->values());
+        const data = @json($mostPopularGifts->map(fn($x) => $x['sent'])->values());
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels.length ? labels : ['No data'],
+                datasets: [{
+                    label: 'Sent',
+                    data: data.length ? data : [0],
+                    backgroundColor: '#fb5a7b',
+                    borderRadius: 6,
+                    barThickness: 18,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                    x: { grid: { display: false } }
+                }
             }
-        }
+        });
+    }
+});
 
-        let formatted = num.toString();
-        if (num >= 1000000) {
-            formatted = (num / 1000000).toFixed(2) + 'M';
-        } else if (num >= 1000) {
-            const k = (num / 1000).toFixed(2);
-            formatted = (k.endsWith('.00') ? parseInt(num/1000) : k) + 'K';
-        }
+let giftModalInstance = null;
+let animModalInstance = null;
+let activeSvgaPlayer = null;
 
-        const badge = document.getElementById(targetBadgeId);
-        if (badge) {
-            badge.innerText = '💎 ' + formatted;
-        }
+function selectGiftFormat(fmt) {
+    document.getElementById('giftFormatInput').value = fmt;
+    ['image', 'gif', 'svga'].forEach(f => {
+        const el = document.getElementById('fmtCard-' + f);
+        el.classList.remove('active-image', 'active-gif', 'active-svga');
+        if (f === fmt) el.classList.add('active-' + f);
+    });
+
+    const fileInput = document.getElementById('giftAssetFileInput');
+    const extBadge = document.getElementById('assetExtBadge');
+    const dropText = document.getElementById('assetDropText');
+    const hint = document.getElementById('assetAcceptedHint');
+    const svgaThumb = document.getElementById('svgaThumbnailSection');
+    const previewTag = document.getElementById('previewFormatTag');
+
+    if (fmt === 'svga') {
+        fileInput.accept = '.svga,.json,.lottie';
+        extBadge.textContent = '.SVGA';
+        extBadge.style.background = '#fff1f2'; extBadge.style.color = '#e11d48';
+        dropText.textContent = 'Click to browse or drag and drop your SVGA Vector file';
+        hint.textContent = 'Accepted formats: SVGA (or Lottie JSON)';
+        svgaThumb.classList.remove('d-none');
+        previewTag.textContent = 'SVGA Vector';
+    } else if (fmt === 'gif') {
+        fileInput.accept = '.gif';
+        extBadge.textContent = '.GIF';
+        extBadge.style.background = '#f1f5f9'; extBadge.style.color = '#334155';
+        dropText.textContent = 'Click to browse or drag and drop your Animated GIF file';
+        hint.textContent = 'Accepted formats: GIF';
+        svgaThumb.classList.add('d-none');
+        previewTag.textContent = 'Animated GIF';
+    } else {
+        fileInput.accept = '.jpg,.jpeg,.png,.webp';
+        extBadge.textContent = '.JPG,.JPEG,.PNG,.WEBP';
+        extBadge.style.background = '#ecfeff'; extBadge.style.color = '#0891b2';
+        dropText.textContent = 'Click to browse or drag and drop your Static Image file';
+        hint.textContent = 'Accepted formats: JPG, JPEG, PNG, WEBP';
+        svgaThumb.classList.add('d-none');
+        previewTag.textContent = 'Static Image';
+    }
+}
+
+function handleAssetFileSelect(input) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const nameEl = document.getElementById('selectedAssetName');
+    nameEl.textContent = 'Selected: ' + file.name;
+    nameEl.classList.remove('d-none');
+
+    const previewSection = document.getElementById('livePreviewSection');
+    const imgEl = document.getElementById('modalAssetPreviewImg');
+    const thumbEl = document.getElementById('modalThumbPreviewImg');
+    previewSection.classList.remove('d-none');
+
+    if (file.name.toLowerCase().endsWith('.svga')) {
+        imgEl.style.display = 'none';
+        const reader = new FileReader();
+        reader.onload = function() {
+            playSvgaUrl(document.getElementById('modalSvgaCanvas'), URL.createObjectURL(file));
+        };
+        reader.readAsArrayBuffer(file);
+    } else {
+        const url = URL.createObjectURL(file);
+        imgEl.src = url;
+        imgEl.style.display = 'block';
+        thumbEl.src = url;
+        thumbEl.style.display = 'block';
+    }
+}
+
+function previewThumbImage(input) {
+    if (!input.files || !input.files[0]) return;
+    const url = URL.createObjectURL(input.files[0]);
+    const thumbEl = document.getElementById('modalThumbPreviewImg');
+    thumbEl.src = url;
+    thumbEl.style.display = 'block';
+    document.getElementById('livePreviewSection').classList.remove('d-none');
+}
+
+function openCreateGiftModal(defaultCategory = null) {
+    const form = document.getElementById('giftForm');
+    form.action = "{{ route('admin.gifts.store') }}";
+    document.getElementById('giftFormMethod').value = 'POST';
+    document.getElementById('giftModalTitle').textContent = 'Add New Gift';
+    document.getElementById('giftModalModeBadge').textContent = 'New Gift';
+    document.getElementById('giftModalSubtitle').textContent = 'Configure gift parameters and upload animations or artwork.';
+    document.getElementById('giftSubmitBtn').innerHTML = '<i class="fa-solid fa-plus me-1"></i> Create Gift';
+    form.reset();
+    if (defaultCategory) {
+        document.getElementById('giftCategoryInput').value = defaultCategory;
+    }
+    document.getElementById('selectedAssetName').classList.add('d-none');
+    document.getElementById('livePreviewSection').classList.add('d-none');
+    selectGiftFormat('image');
+
+    giftModalInstance = giftModalInstance || new bootstrap.Modal(document.getElementById('giftModal'));
+    giftModalInstance.show();
+}
+
+function openEditGiftModal(gift) {
+    const form = document.getElementById('giftForm');
+    form.action = "{{ url('admin/gifts') }}/" + gift.id;
+    document.getElementById('giftFormMethod').value = 'PUT';
+    document.getElementById('giftModalTitle').textContent = 'Edit Gift';
+    document.getElementById('giftModalModeBadge').textContent = 'Edit Mode';
+    document.getElementById('giftModalSubtitle').textContent = 'Update gift information, pricing, and visual assets.';
+    document.getElementById('giftSubmitBtn').innerHTML = '<i class="fa-solid fa-check me-1"></i> Update Gift';
+
+    document.getElementById('giftNameInput').value = gift.name || '';
+    document.getElementById('giftCoinsInput').value = gift.coins || 100;
+    document.getElementById('giftCategoryInput').value = gift.category || 'popular';
+    document.getElementById('giftBadgeInput').value = gift.badge || '';
+    document.getElementById('giftActiveInput').checked = !!gift.is_active;
+    document.getElementById('giftBroadcastInput').checked = !!gift.is_broadcast;
+
+    const fmt = ['svga', 'gif', 'image'].includes(gift.format) ? gift.format : 'image';
+    selectGiftFormat(fmt);
+
+    const previewSection = document.getElementById('livePreviewSection');
+    const thumbEl = document.getElementById('modalThumbPreviewImg');
+    const imgEl = document.getElementById('modalAssetPreviewImg');
+    previewSection.classList.remove('d-none');
+    if (gift.image_url) {
+        thumbEl.src = gift.image_url;
+        thumbEl.style.display = 'block';
+    }
+    if (fmt === 'svga' && gift.animation_url) {
+        imgEl.style.display = 'none';
+        playSvgaUrl(document.getElementById('modalSvgaCanvas'), gift.animation_url);
+    } else if (gift.image_url) {
+        imgEl.src = gift.image_url;
+        imgEl.style.display = 'block';
     }
 
-    function previewImageFile(input, previewImgId) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                document.getElementById(previewImgId).src = e.target.result;
-            };
-            reader.readAsDataURL(input.files[0]);
-        }
+    giftModalInstance = giftModalInstance || new bootstrap.Modal(document.getElementById('giftModal'));
+    giftModalInstance.show();
+}
+
+function playSvgaUrl(container, url) {
+    if (typeof SVGA === 'undefined') return;
+    try {
+        const player = new SVGA.Player(container);
+        const parser = new SVGA.Parser(container);
+        parser.load(url, function(videoItem) {
+            player.setVideoItem(videoItem);
+            player.startAnimation();
+        });
+        return player;
+    } catch (e) {
+        console.warn('SVGA preview error:', e);
     }
+}
+
+function openAnimationPreview(name, formatLabel, url) {
+    document.getElementById('animPreviewTitle').textContent = name + ' (' + formatLabel + ')';
+    const svgaBox = document.getElementById('svgaPlayerContainer');
+    const gifImg = document.getElementById('gifPlayerContainer');
+    const errEl = document.getElementById('animPreviewError');
+    errEl.classList.add('d-none');
+    svgaBox.innerHTML = '';
+
+    animModalInstance = animModalInstance || new bootstrap.Modal(document.getElementById('animationPreviewModal'));
+    animModalInstance.show();
+
+    if (formatLabel === 'SVGA') {
+        gifImg.style.display = 'none';
+        svgaBox.style.display = 'block';
+        if (typeof SVGA !== 'undefined' && url) {
+            try {
+                activeSvgaPlayer = new SVGA.Player('#svgaPlayerContainer');
+                const parser = new SVGA.Parser('#svgaPlayerContainer');
+                parser.load(url, function(videoItem) {
+                    activeSvgaPlayer.setVideoItem(videoItem);
+                    activeSvgaPlayer.startAnimation();
+                }, function() {
+                    errEl.textContent = 'Could not load SVGA file from: ' + url;
+                    errEl.classList.remove('d-none');
+                });
+            } catch (e) {
+                errEl.textContent = 'SVGA player error: ' + e.message;
+                errEl.classList.remove('d-none');
+            }
+        } else {
+            errEl.textContent = 'No SVGA asset URL attached to this gift yet.';
+            errEl.classList.remove('d-none');
+        }
+    } else {
+        svgaBox.style.display = 'none';
+        gifImg.src = url;
+        gifImg.style.display = 'block';
+    }
+}
+
+function openGiveGiftModal() {
+    new bootstrap.Modal(document.getElementById('giveGiftModal')).show();
+}
+function openLevelsModal() {
+    new bootstrap.Modal(document.getElementById('levelsModal')).show();
+}
 </script>
 @endpush

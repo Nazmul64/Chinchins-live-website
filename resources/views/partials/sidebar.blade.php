@@ -65,14 +65,43 @@
         <!-- Live Platform & Coin Management -->
         <div class="menu-category-title">Management</div>
 
-        <!-- Users & Coins -->
+        <!-- Users Management (Real, Fake, Blocked, Banned, Live Banned) -->
         @hasPermission('users.view')
-        <a href="{{ route('admin.users.index') }}" class="menu-item {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
-            <div class="menu-item-left">
-                <i class="fa-solid fa-users" style="color: #3b82f6;"></i>
-                <span>Users & Balance</span>
+        <div class="menu-item-group {{ request()->routeIs('admin.users.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-users" style="color: #3b82f6;"></i>
+                    <span>Users</span>
+                </div>
+                <i class="fa-solid fa-chevron-right menu-arrow"></i>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.users.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.users.index') }}" class="submenu-item {{ request()->routeIs('admin.users.index') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>All Users & Balance</span>
+                </a>
+                <a href="{{ route('admin.users.real') }}" class="submenu-item {{ request()->routeIs('admin.users.real') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Real Users</span>
+                </a>
+                <a href="{{ route('admin.users.fake') }}" class="submenu-item {{ request()->routeIs('admin.users.fake*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Fake Users</span>
+                </a>
+                <a href="{{ route('admin.users.blocked') }}" class="submenu-item {{ request()->routeIs('admin.users.blocked*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Blocked Users</span>
+                </a>
+                <a href="{{ route('admin.users.banned') }}" class="submenu-item {{ request()->routeIs('admin.users.banned*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Banned Users</span>
+                </a>
+                <a href="{{ route('admin.users.live-banned') }}" class="submenu-item {{ request()->routeIs('admin.users.live-banned*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Live Banned Users</span>
+                </a>
             </div>
-        </a>
+        </div>
         @endhasPermission
 
         <!-- Live Chat Users & 24/7 Support -->
@@ -95,6 +124,14 @@
             </div>
         </a>
         @endhasPermission
+
+        <!-- Coin Seller List -->
+        <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-coins" style="color: #0ea5e9;"></i>
+                <span>Coin Seller</span>
+            </div>
+        </a>
 
         <!-- Resellers Management (New) -->
         <div class="menu-item-group {{ request()->routeIs('admin.resellers.*') ? 'active open' : '' }}">
@@ -224,17 +261,40 @@
         </a>
         @endhasPermission
 
-        <!-- Gifts & Rewards System -->
+        <!-- Gifts & Rewards System (Category, Gift, Gift Transactions, Broadcast Gift) -->
         @hasPermission('gifts.view')
-        <a href="{{ route('admin.gifts.index') }}" class="menu-item {{ request()->routeIs('admin.gifts.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
-            <div class="menu-item-left">
-                <i class="fa-solid fa-gift" style="color: #f43f5e;"></i>
-                <span>Gifts & Rewards</span>
+        <div class="menu-item-group {{ request()->routeIs('admin.gifts.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.gifts.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-gift" style="color: #f43f5e;"></i>
+                    <span>Gift</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    @if($activeGiftsTotal > 0)
+                        <span class="badge bg-pink-subtle text-pink rounded-pill" style="font-size: 11px; padding: 2px 7px; background: rgba(244,63,94,0.15); color: #f43f5e;">{{ $activeGiftsTotal }}</span>
+                    @endif
+                    <i class="fa-solid fa-chevron-right menu-arrow"></i>
+                </div>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.gifts.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.gifts.categories') }}" class="submenu-item {{ request()->routeIs('admin.gifts.categories*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Category</span>
+                </a>
+                <a href="{{ route('admin.gifts.index') }}" class="submenu-item {{ request()->routeIs('admin.gifts.index') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Gift</span>
+                </a>
+                <a href="{{ route('admin.gifts.transactions') }}" class="submenu-item {{ request()->routeIs('admin.gifts.transactions') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Gift Transactions</span>
+                </a>
+                <a href="{{ route('admin.gifts.broadcast') }}" class="submenu-item {{ request()->routeIs('admin.gifts.broadcast') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Broadcast Gift</span>
+                </a>
             </div>
-            @if($activeGiftsTotal > 0)
-                <span class="badge bg-pink-subtle text-pink rounded-pill" style="font-size: 11px; padding: 2px 7px; background: rgba(244,63,94,0.15); color: #f43f5e;">{{ $activeGiftsTotal }}</span>
-            @endif
-        </a>
+        </div>
         @endhasPermission
 
         <!-- My Bag (আমার ব্যাগ) Items & Backpack System -->

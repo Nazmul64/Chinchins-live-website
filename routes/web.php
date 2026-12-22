@@ -52,10 +52,22 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         return redirect()->route('admin.dashboard')->with('success', 'Database tables migrated, roles seeded, and cache cleared successfully!');
     })->name('system.setup');
 
-    // Users Management
+    // Users Management (Real, Fake, Blocked, Banned, Live Banned)
     Route::middleware(['permission:users.view'])->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
+        Route::get('/users/real', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'realUsers'])->name('users.real');
+        Route::get('/users/fake', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'fakeUsers'])->name('users.fake');
+        Route::post('/users/fake', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'storeFakeUser'])->name('users.fake.store');
+        Route::post('/users/{id}/toggle-fake', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'toggleFakeStatus'])->whereNumber('id')->name('users.toggle-fake');
+        Route::get('/users/blocked', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'blockedUsers'])->name('users.blocked');
+        Route::delete('/users/blocked/{id}', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'unblockPair'])->whereNumber('id')->name('users.blocked.unblock');
+        Route::get('/users/banned', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'bannedUsers'])->name('users.banned');
+        Route::post('/users/ban', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'banUser'])->name('users.ban');
+        Route::post('/users/{id}/unban', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'unbanUser'])->whereNumber('id')->name('users.unban');
+        Route::get('/users/live-banned', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'liveBannedUsers'])->name('users.live-banned');
+        Route::post('/users/live-ban', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'liveBanUser'])->name('users.live-ban');
+        Route::post('/users/{id}/live-unban', [\App\Http\Controllers\Admin\UserModerationAdminController::class, 'liveUnbanUser'])->whereNumber('id')->name('users.live-unban');
+        Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id')->name('users.show');
     });
     Route::match(['get', 'post'], '/users/{id}/adjust-coins', [UserController::class, 'adjustCoins'])->name('users.adjust-coins')->middleware('permission:users.adjust_coins');
     Route::match(['get', 'post'], '/users/{id}/coins', [UserController::class, 'adjustCoins'])->middleware('permission:users.adjust_coins');
@@ -82,6 +94,14 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::put('/payment-methods/{id}', [PaymentMethodController::class, 'update'])->name('payment-methods.update')->middleware('permission:payment_methods.edit');
     Route::delete('/payment-methods/{id}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy')->middleware('permission:payment_methods.delete');
     Route::post('/payment-methods/{id}/toggle-status', [PaymentMethodController::class, 'toggleStatus'])->name('payment-methods.toggle-status')->middleware('permission:payment_methods.toggle_status');
+
+    // Coin Sellers Management (Unified with Resellers)
+    Route::prefix('coin-sellers')->name('coin-sellers.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\CoinSellerAdminController::class, 'index'])->name('index');
+        Route::post('/{id}/approve', [\App\Http\Controllers\Admin\CoinSellerAdminController::class, 'approve'])->whereNumber('id')->name('approve');
+        Route::post('/{id}/reject', [\App\Http\Controllers\Admin\CoinSellerAdminController::class, 'reject'])->whereNumber('id')->name('reject');
+        Route::post('/{id}/tier', [\App\Http\Controllers\Admin\CoinSellerAdminController::class, 'updateTier'])->whereNumber('id')->name('tier');
+    });
 
     // Resellers Management
     Route::prefix('resellers')->name('resellers.')->group(function () {
@@ -152,12 +172,21 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::post('/kyc/{id}/reject', [\App\Http\Controllers\Admin\KycAdminController::class, 'reject'])->name('kyc.reject')->middleware('permission:kyc.reject');
     Route::post('/kyc/{id}/revoke', [\App\Http\Controllers\Admin\KycAdminController::class, 'revoke'])->name('kyc.revoke')->middleware('permission:kyc.revoke');
 
-    // Gifts & Rewards Management
+    // Gifts & Rewards Management (Categories, Catalog, Transactions, Broadcast Gifts)
     Route::get('/gifts', [\App\Http\Controllers\Admin\GiftController::class, 'index'])->name('gifts.index')->middleware('permission:gifts.view');
+    Route::get('/gifts/categories', [\App\Http\Controllers\Admin\GiftController::class, 'categories'])->name('gifts.categories')->middleware('permission:gifts.view');
+    Route::post('/gifts/categories', [\App\Http\Controllers\Admin\GiftController::class, 'storeCategory'])->name('gifts.categories.store')->middleware('permission:gifts.create');
+    Route::put('/gifts/categories/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'updateCategory'])->whereNumber('id')->name('gifts.categories.update')->middleware('permission:gifts.edit');
+    Route::post('/gifts/categories/{id}/toggle', [\App\Http\Controllers\Admin\GiftController::class, 'toggleCategoryStatus'])->whereNumber('id')->name('gifts.categories.toggle')->middleware('permission:gifts.edit');
+    Route::delete('/gifts/categories/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'destroyCategory'])->whereNumber('id')->name('gifts.categories.destroy')->middleware('permission:gifts.delete');
+    Route::get('/gifts/transactions', [\App\Http\Controllers\Admin\GiftController::class, 'transactions'])->name('gifts.transactions')->middleware('permission:gifts.view');
+    Route::get('/gifts/broadcast', [\App\Http\Controllers\Admin\GiftController::class, 'broadcastGifts'])->name('gifts.broadcast')->middleware('permission:gifts.view');
     Route::post('/gifts', [\App\Http\Controllers\Admin\GiftController::class, 'store'])->name('gifts.store')->middleware('permission:gifts.create');
-    Route::put('/gifts/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'update'])->name('gifts.update')->middleware('permission:gifts.edit');
-    Route::delete('/gifts/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'destroy'])->name('gifts.destroy')->middleware('permission:gifts.delete');
-    Route::post('/gifts/{id}/toggle-status', [\App\Http\Controllers\Admin\GiftController::class, 'toggleStatus'])->name('gifts.toggle-status')->middleware('permission:gifts.edit');
+    Route::put('/gifts/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'update'])->whereNumber('id')->name('gifts.update')->middleware('permission:gifts.edit');
+    Route::delete('/gifts/{id}', [\App\Http\Controllers\Admin\GiftController::class, 'destroy'])->whereNumber('id')->name('gifts.destroy')->middleware('permission:gifts.delete');
+    Route::post('/gifts/{id}/toggle-status', [\App\Http\Controllers\Admin\GiftController::class, 'toggleStatus'])->whereNumber('id')->name('gifts.toggle-status')->middleware('permission:gifts.edit');
+    Route::post('/gifts/{id}/toggle-top', [\App\Http\Controllers\Admin\GiftController::class, 'toggleTopGift'])->whereNumber('id')->name('gifts.toggle-top')->middleware('permission:gifts.edit');
+    Route::post('/gifts/{id}/toggle-broadcast', [\App\Http\Controllers\Admin\GiftController::class, 'toggleBroadcast'])->whereNumber('id')->name('gifts.toggle-broadcast')->middleware('permission:gifts.edit');
     Route::post('/gifts/give-to-user', [\App\Http\Controllers\Admin\GiftController::class, 'giveGiftToUser'])->name('gifts.give')->middleware('permission:gifts.give_to_user');
     Route::post('/gifts/levels', [\App\Http\Controllers\Admin\GiftController::class, 'updateLevels'])->name('gifts.levels.update')->middleware('permission:gifts.settings');
     Route::get('/gifts/logs', [\App\Http\Controllers\Admin\GiftController::class, 'logs'])->name('gifts.logs')->middleware('permission:gifts.view');
