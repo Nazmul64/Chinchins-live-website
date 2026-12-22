@@ -104,8 +104,20 @@ class DailyRewardController extends Controller
             ], 401);
         }
 
+        $isGlobalEnabled = filter_var(\App\Models\AppSetting::get('daily_rewards_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        if (!$isGlobalEnabled) {
+            return response()->json([
+                'status'      => true,
+                'is_enabled'  => false,
+                'can_claim'   => false,
+                'show_popup'  => false,
+                'message'     => 'Daily rewards are currently inactive.',
+                'data'        => [],
+            ]);
+        }
+
         $this->ensureDefaultRewards();
-        $rewards = DailyReward::orderBy('day_number')->get();
+        $rewards = DailyReward::where('is_active', true)->orderBy('day_number')->get();
 
         $lastClaim = UserDailyClaim::where('user_id', $user->id)
             ->latest('claimed_at')

@@ -282,6 +282,38 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     });
     Route::get('/withdraw-manage', [\App\Http\Controllers\Admin\AnalyticsAndHistoryAdminController::class, 'withdrawManage'])->name('withdraw-manage.index');
 
+    // App Languages (Localization)
+    Route::prefix('app-languages')->name('app-languages.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'languages'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'storeLanguage'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'updateLanguage'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'toggleLanguage'])->whereNumber('id')->name('toggle');
+        Route::post('/{id}/default', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'setDefaultLanguage'])->whereNumber('id')->name('default');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'destroyLanguage'])->whereNumber('id')->name('destroy');
+    });
+
+    // Unified Report Management & Report Reasons
+    Route::prefix('report-manage')->name('report-manage.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'reportManage'])->name('index');
+        Route::post('/{id}/resolve', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'resolveReport'])->whereNumber('id')->name('resolve');
+        Route::post('/{id}/dismiss', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'dismissReport'])->whereNumber('id')->name('dismiss');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'destroyReport'])->whereNumber('id')->name('destroy');
+    });
+    Route::prefix('report-reasons')->name('report-reasons.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'reportReasons'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'storeReportReason'])->name('store');
+        Route::put('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'updateReportReason'])->whereNumber('id')->name('update');
+        Route::post('/{id}/toggle', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'toggleReportReason'])->whereNumber('id')->name('toggle');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'destroyReportReason'])->whereNumber('id')->name('destroy');
+    });
+
+    // Help Center (Customer Support Tickets)
+    Route::prefix('help-center')->name('help-center.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'helpCenter'])->name('index');
+        Route::post('/{id}/solve', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'markTicketSolved'])->whereNumber('id')->name('solve');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\LocalizationAndSupportAdminController::class, 'destroyTicket'])->whereNumber('id')->name('destroy');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');
@@ -301,6 +333,7 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
 
     // 7-Day Check-in Daily Rewards Management
     Route::get('/daily-rewards', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'index'])->name('daily-rewards.index');
+    Route::post('/daily-rewards/toggle-global', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleGlobal'])->name('daily-rewards.toggle-global');
     Route::match(['PUT', 'POST'], '/daily-rewards/{id}', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'update'])->whereNumber('id')->name('daily-rewards.update');
     Route::post('/daily-rewards/{id}/toggle-status', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleStatus'])->whereNumber('id')->name('daily-rewards.toggle-status');
 

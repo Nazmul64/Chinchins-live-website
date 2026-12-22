@@ -43,13 +43,15 @@ class DailyRewardAdminController extends Controller
         $todayClaims = UserDailyClaim::whereDate('claimed_at', today())->count();
         $totalCoinsDistributed = UserDailyClaim::sum('coins_awarded');
         $recentClaims = UserDailyClaim::with('user')->latest('claimed_at')->limit(15)->get();
+        $isGlobalEnabled = filter_var(\App\Models\AppSetting::get('daily_rewards_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
 
         return view('admin.daily-rewards.index', compact(
             'rewards',
             'totalClaims',
             'todayClaims',
             'totalCoinsDistributed',
-            'recentClaims'
+            'recentClaims',
+            'isGlobalEnabled'
         ));
     }
 
@@ -117,5 +119,17 @@ class DailyRewardAdminController extends Controller
         $reward->save();
 
         return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$reward->day_number} status updated.");
+    }
+
+    /**
+     * Global Enable/Disable Daily Claim Rewards in the Flutter App.
+     */
+    public function toggleGlobal()
+    {
+        $current = filter_var(\App\Models\AppSetting::get('daily_rewards_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        $next = !$current;
+        \App\Models\AppSetting::set('daily_rewards_enabled', $next ? '1' : '0', 'rewards');
+
+        return redirect()->route('admin.daily-rewards.index')->with('success', 'Daily Claim Rewards is now ' . ($next ? 'ACTIVE in App' : 'INACTIVE (Hidden from App)') . '.');
     }
 }

@@ -1591,6 +1591,11 @@ Route::get('/host/levels', [\App\Http\Controllers\Api\PlatformEngagementApiContr
 Route::get('/live/history', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'liveStreamHistory']);
 Route::get('/wallet/coin-history', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'coinHistory']);
 Route::get('/coin-plans', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'coinPlans']);
+Route::get('/app-languages', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'appLanguages']);
+Route::get('/report-reasons', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'reportReasons']);
+Route::post('/reports/submit', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitReport']);
+Route::post('/help/submit', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'submitHelpTicket']);
+Route::get('/help/my-tickets', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'myHelpTickets']);
 
 
 

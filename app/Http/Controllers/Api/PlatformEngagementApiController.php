@@ -532,4 +532,107 @@ class PlatformEngagementApiController extends Controller
         $plans = \App\Models\CoinPackage::where('is_active', true)->orderBy('coins')->get();
         return response()->json(['status' => true, 'data' => $plans]);
     }
+
+    /* ==================== APP LANGUAGES, REPORT REASONS, CONTENT REPORTS & HELP CENTER ==================== */
+
+    public function appLanguages(): JsonResponse
+    {
+        $langs = \App\Models\AppLanguage::where('is_active', true)->orderByDesc('is_default')->orderBy('sort_order')->get();
+        return response()->json(['status' => true, 'data' => $langs]);
+    }
+
+    public function reportReasons(): JsonResponse
+    {
+        $reasons = \App\Models\ReportReason::where('is_active', true)->orderBy('sort_order')->get();
+        return response()->json(['status' => true, 'data' => $reasons]);
+    }
+
+    public function submitReport(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate([
+            'report_type'      => 'required|in:short,post,user,comment',
+            'reason_text'      => 'required|string|max:255',
+            'reason_id'        => 'nullable|integer',
+            'reported_user_id' => 'nullable|integer',
+            'target_id'        => 'nullable|integer',
+            'target_preview'   => 'nullable|string|max:500',
+        ]);
+
+        $report = \App\Models\ContentReport::create([
+            'reporter_id'      => $user->id,
+            'reported_user_id' => $request->input('reported_user_id'),
+            'report_type'      => $request->report_type,
+            'target_id'        => $request->input('target_id'),
+            'target_preview'   => $request->input('target_preview'),
+            'reason_id'        => $request->input('reason_id'),
+            'reason_text'      => trim($request->reason_text),
+            'status'           => 'pending',
+        ]);
+
+        if (in_array($request->report_type, ['short', 'post'], true) && $request->filled('target_id')) {
+            SocialPost::where('id', $request->target_id)->increment('reports_count');
+        }
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Report submitted to admin moderation.',
+            'data'    => $report,
+        ], 201);
+    }
+
+    public function submitHelpTicket(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate([
+            'title'       => 'required|string|max:200',
+            'description' => 'required|string|max:2000',
+            'contact'     => 'nullable|string|max:150',
+            'attachment'  => 'nullable|image|max:10240',
+        ]);
+
+        $attPath = null;
+        if ($request->hasFile('attachment')) {
+            $dir = public_path('uploads/help');
+            if (!File::exists($dir)) File::makeDirectory($dir, 0777, true, true);
+            $f = $request->file('attachment');
+            $name = 'help_' . time() . '_' . Str::random(6) . '.' . $f->getClientOriginalExtension();
+            $f->move($dir, $name);
+            $attPath = 'uploads/help/' . $name;
+        }
+
+        $ticket = \App\Models\HelpTicket::create([
+            'user_id'        => $user->id,
+            'title'          => trim($request->title),
+            'description'    => trim($request->description),
+            'contact'        => trim((string) ($request->input('contact') ?: $user->email)),
+            'attachment_url' => $attPath,
+            'status'         => 'pending',
+        ]);
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Help ticket submitted! Our support team will review it shortly.',
+            'data'    => $ticket,
+        ], 201);
+    }
+
+    public function myHelpTickets(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $tickets = \App\Models\HelpTicket::where('user_id', $user->id)->latest()->limit(50)->get();
+        return response()->json(['status' => true, 'data' => $tickets]);
+    }
 }

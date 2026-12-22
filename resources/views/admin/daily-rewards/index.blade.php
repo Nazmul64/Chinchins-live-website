@@ -18,7 +18,14 @@
             </h1>
             <p class="page-subtitle mb-0">Configure daily reward coins, upload custom icons for Day 1–7, and monitor user 12-hour cooldown claims.</p>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <form action="{{ route('admin.daily-rewards.toggle-global') }}" method="POST" class="d-inline">
+                @csrf
+                <button type="submit" class="btn rounded-pill px-3 py-2 fw-bold shadow-sm {{ ($isGlobalEnabled ?? true) ? 'btn-success' : 'btn-danger' }}" style="font-size: 13px;">
+                    <i class="fa-solid fa-{{ ($isGlobalEnabled ?? true) ? 'toggle-on' : 'toggle-off' }} me-1"></i>
+                    {{ ($isGlobalEnabled ?? true) ? 'Active in App (Click to Disable)' : 'Inactive / Hidden in App (Click to Enable)' }}
+                </button>
+            </form>
             <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold" style="font-size: 13px;">
                 <i class="fa-solid fa-clock me-1"></i> 12-Hour Cooldown Logic Active
             </span>

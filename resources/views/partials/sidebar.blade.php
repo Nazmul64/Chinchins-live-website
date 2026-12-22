@@ -430,6 +430,30 @@
                 <span>Withdraw Manage</span>
             </div>
         </a>
+        <a href="{{ route('admin.app-languages.index') }}" class="menu-item {{ request()->routeIs('admin.app-languages.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-language" style="color: #ec4899;"></i>
+                <span>App Language</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.report-manage.index') }}" class="menu-item {{ request()->routeIs('admin.report-manage.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-file-shield" style="color: #ef4444;"></i>
+                <span>Report Management</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.report-reasons.index') }}" class="menu-item {{ request()->routeIs('admin.report-reasons.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-list-ul" style="color: #f59e0b;"></i>
+                <span>Report Reasons</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.help-center.index') }}" class="menu-item {{ request()->routeIs('admin.help-center.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-regular fa-circle-question" style="color: #06b6d4;"></i>
+                <span>Help Center</span>
+            </div>
+        </a>
 
         <!-- My Bag (আমার ব্যাগ) Items & Backpack System -->
         @hasPermission('bag_items.view')
