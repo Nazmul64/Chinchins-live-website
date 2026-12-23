@@ -163,8 +163,8 @@ class TrxWingoService {
         $timeType = $data['time_type'] ?? '1m';
         $period = $this->getOrCreatePeriod($timeType);
 
-        // Lock betting during the last 5 seconds
-        if (Carbon::now()->diffInSeconds($period->ends_at, false) <= 5) {
+        // Lock betting during the last 2 seconds
+        if (Carbon::now()->diffInSeconds($period->ends_at, false) <= 2) {
             throw new Exception('বেটিং সময় শেষ হয়ে গেছে! পরবর্তী রাউন্ডের জন্য অপেক্ষা করুন।');
         }
 

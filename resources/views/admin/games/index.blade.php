@@ -109,28 +109,28 @@
                     @endphp
                     <div class="col-md-4 col-lg-3">
                         <div class="border rounded-4 overflow-hidden h-100 d-flex flex-column shadow-sm bg-white {{ !($g->is_master_active ?? true) ? 'opacity-50' : '' }}">
-                            <div class="position-relative text-white d-flex flex-column justify-content-end" style="background:{{ $g->banner_gradient }};height:135px;overflow:hidden;">
+                            <div class="position-relative text-white" style="background:#0f172a;">
                                 @if(!empty($g->thumbnail_url))
                                     <img src="{{ str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url) }}"
                                          alt="{{ $g->name }}"
-                                         class="position-absolute top-0 start-0 w-100 h-100"
-                                         style="object-fit:cover;">
-                                    <div class="position-absolute top-0 start-0 w-100 h-100" style="background:linear-gradient(180deg,rgba(0,0,0,0.08) 0%,rgba(0,0,0,0.82) 100%);"></div>
+                                         style="width:100%;height:auto;display:block;object-fit:contain;">
+                                @else
+                                    <div class="d-flex align-items-center justify-content-center" style="background:{{ $g->banner_gradient }};height:180px;font-size:48px;">{{ $g->icon_emoji ?: '🎮' }}</div>
                                 @endif
                                 <div class="position-absolute top-0 start-0 m-2 d-flex gap-1">
                                     @if($g->free_play_mode)
-                                        <span class="badge bg-success" style="font-size:9px;">FREE PLAY</span>
+                                        <span class="badge bg-success shadow-sm" style="font-size:9px;">FREE PLAY</span>
                                     @endif
                                     @if($g->supports_multiplayer)
-                                        <span class="badge bg-info text-dark" style="font-size:9px;">MULTI</span>
+                                        <span class="badge bg-info text-dark shadow-sm" style="font-size:9px;">MULTI</span>
                                     @elseif($g->supports_1v1)
-                                        <span class="badge bg-warning text-dark" style="font-size:9px;">1v1</span>
+                                        <span class="badge bg-warning text-dark shadow-sm" style="font-size:9px;">1v1</span>
                                     @endif
                                 </div>
-                                <span class="badge bg-dark bg-opacity-75 text-uppercase position-absolute top-0 end-0 m-2" style="font-size:10px;">{{ $g->category }}</span>
-                                <div class="position-relative p-2 px-3">
-                                    <div class="fw-bold small text-truncate">{{ $g->icon_emoji ?: '🎮' }} {{ $g->name }}</div>
-                                </div>
+                                <span class="badge bg-dark bg-opacity-75 text-uppercase position-absolute top-0 end-0 m-2 shadow-sm" style="font-size:10px;">{{ $g->category }}</span>
+                            </div>
+                            <div class="px-3 pt-2 pb-1 border-bottom bg-light">
+                                <div class="fw-bold small text-dark text-truncate">{{ $g->icon_emoji ?: '🎮' }} {{ $g->name }}</div>
                             </div>
                             <div class="p-3 flex-grow-1 small">
                                 <div class="d-flex justify-content-between text-muted mb-2" style="font-size:11px;">

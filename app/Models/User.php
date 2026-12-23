@@ -1618,14 +1618,49 @@ class User extends Authenticatable
 
     /**
      * Unified balance bridge for imported F:\game modules (maps directly to Chinchins Diamond `coins`).
+     * Admins automatically get unlimited Free Test Mode credits when testing games.
      */
     public function getBalanceAttribute(): float
     {
-        return (float) ($this->attributes['coins'] ?? 0);
+        if ($this->canAccessAdmin()) {
+            return 999999.0;
+        }
+        return (float) ($this->attributes['coins'] ?? $this->attributes['balance'] ?? 0);
     }
 
     public function setBalanceAttribute($value): void
     {
-        $this->attributes['coins'] = max(0, (int) round((float) $value));
+        if ($this->canAccessAdmin()) {
+            return;
+        }
+        $val = max(0, (float) $value);
+        $this->attributes['balance'] = $val;
+        $this->attributes['coins'] = (int) round($val);
+    }
+
+    public function decrement($column, $amount = 1, array $extra = [])
+    {
+        if ($column === 'balance') {
+            if ($this->canAccessAdmin()) {
+                return 1; // Admin Free Test Mode — never deducts real coins
+            }
+            $res = parent::decrement('coins', $amount, $extra);
+            parent::decrement('balance', $amount);
+            return $res;
+        }
+        return parent::decrement($column, $amount, $extra);
+    }
+
+    public function increment($column, $amount = 1, array $extra = [])
+    {
+        if ($column === 'balance') {
+            if ($this->canAccessAdmin()) {
+                return 1; // Admin Free Test Mode
+            }
+            $res = parent::increment('coins', $amount, $extra);
+            parent::increment('balance', $amount);
+            return $res;
+        }
+        return parent::increment($column, $amount, $extra);
     }
 }

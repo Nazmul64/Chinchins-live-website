@@ -681,7 +681,9 @@ class CallController extends Controller
             $callerToken = $this->generateFastLivekitToken($channelName, $caller);
             $receiverToken = $this->generateFastLivekitToken($channelName, $receiver);
         }
-        $livekitUrl = config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
+        $livekitUrl = !empty($streamingSetting->livekit_url)
+            ? $streamingSetting->livekit_url
+            : config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
 
         $maxMinutes = $ratePerMinute > 0 ? ($isCallerFree ? 999999 : (int) floor($caller->coins / $ratePerMinute)) : 0;
 
@@ -742,11 +744,17 @@ class CallController extends Controller
 
     /**
      * Generate Fast In-Memory LiveKit Access Token (< 2ms).
+     * Always prefers Admin Panel StreamingSetting credentials, falling back to config/.env.
      */
     public function generateFastLivekitToken(string $roomName, ?User $user = null, bool $canPublish = true): string
     {
-        $apiKey = config('services.livekit.api_key', env('LIVEKIT_API_KEY', 'APIVbeXzKatSo3u'));
-        $apiSecret = config('services.livekit.api_secret', env('LIVEKIT_API_SECRET', 'thzlQ2sYGQQIxBPQMkjO9Rres6xuuMsqweZdT61XNsK'));
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        $apiKey = !empty($streamingSetting->livekit_api_key)
+            ? trim($streamingSetting->livekit_api_key)
+            : config('services.livekit.api_key', env('LIVEKIT_API_KEY', 'APIVbeXzKatSo3u'));
+        $apiSecret = !empty($streamingSetting->livekit_api_secret)
+            ? trim($streamingSetting->livekit_api_secret)
+            : config('services.livekit.api_secret', env('LIVEKIT_API_SECRET', 'thzlQ2sYGQQIxBPQMkjO9Rres6xuuMsqweZdT61XNsK'));
         $userId = $user?->id ?: 'guest';
 
         if (class_exists('\Agence104\LiveKit\AccessToken')) {
@@ -1617,7 +1625,9 @@ class CallController extends Controller
             $receiverToken = $this->generateFastLivekitToken($call->channel_name, $receiverUserObj);
             $callerToken = $this->generateFastLivekitToken($call->channel_name, $callerUserObj);
         }
-        $livekitUrl = config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
+        $livekitUrl = !empty($streamingSetting->livekit_url)
+            ? $streamingSetting->livekit_url
+            : config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));
 
         // Broadcast CallAccepted, CallAcceptedEvent and PrivateCallAcceptedEvent to Caller & Session Channels
         try {

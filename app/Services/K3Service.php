@@ -17,6 +17,16 @@ class K3Service {
         $this->ensureInitialHistory($timeType);
 
         $now = Carbon::now();
+
+        // Settle any expired unsettled periods first so bets never stay Pending
+        $expiredPeriods = K3Period::where('time_type', $timeType)
+            ->where('status', '!=', 'completed')
+            ->where('ends_at', '<=', $now)
+            ->get();
+        foreach ($expiredPeriods as $expired) {
+            $this->settlePeriod($expired);
+        }
+
         $period = K3Period::where('time_type', $timeType)
             ->where('status', '!=', 'completed')
             ->where('ends_at', '>', $now)
@@ -135,7 +145,7 @@ class K3Service {
         $timeType = $data['time_type'] ?? '1m';
         $period = $this->getOrCreatePeriod($timeType);
 
-        if (Carbon::now()->diffInSeconds($period->ends_at, false) <= 5) {
+        if (Carbon::now()->diffInSeconds($period->ends_at, false) <= 2) {
             throw new Exception('বেটিং টাইম শেষ হয়ে গেছে! পরবর্তী রাউন্ডের জন্য অপেক্ষা করুন।');
         }
 

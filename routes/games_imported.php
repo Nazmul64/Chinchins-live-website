@@ -308,12 +308,14 @@ Route::post('/api/indian-poker/place-bet', [\App\Http\Controllers\Api\IndianPoke
 Route::get('/api/user/live-balance', function () {
     if (Auth::check()) {
         $user = Auth::user()->fresh();
-        $bal = (float) ($user->coins ?? $user->wallet_balance ?? 0);
+        $isAdmin = method_exists($user, 'canAccessAdmin') && $user->canAccessAdmin();
+        $bal = $isAdmin ? 999999.00 : (float) ($user->coins ?? $user->wallet_balance ?? 0);
         return response()->json([
-            'success'           => true,
-            'balance'           => $bal,
-            'currency'          => $user->currency_code ?: 'BDT',
-            'formatted_balance' => number_format($bal, 2, '.', ''),
+            'success'            => true,
+            'is_admin_free_test' => $isAdmin,
+            'balance'            => $bal,
+            'currency'           => $isAdmin ? 'FREE' : ($user->currency_code ?: 'BDT'),
+            'formatted_balance'  => number_format($bal, 2, '.', ''),
         ]);
     }
     return response()->json(['success' => false, 'balance' => 0.00], 401);
