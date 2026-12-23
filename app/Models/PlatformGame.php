@@ -117,7 +117,9 @@ class PlatformGame extends Model
             'icon_emoji'               => $this->icon_emoji ?: '🎮',
             'banner_gradient'          => $this->banner_gradient,
             'thumbnail_url'            => !empty($this->thumbnail_url)
-                ? (str_starts_with($this->thumbnail_url, 'http') ? $this->thumbnail_url : asset($this->thumbnail_url))
+                ? (str_starts_with($this->thumbnail_url, 'http')
+                    ? $this->thumbnail_url
+                    : url('/api/game-media/' . ltrim($this->thumbnail_url, '/')))
                 : null,
             'launch_url'               => $this->effective_launch_url,
             'is_master_active'         => (bool) ($this->is_master_active ?? true),

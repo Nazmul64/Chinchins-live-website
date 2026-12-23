@@ -1631,6 +1631,21 @@ Route::prefix('earnings')->group(function () {
 // ==========================================
 // 🎮 Games Center & Live Room Social Gaming RESTful APIs
 // ==========================================
+// CORS-safe Game Media Image Proxy (allows Flutter Chrome Web & Mobile to load game thumbnails with zero CORS blocks)
+Route::get('/game-media/{path}', function (string $path) {
+    $safePath = str_replace(['..', '\\'], ['', '/'], ltrim($path, '/'));
+    $full = public_path($safePath);
+    if (!is_file($full)) {
+        abort(404);
+    }
+    $mime = mime_content_type($full) ?: 'application/octet-stream';
+    return response()->file($full, [
+        'Content-Type'                => $mime,
+        'Access-Control-Allow-Origin' => '*',
+        'Cache-Control'               => 'public, max-age=86400',
+    ]);
+})->where('path', '.*');
+
 Route::prefix('games')->group(function () {
     Route::get('/', [\App\Http\Controllers\Api\GamesApiController::class, 'index']);
     Route::get('/featured', [\App\Http\Controllers\Api\GamesApiController::class, 'featured']);
