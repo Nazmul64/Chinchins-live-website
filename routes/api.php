@@ -1638,8 +1638,17 @@ Route::get('/game-media/{path}', function (string $path) {
     if (!is_file($full)) {
         abort(404);
     }
-    $mime = mime_content_type($full) ?: 'application/octet-stream';
-    return response()->file($full, [
+    $ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
+    $mimes = [
+        'webp' => 'image/webp',
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif'  => 'image/gif',
+        'svg'  => 'image/svg+xml',
+    ];
+    $mime = $mimes[$ext] ?? 'application/octet-stream';
+    return response(file_get_contents($full), 200, [
         'Content-Type'                => $mime,
         'Access-Control-Allow-Origin' => '*',
         'Cache-Control'               => 'public, max-age=86400',
