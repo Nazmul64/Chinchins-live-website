@@ -92,6 +92,7 @@
                             'supports_spectator'       => (bool) $g->supports_spectator,
                             'supports_shared_session'  => (bool) $g->supports_shared_session,
                             'max_participants'         => (int) $g->max_participants,
+                            'daily_play_limit'         => (int) ($g->daily_play_limit ?? 0),
                             'allow_host_start'         => (bool) $g->allow_host_start,
                             'allow_viewers_join'       => (bool) $g->allow_viewers_join,
                             'allow_host_participate'   => (bool) $g->allow_host_participate,
@@ -259,9 +260,10 @@
                         <div class="form-check"><input class="form-check-input" type="checkbox" name="allow_host_participate" value="1" id="egHostPart"><label class="form-check-label small" for="egHostPart">Allow Host Participate</label></div>
                         <div class="form-check"><input class="form-check-input" type="checkbox" name="reconnection_support" value="1" id="egReconnect"><label class="form-check-label small" for="egReconnect">Reconnection Support</label></div>
                     </div>
-                    <div class="col-md-4"><label class="form-label small">Max Participants</label><input type="number" min="1" max="100" name="max_participants" id="egMaxP" class="form-control form-control-sm"></div>
-                    <div class="col-md-4"><label class="form-label small">Waiting Time (sec)</label><input type="number" min="5" max="120" name="waiting_time_seconds" id="egWait" class="form-control form-control-sm"></div>
-                    <div class="col-md-4"><label class="form-label small">Session Duration (sec)</label><input type="number" min="30" max="3600" name="session_duration_seconds" id="egDur" class="form-control form-control-sm"></div>
+                    <div class="col-md-3"><label class="form-label small">Max Participants</label><input type="number" min="1" max="100" name="max_participants" id="egMaxP" class="form-control form-control-sm"></div>
+                    <div class="col-md-3"><label class="form-label small">Daily Limit (0=∞)</label><input type="number" min="0" max="1000" name="daily_play_limit" id="egDailyLim" class="form-control form-control-sm"></div>
+                    <div class="col-md-3"><label class="form-label small">Waiting Time (sec)</label><input type="number" min="5" max="120" name="waiting_time_seconds" id="egWait" class="form-control form-control-sm"></div>
+                    <div class="col-md-3"><label class="form-label small">Duration (sec)</label><input type="number" min="30" max="3600" name="session_duration_seconds" id="egDur" class="form-control form-control-sm"></div>
                 </div>
 
                 <h6 class="fw-bold text-primary small text-uppercase mb-2">4. Free Play, Social Rewards &amp; Economy</h6>
@@ -306,6 +308,7 @@ function openEditGame(btn) {
     document.getElementById('egHostPart').checked = !!g.allow_host_participate;
     document.getElementById('egReconnect').checked = !!g.reconnection_support;
     document.getElementById('egMaxP').value = g.max_participants || 1;
+    document.getElementById('egDailyLim').value = g.daily_play_limit ?? 0;
     document.getElementById('egWait').value = g.waiting_time_seconds || 20;
     document.getElementById('egDur').value = g.session_duration_seconds || 180;
     document.getElementById('egFree').checked = !!g.free_play_mode;

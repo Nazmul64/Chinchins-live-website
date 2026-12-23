@@ -1636,6 +1636,8 @@ Route::prefix('games')->group(function () {
     Route::get('/featured', [\App\Http\Controllers\Api\GamesApiController::class, 'featured']);
     Route::get('/categories', [\App\Http\Controllers\Api\GamesApiController::class, 'categories']);
     Route::get('/recent', [\App\Http\Controllers\Api\GamesApiController::class, 'recent']);
+    Route::get('/leaderboard', [\App\Http\Controllers\Api\GamesApiController::class, 'leaderboard']);
+    Route::get('/my-xp', [\App\Http\Controllers\Api\GamesApiController::class, 'myXp']);
     Route::get('/history', [\App\Http\Controllers\Api\GamesApiController::class, 'history']);
     Route::get('/{id}', [\App\Http\Controllers\Api\GamesApiController::class, 'show']);
     Route::post('/{id}/launch', [\App\Http\Controllers\Api\GamesApiController::class, 'launch']);

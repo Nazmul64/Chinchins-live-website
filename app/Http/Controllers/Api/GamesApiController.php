@@ -157,6 +157,20 @@ class GamesApiController extends Controller
             return response()->json(['status' => false, 'message' => 'Game is not enabled in Flutter Game Center.'], 403);
         }
 
+        // Enforce Admin-configured Daily Play Limit (0 = Unlimited)
+        if (($game->daily_play_limit ?? 0) > 0 && !(method_exists($user, 'canAccessAdmin') && $user->canAccessAdmin())) {
+            $todayPlays = \App\Models\PlatformGameSession::where('game_id', $game->id)
+                ->where('host_id', $user->id)
+                ->whereDate('created_at', today())
+                ->count();
+            if ($todayPlays >= (int) $game->daily_play_limit) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Daily play limit ({$game->daily_play_limit}) reached for {$game->name}. Come back tomorrow!",
+                ], 429);
+            }
+        }
+
         $game->increment('total_plays');
 
         $session = \App\Models\PlatformGameSession::create([
@@ -179,14 +193,23 @@ class GamesApiController extends Controller
             'joined_at'  => now(),
         ]);
 
+        $xpAwarded = 0;
         if ($game->enable_xp && $game->participation_xp > 0) {
-            \App\Models\PlatformGameXpLog::create([
-                'user_id'    => $user->id,
-                'game_id'    => $game->id,
-                'session_id' => $session->id,
-                'xp_type'    => 'participation',
-                'xp_amount'  => (int) $game->participation_xp,
-            ]);
+            $credited = \App\Models\UserGameStat::awardXpSafely(
+                $user->id,
+                $game->id,
+                $session->id,
+                (int) $game->participation_xp,
+                'launch_' . $session->session_uid . '_' . $user->id,
+                'participation',
+                null,
+                false,
+                false,
+                $request->ip()
+            );
+            if ($credited) {
+                $xpAwarded = (int) $game->participation_xp;
+            }
         }
 
         $signedUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
@@ -206,8 +229,77 @@ class GamesApiController extends Controller
             'webview_url' => $signedUrl,
             'direct_url'  => $game->effective_launch_url,
             'free_play'   => (bool) $game->free_play_mode,
-            'xp_awarded'  => $game->enable_xp ? (int) $game->participation_xp : 0,
+            'entry_fee'   => 0,
+            'xp_awarded'  => $xpAwarded,
             'game'        => $game->toApiPayload(),
+        ]);
+    }
+
+    /**
+     * GET /api/games/my-xp
+     * Dedicated User XP Wallet (100% separate from Coin Wallet & Host Gift Earnings).
+     */
+    public function myXp(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+
+        $stat = \App\Models\UserGameStat::firstOrCreate(['user_id' => $user->id], [
+            'total_xp'   => 0,
+            'game_level' => 1,
+            'badges'     => [],
+        ]);
+
+        $rank = \App\Models\UserGameStat::where('total_xp', '>', $stat->total_xp)->count() + 1;
+
+        return response()->json([
+            'status' => true,
+            'data'   => [
+                'user_id'           => $user->id,
+                'total_xp'          => (int) $stat->total_xp,
+                'game_level'        => (int) $stat->game_level,
+                'next_level_xp'     => (int) ($stat->game_level * 100),
+                'global_rank'       => $rank,
+                'games_played'      => (int) $stat->games_played,
+                'games_won'         => (int) $stat->games_won,
+                'live_games_hosted' => (int) $stat->live_games_hosted,
+                'badges'            => $stat->badges ?? [],
+                'entry_fee_coins'   => 0,
+                'cash_withdrawal'   => false,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/games/leaderboard
+     * Top Free-Entertainment Players ranked by validated XP & Wins.
+     */
+    public function leaderboard(Request $request): JsonResponse
+    {
+        $limit = min(50, max(5, (int) $request->query('limit', 25)));
+        $rows = \App\Models\UserGameStat::with('user')
+            ->orderByDesc('total_xp')
+            ->orderByDesc('games_won')
+            ->limit($limit)
+            ->get()
+            ->values()
+            ->map(fn($s, $idx) => [
+                'rank'              => $idx + 1,
+                'user_id'           => $s->user_id,
+                'name'              => $s->user?->display_name ?? $s->user?->name ?? ('Player #' . $s->user_id),
+                'avatar_url'        => $s->user?->avatar_url,
+                'total_xp'          => (int) $s->total_xp,
+                'game_level'        => (int) $s->game_level,
+                'games_played'      => (int) $s->games_played,
+                'games_won'         => (int) $s->games_won,
+                'live_games_hosted' => (int) $s->live_games_hosted,
+                'badges'            => $s->badges ?? [],
+            ]);
+
+        return response()->json([
+            'status' => true,
+            'count'  => $rows->count(),
+            'data'   => $rows,
         ]);
     }
 

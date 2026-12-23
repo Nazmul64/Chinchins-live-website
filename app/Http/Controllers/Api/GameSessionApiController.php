@@ -415,37 +415,42 @@ class GameSessionApiController extends Controller
                 $xpAwarded = 0;
 
                 if ($game && $game->enable_xp) {
-                    $xpAwarded += (int) $game->participation_xp;
-                    PlatformGameXpLog::create([
-                        'user_id'    => $p->user_id,
-                        'game_id'    => $game->id,
-                        'session_id' => $session->id,
-                        'xp_type'    => 'participation',
-                        'xp_amount'  => (int) $game->participation_xp,
-                    ]);
-
-                    if ($isWinner) {
-                        $xpAwarded += (int) $game->winner_xp;
-                        PlatformGameXpLog::create([
-                            'user_id'    => $p->user_id,
-                            'game_id'    => $game->id,
-                            'session_id' => $session->id,
-                            'xp_type'    => 'winner',
-                            'xp_amount'  => (int) $game->winner_xp,
-                            'badge_code' => 'game_winner',
-                        ]);
+                    if (\App\Models\UserGameStat::awardXpSafely(
+                        $p->user_id,
+                        $game->id,
+                        $session->id,
+                        (int) $game->participation_xp,
+                        'sess_part_' . $session->session_uid . '_' . $p->user_id,
+                        'participation'
+                    )) {
+                        $xpAwarded += (int) $game->participation_xp;
                     }
 
-                    if ($p->role === 'host') {
+                    if ($isWinner && \App\Models\UserGameStat::awardXpSafely(
+                        $p->user_id,
+                        $game->id,
+                        $session->id,
+                        (int) $game->winner_xp,
+                        'sess_win_' . $session->session_uid . '_' . $p->user_id,
+                        'winner',
+                        'game_winner',
+                        true
+                    )) {
+                        $xpAwarded += (int) $game->winner_xp;
+                    }
+
+                    if ($p->role === 'host' && \App\Models\UserGameStat::awardXpSafely(
+                        $p->user_id,
+                        $game->id,
+                        $session->id,
+                        (int) $game->host_xp,
+                        'sess_host_' . $session->session_uid . '_' . $p->user_id,
+                        'host',
+                        'live_game_host',
+                        false,
+                        true
+                    )) {
                         $xpAwarded += (int) $game->host_xp;
-                        PlatformGameXpLog::create([
-                            'user_id'    => $p->user_id,
-                            'game_id'    => $game->id,
-                            'session_id' => $session->id,
-                            'xp_type'    => 'host',
-                            'xp_amount'  => (int) $game->host_xp,
-                            'badge_code' => 'live_game_host',
-                        ]);
                     }
                 }
 

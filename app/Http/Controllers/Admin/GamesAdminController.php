@@ -43,11 +43,12 @@ class GamesAdminController extends Controller
         ];
 
         $topGames = PlatformGame::orderByDesc('total_plays')->limit(5)->get();
+        $topPlayers = \App\Models\UserGameStat::with('user')->orderByDesc('total_xp')->limit(10)->get();
         $recentSessions = PlatformGameSession::with(['game', 'host'])->withCount('participants')->latest()->limit(15)->get();
         $recentRounds = PlatformGameRound::with(['user', 'game'])->latest()->limit(15)->get();
 
         return view('admin.games.index', compact(
-            'games', 'stats', 'category', 'search', 'topGames', 'recentSessions', 'recentRounds'
+            'games', 'stats', 'category', 'search', 'topGames', 'topPlayers', 'recentSessions', 'recentRounds'
         ));
     }
 
@@ -95,6 +96,7 @@ class GamesAdminController extends Controller
             'max_bet_coins'            => 'required|integer|gte:min_bet_coins',
             'sort_order'               => 'nullable|integer|min:0',
             'max_participants'         => 'nullable|integer|min:1|max:100',
+            'daily_play_limit'         => 'nullable|integer|min:0|max:1000',
             'waiting_time_seconds'     => 'nullable|integer|min:5|max:120',
             'session_duration_seconds' => 'nullable|integer|min:30|max:3600',
             'winner_xp'                => 'nullable|integer|min:0|max:5000',
@@ -117,6 +119,7 @@ class GamesAdminController extends Controller
             'supports_spectator'       => $request->boolean('supports_spectator'),
             'supports_shared_session'  => $request->boolean('supports_shared_session'),
             'max_participants'         => (int) ($validated['max_participants'] ?? $game->max_participants),
+            'daily_play_limit'         => (int) ($validated['daily_play_limit'] ?? $game->daily_play_limit ?? 0),
             'allow_host_start'         => $request->boolean('allow_host_start'),
             'allow_viewers_join'       => $request->boolean('allow_viewers_join'),
             'allow_host_participate'   => $request->boolean('allow_host_participate'),
