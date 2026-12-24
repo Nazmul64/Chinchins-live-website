@@ -62,6 +62,38 @@
             </div>
         </a>
 
+        <!-- 👑 SVIP, Rich & Charm Leaderboard + Rank Medals (1-25) -->
+        <div class="menu-item-group {{ request()->routeIs('admin.leaderboard.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.leaderboard.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+                <div class="menu-item-left">
+                    <i class="fa-solid fa-crown" style="color: #fbbf24;"></i>
+                    <span>SVIP & Leaderboard</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(251,191,36,0.18); color: #fbbf24;">25 Medals</span>
+                    <i class="fa-solid fa-chevron-right menu-arrow"></i>
+                </div>
+            </button>
+            <div class="submenu" style="{{ request()->routeIs('admin.leaderboard.*') ? 'display: block;' : '' }}">
+                <a href="{{ route('admin.leaderboard.index', ['tab' => 'rankings']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab', 'rankings') === 'rankings' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Live Rankings & Settings</span>
+                </a>
+                <a href="{{ route('admin.leaderboard.index', ['tab' => 'medals']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab') === 'medals' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Rank Medals Upload (1–25)</span>
+                </a>
+                <a href="{{ route('admin.leaderboard.index', ['tab' => 'svip']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab') === 'svip' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP Packages & Members</span>
+                </a>
+                <a href="{{ route('admin.leaderboard.index', ['tab' => 'rewards']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab') === 'rewards' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Rewards Settings</span>
+                </a>
+            </div>
+        </div>
+
         <!-- Analytics & BI -->
         <a href="{{ route('admin.analytics.index') }}" class="menu-item {{ request()->routeIs('admin.analytics.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">
@@ -588,15 +620,6 @@
             @endif
         </a>
         @endhasPermission
-
-        <!-- SVIP, Rich & Charm Leaderboard Management -->
-        <a href="{{ route('admin.leaderboard.index') }}" class="menu-item {{ request()->routeIs('admin.leaderboard.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
-            <div class="menu-item-left">
-                <i class="fa-solid fa-crown" style="color: #fbbf24;"></i>
-                <span>SVIP & Leaderboard</span>
-            </div>
-            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(251,191,36,0.18); color: #fbbf24;">SVIP/Rich/Charm</span>
-        </a>
 
         <!-- Period Rank Badges (Daily, Weekly, Monthly) -->
         <a href="{{ route('admin.rank-badges.index') }}" class="menu-item {{ request()->routeIs('admin.rank-badges.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
