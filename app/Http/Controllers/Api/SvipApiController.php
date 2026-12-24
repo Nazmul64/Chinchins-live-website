@@ -3,46 +3,187 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SvipLevel;
 use App\Models\SvipMembership;
+use App\Models\SvipMonthlyPoint;
 use App\Models\SvipPackage;
+use App\Models\SvipPointTransaction;
+use App\Models\SvipUpgradeHistory;
 use App\Services\LeaderboardService;
+use App\Services\SvipMembershipService;
 use Illuminate\Http\Request;
 
 class SvipApiController extends Controller
 {
-    public function __construct(private readonly LeaderboardService $leaderboardService)
-    {
+    public function __construct(
+        private readonly LeaderboardService $leaderboardService,
+        private readonly SvipMembershipService $svipService
+    ) {
     }
 
     /**
-     * GET /api/svip/packages
+     * GET /api/svip/overview — Current Membership + Monthly Points Progress + SVIP0..SVIP8 Levels
      */
-    public function packages()
+    public function overview(Request $request)
     {
-        $packages = SvipPackage::where('status', true)
-            ->orderBy('svip_level')
-            ->orderBy('sort_order')
+        return response()->json($this->svipService->getOverview($request->user()));
+    }
+
+    /**
+     * GET /api/svip/levels — All SVIP0..SVIP8 Levels with Privileges
+     */
+    public function levels(Request $request)
+    {
+        $userId = auth('sanctum')->id();
+        $activeLevel = $userId ? $this->svipService->getUserActiveLevelNumber($userId) : 0;
+        $monthlyPts = $userId
+            ? (int) (SvipMonthlyPoint::where('user_id', $userId)->where('month', $this->svipService->currentMonth())->value('total_points') ?? 0)
+            : 0;
+
+        $levels = SvipLevel::with(['levelPrivileges.privilege', 'assets'])
+            ->where('status', true)
+            ->orderBy('level_number')
+            ->get()
+            ->map(fn (SvipLevel $lvl) => $this->svipService->formatLevel($lvl, $activeLevel, $monthlyPts))
+            ->values();
+
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'levels'  => $levels,
+        ]);
+    }
+
+    /**
+     * GET /api/svip/levels/{id} — Single Level Details
+     */
+    public function levelDetails(Request $request, int $id)
+    {
+        $userId = auth('sanctum')->id();
+        $activeLevel = $userId ? $this->svipService->getUserActiveLevelNumber($userId) : 0;
+        $monthlyPts = $userId
+            ? (int) (SvipMonthlyPoint::where('user_id', $userId)->where('month', $this->svipService->currentMonth())->value('total_points') ?? 0)
+            : 0;
+
+        $lvl = SvipLevel::with(['levelPrivileges.privilege', 'assets'])
+            ->where('id', $id)
+            ->orWhere('level_number', $id)
+            ->firstOrFail();
+
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'level'   => $this->svipService->formatLevel($lvl, $activeLevel, $monthlyPts),
+        ]);
+    }
+
+    /**
+     * GET /api/svip/privileges — Current User's Active Privileges (backend validated)
+     */
+    public function privileges(Request $request)
+    {
+        $overview = $this->svipService->getOverview($request->user());
+        $currentNum = $overview['current_level_number'];
+        $currentLevelData = collect($overview['levels'])->firstWhere('level_number', $currentNum);
+
+        return response()->json([
+            'status'        => true,
+            'success'       => true,
+            'current_level' => $currentNum,
+            'privileges'    => $currentLevelData['privileges'] ?? [],
+        ]);
+    }
+
+    /**
+     * GET /api/svip/points — Monthly Points Summary + Point Earn Transactions
+     */
+    public function points(Request $request)
+    {
+        $user = $request->user();
+        $overview = $this->svipService->getOverview($user);
+        $transactions = SvipPointTransaction::where('user_id', $user->id)
+            ->orderByDesc('created_at')
+            ->limit(40)
             ->get();
+
+        return response()->json([
+            'status'           => true,
+            'success'          => true,
+            'monthly_progress' => $overview['monthly_progress'],
+            'transactions'     => $transactions,
+        ]);
+    }
+
+    /**
+     * GET /api/svip/history — Upgrade & Renewal History
+     */
+    public function history(Request $request)
+    {
+        $history = SvipUpgradeHistory::where('user_id', $request->user()->id)
+            ->orderByDesc('created_at')
+            ->limit(40)
+            ->get();
+
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'history' => $history,
+        ]);
+    }
+
+    /**
+     * POST /api/svip/upgrade — Upgrade Membership to target SVIP Level
+     */
+    public function upgrade(Request $request)
+    {
+        $validated = $request->validate([
+            'level_id' => 'required|integer',
+            'mode'     => 'nullable|in:auto,points,diamonds',
+        ]);
+
+        // Accept either DB id or level_number (1..8)
+        $lvl = SvipLevel::where('id', $validated['level_id'])
+            ->orWhere('level_number', $validated['level_id'])
+            ->firstOrFail();
+
+        $res = $this->svipService->upgradeMembership($request->user(), $lvl->id, $validated['mode'] ?? 'auto');
+
+        return response()->json([
+            'status'     => true,
+            'success'    => true,
+            'message'    => "Congratulations! Upgraded to {$lvl->name}!",
+            'upgrade'    => $res,
+            'overview'   => $this->svipService->getOverview($request->user()),
+        ]);
+    }
+
+    /**
+     * POST /api/svip/renew — Renew Current SVIP Membership
+     */
+    public function renew(Request $request)
+    {
+        $res = $this->svipService->renewMembership($request->user());
 
         return response()->json([
             'status'   => true,
             'success'  => true,
-            'packages' => $packages,
+            'message'  => 'SVIP Membership renewed successfully!',
+            'renewal'  => $res,
+            'overview' => $this->svipService->getOverview($request->user()),
         ]);
     }
 
-    /**
-     * POST /api/svip/purchase
-     */
+    // Legacy endpoints kept for full backward compatibility
+    public function packages()
+    {
+        $packages = SvipPackage::where('status', true)->orderBy('svip_level')->orderBy('sort_order')->get();
+        return response()->json(['status' => true, 'success' => true, 'packages' => $packages]);
+    }
+
     public function purchase(Request $request)
     {
-        $validated = $request->validate([
-            'package_id' => 'required|integer|exists:svip_packages,id',
-        ]);
-
-        $user = $request->user();
-        $result = $this->leaderboardService->purchaseSvipPackage($user, (int) $validated['package_id']);
-
+        $validated = $request->validate(['package_id' => 'required|integer|exists:svip_packages,id']);
+        $result = $this->leaderboardService->purchaseSvipPackage($request->user(), (int) $validated['package_id']);
         return response()->json([
             'status'          => true,
             'success'         => true,
@@ -53,59 +194,30 @@ class SvipApiController extends Controller
         ]);
     }
 
-    /**
-     * GET /api/svip/my-membership
-     */
     public function myMembership(Request $request)
     {
         $user = $request->user();
+        $overview = $this->svipService->getOverview($user);
         $active = SvipMembership::with('package')
             ->where('user_id', $user->id)
             ->where('membership_status', 'active')
             ->where('expire_at', '>', now())
             ->orderByDesc('svip_level')
             ->first();
-
-        $history = SvipMembership::with('package')
-            ->where('user_id', $user->id)
-            ->orderByDesc('created_at')
-            ->limit(20)
-            ->get();
 
         return response()->json([
             'status'         => true,
             'success'        => true,
-            'is_active'      => (bool) $active,
-            'svip_level'     => $active?->svip_level ?? 0,
+            'is_active'      => $overview['is_active'] || (bool) $active,
+            'svip_level'     => max($overview['current_level_number'], $active?->svip_level ?? 0),
+            'days_remaining' => $overview['days_remaining'],
+            'overview'       => $overview,
             'membership'     => $active,
-            'days_remaining' => $active ? max(0, (int) now()->diffInDays($active->expire_at, false)) : 0,
-            'history'        => $history,
         ]);
     }
 
-    /**
-     * GET /api/svip/benefits
-     */
     public function benefits(Request $request)
     {
-        $user = $request->user();
-        $active = SvipMembership::with('package')
-            ->where('user_id', $user->id)
-            ->where('membership_status', 'active')
-            ->where('expire_at', '>', now())
-            ->orderByDesc('svip_level')
-            ->first();
-
-        $allPackages = SvipPackage::where('status', true)
-            ->orderBy('svip_level')
-            ->get(['id', 'name', 'svip_level', 'svip_points', 'price', 'duration_days', 'nickname_color', 'benefits']);
-
-        return response()->json([
-            'status'          => true,
-            'success'         => true,
-            'current_level'   => $active?->svip_level ?? 0,
-            'active_benefits' => $active?->package?->benefits ?? [],
-            'tiers'           => $allPackages,
-        ]);
+        return $this->privileges($request);
     }
 }

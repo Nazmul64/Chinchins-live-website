@@ -144,6 +144,17 @@ class GiftService
                 );
             } catch (\Throwable $e) {}
 
+            // 5d. SVIP0-SVIP8 Monthly Points Engine (1 Point per 1,000 eligible Diamonds, idempotent)
+            try {
+                app(SvipMembershipService::class)->earnPointsFromDiamonds(
+                    userId: (int) $sender->id,
+                    diamondAmount: (float) $totalCost,
+                    sourceType: 'gift_spending',
+                    referenceId: (int) $transaction->id,
+                    idempotencyKey: 'svip_gift_' . $transaction->id
+                );
+            } catch (\Throwable $e) {}
+
             // 6. Broadcast Real-Time Animation Payload
             $broadcastPayload = [
                 'transaction_id'      => $transaction->id,

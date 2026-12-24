@@ -388,6 +388,15 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::delete('/medals/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyMedal'])->name('medals.destroy');
         Route::post('/finalize', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'finalizeNow'])->name('finalize');
     });
+
+    // 👑 SVIP0-SVIP8 Membership Management System
+    Route::prefix('svip')->name('svip.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\SvipAdminController::class, 'index'])->name('index');
+        Route::post('/levels/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateLevel'])->name('levels.update');
+        Route::post('/privileges', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updatePrivilegeMatrix'])->name('privileges.update');
+        Route::post('/settings', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/members/grant', [\App\Http\Controllers\Admin\SvipAdminController::class, 'grantMember'])->name('members.grant');
+    });
     Route::get('/rank_badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'index']);
     Route::post('/rank-badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'store'])->name('rank-badges.store');
     Route::post('/rank_badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'store']);

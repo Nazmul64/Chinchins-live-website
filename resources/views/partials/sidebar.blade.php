@@ -87,6 +87,10 @@
                     <span class="submenu-bullet"></span>
                     <span>SVIP Packages & Members</span>
                 </a>
+                <a href="{{ route('admin.svip.index') }}" class="submenu-item {{ request()->routeIs('admin.svip.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP0–8 Levels & Privileges</span>
+                </a>
                 <a href="{{ route('admin.leaderboard.index', ['tab' => 'rewards']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab') === 'rewards' ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>Rewards Settings</span>

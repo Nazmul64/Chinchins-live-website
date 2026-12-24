@@ -1492,10 +1492,18 @@ Route::get('/leaderboard', [\App\Http\Controllers\Api\LeaderboardApiController::
 Route::get('/leaderboard/rewards', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'rewards']);
 Route::get('/leaderboard/history', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'history']);
 Route::get('/svip/packages', [\App\Http\Controllers\Api\SvipApiController::class, 'packages']);
+Route::get('/svip/levels', [\App\Http\Controllers\Api\SvipApiController::class, 'levels']);
+Route::get('/svip/levels/{id}', [\App\Http\Controllers\Api\SvipApiController::class, 'levelDetails'])->whereNumber('id');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/leaderboard/me', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'myRank']);
     Route::post('/leaderboard/claim', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'claim']);
+    Route::get('/svip/overview', [\App\Http\Controllers\Api\SvipApiController::class, 'overview']);
+    Route::get('/svip/privileges', [\App\Http\Controllers\Api\SvipApiController::class, 'privileges']);
+    Route::get('/svip/points', [\App\Http\Controllers\Api\SvipApiController::class, 'points']);
+    Route::get('/svip/history', [\App\Http\Controllers\Api\SvipApiController::class, 'history']);
+    Route::post('/svip/upgrade', [\App\Http\Controllers\Api\SvipApiController::class, 'upgrade']);
+    Route::post('/svip/renew', [\App\Http\Controllers\Api\SvipApiController::class, 'renew']);
     Route::post('/svip/purchase', [\App\Http\Controllers\Api\SvipApiController::class, 'purchase']);
     Route::get('/svip/my-membership', [\App\Http\Controllers\Api\SvipApiController::class, 'myMembership']);
     Route::get('/svip/benefits', [\App\Http\Controllers\Api\SvipApiController::class, 'benefits']);

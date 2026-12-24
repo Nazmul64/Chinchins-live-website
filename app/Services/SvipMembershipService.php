@@ -1,0 +1,375 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\SvipLevel;
+use App\Models\SvipLevelPrivilege;
+use App\Models\SvipMembershipLog;
+use App\Models\SvipMonthlyPoint;
+use App\Models\SvipPointTransaction;
+use App\Models\SvipPrivilege;
+use App\Models\SvipSetting;
+use App\Models\SvipUpgradeHistory;
+use App\Models\User;
+use App\Models\UserSvipMembership;
+use App\Models\Wallet;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class SvipMembershipService
+{
+    public const TIMEZONE = 'Asia/Dhaka';
+
+    public function currentMonth(): string
+    {
+        return Carbon::now(self::TIMEZONE)->format('Y-m');
+    }
+
+    public function diamondsPerPoint(): int
+    {
+        return max(1, (int) SvipSetting::getVal('diamonds_per_point', 1000));
+    }
+
+    /**
+     * Earn SVIP Monthly Points from an eligible Diamond activity (idempotent per transaction ID).
+     */
+    public function earnPointsFromDiamonds(
+        int $userId,
+        float $diamondAmount,
+        string $sourceType = 'gift_spending',
+        ?int $referenceId = null,
+        ?string $idempotencyKey = null
+    ): int {
+        if ($userId <= 0 || $diamondAmount <= 0) {
+            return 0;
+        }
+
+        $eligibleSetting = SvipSetting::getVal('eligible_activity', 'gift_spending');
+        if ($eligibleSetting !== 'both' && $sourceType !== 'admin_grant' && $eligibleSetting !== $sourceType) {
+            return 0;
+        }
+
+        $rate = $this->diamondsPerPoint();
+        $points = (int) floor($diamondAmount / $rate);
+        if ($points <= 0 && $sourceType !== 'admin_grant') {
+            return 0;
+        }
+
+        $month = $this->currentMonth();
+        $key = $idempotencyKey ?: "svip_pt_{$sourceType}_{$userId}_" . ($referenceId ?? uniqid('', true));
+
+        return DB::transaction(function () use ($userId, $diamondAmount, $points, $sourceType, $referenceId, $month, $key) {
+            if (SvipPointTransaction::where('idempotency_key', $key)->exists()) {
+                return 0;
+            }
+
+            SvipPointTransaction::create([
+                'user_id'             => $userId,
+                'source_type'         => $sourceType,
+                'source_reference_id' => $referenceId,
+                'idempotency_key'     => $key,
+                'diamond_amount'      => $diamondAmount,
+                'points_earned'       => $points,
+                'transaction_month'   => $month,
+                'created_at'          => now(),
+            ]);
+
+            $monthly = SvipMonthlyPoint::where('user_id', $userId)
+                ->where('month', $month)
+                ->lockForUpdate()
+                ->first();
+
+            $activeLevelNum = $this->getUserActiveLevelNumber($userId);
+
+            if ($monthly) {
+                $monthly->total_eligible_diamonds = (float) $monthly->total_eligible_diamonds + $diamondAmount;
+                $monthly->total_points = (int) $monthly->total_points + $points;
+                $monthly->current_level = $activeLevelNum;
+                $monthly->next_level = min(8, $activeLevelNum + 1);
+                $monthly->save();
+            } else {
+                SvipMonthlyPoint::create([
+                    'user_id'                 => $userId,
+                    'month'                   => $month,
+                    'total_eligible_diamonds' => $diamondAmount,
+                    'total_points'            => $points,
+                    'current_level'           => $activeLevelNum,
+                    'next_level'              => min(8, $activeLevelNum + 1),
+                ]);
+            }
+
+            // Sync into SVIP Leaderboard as well
+            try {
+                app(LeaderboardService::class)->addScore(
+                    userId: $userId,
+                    category: 'svip',
+                    score: (float) $points,
+                    sourceType: 'svip_points',
+                    sourceId: $referenceId,
+                    idempotencyKey: "lb_svip_pts_{$key}"
+                );
+            } catch (\Throwable $e) {}
+
+            return $points;
+        });
+    }
+
+    /**
+     * Get user's active SVIP level number (0 if Free / Expired).
+     */
+    public function getUserActiveLevelNumber(int $userId): int
+    {
+        $membership = UserSvipMembership::with('level')->where('user_id', $userId)->first();
+        if (!$membership || !$membership->level) {
+            return 0;
+        }
+        if ($membership->current_status === 'active' && (!$membership->expires_at || $membership->expires_at->isFuture())) {
+            return (int) $membership->level->level_number;
+        }
+        return 0;
+    }
+
+    /**
+     * Backend entitlement validation (NEVER trust Flutter UI alone for HD Call, Room Lock, etc.).
+     */
+    public function userHasPrivilege(int $userId, string $privilegeCode): bool
+    {
+        $levelNum = $this->getUserActiveLevelNumber($userId);
+        if ($levelNum <= 0) {
+            return false;
+        }
+        $level = SvipLevel::where('level_number', $levelNum)->first();
+        $privilege = SvipPrivilege::where('code', $privilegeCode)->where('status', true)->first();
+        if (!$level || !$privilege) {
+            return false;
+        }
+        return SvipLevelPrivilege::where('svip_level_id', $level->id)
+            ->where('privilege_id', $privilege->id)
+            ->where('is_enabled', true)
+            ->exists();
+    }
+
+    /**
+     * Full SVIP Overview for Flutter SVIP Membership Screen.
+     */
+    public function getOverview(User $user): array
+    {
+        $month = $this->currentMonth();
+        $levels = SvipLevel::with(['levelPrivileges.privilege', 'assets'])
+            ->where('status', true)
+            ->orderBy('level_number')
+            ->get();
+
+        $membership = UserSvipMembership::with('level')->where('user_id', $user->id)->first();
+        $isActive = $membership && $membership->current_status === 'active' && (!$membership->expires_at || $membership->expires_at->isFuture());
+        $currentLevelNum = $isActive ? (int) ($membership->level?->level_number ?? 0) : 0;
+        $currentLevel = $levels->firstWhere('level_number', $currentLevelNum) ?? $levels->first();
+        $nextLevel = $levels->firstWhere('level_number', $currentLevelNum + 1);
+
+        $monthly = SvipMonthlyPoint::where('user_id', $user->id)->where('month', $month)->first();
+        $monthlyPoints = (int) ($monthly?->total_points ?? 0);
+        $targetPoints = (int) ($nextLevel?->required_points ?? $currentLevel?->monthly_target ?? 400);
+        $remaining = max(0, $targetPoints - $monthlyPoints);
+        $progress = $targetPoints > 0 ? min(1.0, $monthlyPoints / $targetPoints) : 1.0;
+
+        $daysRemaining = ($isActive && $membership->expires_at)
+            ? max(0, (int) now()->diffInDays($membership->expires_at, false))
+            : 0;
+
+        $formattedLevels = $levels->map(fn (SvipLevel $lvl) => $this->formatLevel($lvl, $currentLevelNum, $monthlyPoints))->values()->all();
+
+        return [
+            'status'               => true,
+            'success'              => true,
+            'current_level_number' => $currentLevelNum,
+            'current_level_name'   => $currentLevel?->name ?? 'SVIP0',
+            'current_tier_label'   => $currentLevel?->tier_label ?? 'Free Member',
+            'current_color_hex'    => $currentLevel?->color_hex ?? '#64748B',
+            'is_active'            => (bool) $isActive,
+            'membership_status'    => $isActive ? 'active' : ($membership ? 'expired' : 'free'),
+            'activated_at'         => $membership?->activated_at?->toIso8601String(),
+            'expires_at'           => $membership?->expires_at?->toIso8601String(),
+            'days_remaining'       => $daysRemaining,
+            'monthly_progress'     => [
+                'month'                   => $month,
+                'current_points'          => $monthlyPoints,
+                'target_points'           => $targetPoints,
+                'remaining_points'        => $remaining,
+                'progress_ratio'          => round($progress, 4),
+                'next_level_name'         => $nextLevel?->name ?? 'MAX',
+                'next_level_number'       => $nextLevel?->level_number ?? $currentLevelNum,
+                'diamonds_per_point'      => $this->diamondsPerPoint(),
+                'total_eligible_diamonds' => (float) ($monthly?->total_eligible_diamonds ?? 0),
+                'earn_rule_text'          => 'Earn 1 Point per ' . number_format($this->diamondsPerPoint()) . ' Diamonds',
+            ],
+            'levels' => $formattedLevels,
+        ];
+    }
+
+    public function formatLevel(SvipLevel $lvl, int $userActiveLevel = 0, int $userMonthlyPoints = 0): array
+    {
+        $privileges = $lvl->levelPrivileges
+            ->filter(fn ($lp) => $lp->privilege && $lp->privilege->status)
+            ->sortBy(fn ($lp) => $lp->privilege->sort_order)
+            ->map(fn ($lp) => [
+                'id'              => $lp->privilege->id,
+                'code'            => $lp->privilege->code,
+                'name'            => $lp->privilege->name,
+                'subtitle'        => $lp->privilege->subtitle,
+                'category'        => $lp->privilege->category,
+                'icon'            => $lp->privilege->icon,
+                'is_enabled'      => (bool) $lp->is_enabled,
+                'is_unlocked'     => (bool) $lp->is_enabled && ($userActiveLevel >= $lvl->level_number || $lvl->level_number > 0),
+                'privilege_value' => $lp->privilege_value,
+            ])
+            ->values()
+            ->all();
+
+        $eligibleByPoints = $lvl->level_number > $userActiveLevel && $userMonthlyPoints >= $lvl->required_points;
+
+        return [
+            'id'                 => $lvl->id,
+            'level_number'       => $lvl->level_number,
+            'name'               => $lvl->name,
+            'tier_label'         => $lvl->tier_label,
+            'color_hex'          => $lvl->color_hex,
+            'badge_icon'         => $lvl->badge_icon,
+            'required_points'    => $lvl->required_points,
+            'monthly_target'     => $lvl->monthly_target,
+            'price_diamonds'     => $lvl->price_diamonds,
+            'duration_days'      => $lvl->duration_days,
+            'upgrade_enabled'    => (bool) $lvl->upgrade_enabled,
+            'eligible_by_points' => $eligibleByPoints,
+            'is_current'         => $lvl->level_number === $userActiveLevel,
+            'is_unlocked_tier'   => $userActiveLevel >= $lvl->level_number,
+            'privileges'         => $privileges,
+            'unlocked_count'     => collect($privileges)->where('is_enabled', true)->count(),
+        ];
+    }
+
+    /**
+     * Upgrade user's SVIP membership (validates points OR direct Diamond purchase).
+     */
+    public function upgradeMembership(User $user, int $targetLevelId, string $mode = 'auto'): array
+    {
+        $target = SvipLevel::where('status', true)->findOrFail($targetLevelId);
+        if ($target->level_number <= 0 || !$target->upgrade_enabled) {
+            throw ValidationException::withMessages(['level_id' => ['Selected SVIP level is not available for upgrade.']]);
+        }
+
+        $month = $this->currentMonth();
+
+        return DB::transaction(function () use ($user, $target, $mode, $month) {
+            $currentNum = $this->getUserActiveLevelNumber($user->id);
+            $monthly = SvipMonthlyPoint::where('user_id', $user->id)->where('month', $month)->first();
+            $currentPoints = (int) ($monthly?->total_points ?? 0);
+
+            $usePoints = ($mode === 'points') || ($mode === 'auto' && $currentPoints >= $target->required_points);
+            $diamondsSpent = 0;
+            $pointsUsed = 0;
+
+            if ($usePoints) {
+                if ($currentPoints < $target->required_points) {
+                    throw ValidationException::withMessages([
+                        'points' => ["Need {$target->required_points} SVIP Points (you have {$currentPoints})."],
+                    ]);
+                }
+                $pointsUsed = (int) $target->required_points;
+            } else {
+                // Direct Diamond upgrade
+                $price = (int) $target->price_diamonds;
+                $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
+                if (!$wallet) {
+                    $wallet = Wallet::create(['user_id' => $user->id, 'balance' => (int) ($user->coins ?? 0), 'earnings' => 0]);
+                    $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
+                }
+                if ($wallet->balance < $price) {
+                    throw ValidationException::withMessages([
+                        'balance' => ["Insufficient Diamonds. Required: {$price}, Available: {$wallet->balance}"],
+                    ]);
+                }
+                if ($price > 0) {
+                    $wallet->decrement('balance', $price);
+                    $user->decrement('coins', $price);
+                    $diamondsSpent = $price;
+                }
+            }
+
+            $duration = max(1, (int) ($target->duration_days ?: SvipSetting::getVal('default_duration_days', 30)));
+            $now = now();
+            $expiresAt = $now->copy()->addDays($duration);
+
+            $membership = UserSvipMembership::updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'svip_level_id'  => $target->id,
+                    'current_status' => 'active',
+                    'activated_at'   => $now,
+                    'expires_at'     => $expiresAt,
+                    'renewed_at'     => $now,
+                ]
+            );
+
+            SvipUpgradeHistory::create([
+                'user_id'        => $user->id,
+                'from_level'     => $currentNum,
+                'to_level'       => $target->level_number,
+                'points_used'    => $pointsUsed,
+                'diamonds_spent' => $diamondsSpent,
+                'action_type'    => 'upgrade',
+                'created_at'     => $now,
+            ]);
+
+            SvipMembershipLog::create([
+                'user_id'    => $user->id,
+                'actor_id'   => $user->id,
+                'event'      => 'svip_upgraded',
+                'details'    => [
+                    'from_level'     => $currentNum,
+                    'to_level'       => $target->level_number,
+                    'diamonds_spent' => $diamondsSpent,
+                    'points_used'    => $pointsUsed,
+                    'expires_at'     => $expiresAt->toIso8601String(),
+                ],
+                'created_at' => $now,
+            ]);
+
+            // Award SVIP Leaderboard points if upgraded with Diamonds
+            if ($diamondsSpent > 0) {
+                try {
+                    app(LeaderboardService::class)->addScore(
+                        userId: $user->id,
+                        category: 'svip',
+                        score: (float) max(100, $target->required_points),
+                        sourceType: 'svip_upgrade',
+                        sourceId: $membership->id,
+                        idempotencyKey: 'svip_lvl_upg_' . $user->id . '_' . $target->level_number . '_' . $now->timestamp
+                    );
+                } catch (\Throwable $e) {}
+            }
+
+            return [
+                'membership'     => $membership->load('level'),
+                'from_level'     => $currentNum,
+                'to_level'       => $target->level_number,
+                'diamonds_spent' => $diamondsSpent,
+                'points_used'    => $pointsUsed,
+                'expires_at'     => $expiresAt->toIso8601String(),
+            ];
+        });
+    }
+
+    /**
+     * Renew user's current SVIP membership.
+     */
+    public function renewMembership(User $user): array
+    {
+        $membership = UserSvipMembership::with('level')->where('user_id', $user->id)->first();
+        if (!$membership || !$membership->level || $membership->level->level_number <= 0) {
+            throw ValidationException::withMessages(['membership' => ['No existing SVIP membership to renew. Please upgrade first.']]);
+        }
+
+        return $this->upgradeMembership($user, (int) $membership->svip_level_id, 'auto');
+    }
+}
