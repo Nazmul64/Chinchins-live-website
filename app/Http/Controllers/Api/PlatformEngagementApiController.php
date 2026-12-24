@@ -139,38 +139,75 @@ class PlatformEngagementApiController extends Controller
     {
         $user = $this->resolveUser($request);
         $perPage = min(50, max(5, (int) $request->input('per_page', 20)));
+        $requestOrigin = rtrim($request->getSchemeAndHttpHost(), '/');
 
-        $posts = SocialPost::with(['user:id,name,display_name,account_id,avatar,country,gender'])
+        $posts = SocialPost::with(['user'])
             ->where('type', $type === 'short' ? 'short' : 'post')
             ->where('is_active', true)
             ->latest()
             ->paginate($perPage);
 
-        $likedIds = $user
-            ? SocialPostLike::where('user_id', $user->id)->whereIn('social_post_id', $posts->pluck('id'))->pluck('social_post_id')->flip()->toArray()
+        $postIds = $posts->pluck('id');
+        $myReactions = $user
+            ? SocialPostLike::where('user_id', $user->id)
+                ->whereIn('social_post_id', $postIds)
+                ->pluck('reaction_type', 'social_post_id')
+                ->toArray()
             : [];
 
-        $items = collect($posts->items())->map(function ($p) use ($likedIds, $user) {
+        $reactionTotalsRaw = SocialPostLike::whereIn('social_post_id', $postIds)
+            ->selectRaw('social_post_id, reaction_type, COUNT(*) as cnt')
+            ->groupBy('social_post_id', 'reaction_type')
+            ->get();
+
+        $reactionCountsByPost = [];
+        foreach ($reactionTotalsRaw as $row) {
+            $reactionCountsByPost[$row->social_post_id][$row->reaction_type ?: 'like'] = (int) $row->cnt;
+        }
+
+        $resolveMediaUrl = function (?string $raw) use ($requestOrigin): ?string {
+            if (!$raw) return null;
+            $raw = str_replace('\\', '/', trim($raw));
+            if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://')) {
+                // If file exists locally in public/, serve from current request origin (works on both localhost & chinchins.live)
+                $path = parse_url($raw, PHP_URL_PATH) ?: '';
+                if ($path && file_exists(public_path(ltrim($path, '/')))) {
+                    return $requestOrigin . '/' . ltrim($path, '/');
+                }
+                return $raw;
+            }
+            return $requestOrigin . '/' . ltrim($raw, '/');
+        };
+
+        $items = collect($posts->items())->map(function ($p) use ($myReactions, $reactionCountsByPost, $user, $resolveMediaUrl) {
+            $u = $p->user;
+            $myReaction = $myReactions[$p->id] ?? null;
             return [
                 'id'               => $p->id,
                 'code'             => $p->code,
                 'type'             => $p->type,
                 'caption'          => $p->caption,
-                'media_url'        => $p->full_media_url,
-                'thumbnail_url'    => $p->full_thumbnail_url,
+                'media_url'        => $resolveMediaUrl($p->media_url ?: $p->full_media_url),
+                'thumbnail_url'    => $resolveMediaUrl($p->thumbnail_url ?: $p->full_thumbnail_url),
                 'duration_seconds' => $p->duration_seconds,
                 'privacy'          => $p->privacy,
-                'likes_count'      => $p->likes_count,
-                'comments_count'   => $p->comments_count,
-                'views_count'      => $p->views_count,
-                'is_liked'         => isset($likedIds[$p->id]),
+                'likes_count'      => (int) $p->likes_count,
+                'comments_count'   => (int) $p->comments_count,
+                'shares_count'     => (int) ($p->shares_count ?? 0),
+                'views_count'      => (int) $p->views_count,
+                'is_liked'         => $myReaction !== null,
+                'my_reaction'      => $myReaction,
+                'reaction_counts'  => $reactionCountsByPost[$p->id] ?? (object) [],
                 'is_owner'         => $user && (int) $user->id === (int) $p->user_id,
                 'created_at'       => $p->created_at?->toIso8601String(),
                 'user'             => [
-                    'id'           => $p->user?->id,
-                    'name'         => $p->user?->display_name ?? $p->user?->name ?? 'User',
-                    'account_id'   => $p->user?->account_id,
-                    'avatar_url'   => $p->user?->avatar_url,
+                    'id'           => $u?->id,
+                    'name'         => $u?->display_name ?? $u?->name ?? 'User',
+                    'display_name' => $u?->display_name ?? $u?->name ?? 'User',
+                    'account_id'   => $u?->account_id,
+                    'country'      => $u?->country ?: 'Bangladesh',
+                    'country_flag' => $u?->country_flag ?: '🇧🇩',
+                    'avatar_url'   => $resolveMediaUrl($u?->avatar_url),
                 ],
             ];
         });
@@ -277,22 +314,60 @@ class PlatformEngagementApiController extends Controller
             return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
         }
 
+        $allowedReactions = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'];
+        $reaction = strtolower((string) $request->input('reaction_type', 'like'));
+        if (!in_array($reaction, $allowedReactions, true)) {
+            $reaction = 'like';
+        }
+
         $post = SocialPost::findOrFail($id);
         $existing = SocialPostLike::where('social_post_id', $post->id)->where('user_id', $user->id)->first();
         if ($existing) {
-            $existing->delete();
-            $post->decrement('likes_count');
-            $liked = false;
+            if (($existing->reaction_type ?: 'like') === $reaction && !$request->boolean('force_set')) {
+                $existing->delete();
+                $post->decrement('likes_count');
+                $liked = false;
+                $myReaction = null;
+            } else {
+                $existing->update(['reaction_type' => $reaction]);
+                $liked = true;
+                $myReaction = $reaction;
+            }
         } else {
-            SocialPostLike::create(['social_post_id' => $post->id, 'user_id' => $user->id]);
+            SocialPostLike::create([
+                'social_post_id' => $post->id,
+                'user_id'        => $user->id,
+                'reaction_type'  => $reaction,
+            ]);
             $post->increment('likes_count');
             $liked = true;
+            $myReaction = $reaction;
         }
 
+        $counts = SocialPostLike::where('social_post_id', $post->id)
+            ->selectRaw('reaction_type, COUNT(*) as cnt')
+            ->groupBy('reaction_type')
+            ->pluck('cnt', 'reaction_type')
+            ->toArray();
+
         return response()->json([
-            'status'      => true,
-            'is_liked'    => $liked,
-            'likes_count' => max(0, (int) $post->fresh()->likes_count),
+            'status'          => true,
+            'is_liked'        => $liked,
+            'liked'           => $liked,
+            'my_reaction'     => $myReaction,
+            'likes_count'     => max(0, (int) $post->fresh()->likes_count),
+            'reaction_counts' => $counts,
+        ]);
+    }
+
+    public function shareSocialPost(Request $request, $id): JsonResponse
+    {
+        $post = SocialPost::findOrFail($id);
+        $post->increment('shares_count');
+
+        return response()->json([
+            'status'       => true,
+            'shares_count' => (int) $post->fresh()->shares_count,
         ]);
     }
 

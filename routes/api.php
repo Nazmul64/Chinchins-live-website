@@ -1588,6 +1588,7 @@ Route::prefix('social')->group(function () {
     Route::put('/posts/{id}', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'updateSocialPost'])->whereNumber('id');
     Route::delete('/posts/{id}', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'deleteSocialPost'])->whereNumber('id');
     Route::post('/posts/{id}/like', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'toggleLike'])->whereNumber('id');
+    Route::post('/posts/{id}/share', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'shareSocialPost'])->whereNumber('id');
     Route::get('/posts/{id}/comments', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'comments'])->whereNumber('id');
     Route::post('/posts/{id}/comments', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'addComment'])->whereNumber('id');
 });
