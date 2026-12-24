@@ -373,6 +373,18 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
 
     // Period Rank Badges Management (Daily, Weekly, Monthly)
     Route::get('/rank-badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'index'])->name('rank-badges.index');
+
+    // 👑 SVIP, Rich & Charm Leaderboard Management
+    Route::prefix('leaderboard')->name('leaderboard.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'index'])->name('index');
+        Route::post('/category/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'updateCategory'])->name('category.update');
+        Route::post('/award', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'awardScore'])->name('award');
+        Route::post('/rewards', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storeReward'])->name('rewards.store');
+        Route::delete('/rewards/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyReward'])->name('rewards.destroy');
+        Route::post('/svip-packages', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storePackage'])->name('svip.store');
+        Route::post('/svip-packages/{id}/toggle', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'togglePackage'])->name('svip.toggle');
+        Route::post('/finalize', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'finalizeNow'])->name('finalize');
+    });
     Route::get('/rank_badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'index']);
     Route::post('/rank-badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'store'])->name('rank-badges.store');
     Route::post('/rank_badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'store']);

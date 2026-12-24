@@ -1486,9 +1486,20 @@ Route::get('/ranks/badges-config', function () {
     return redirect('/api/app/rank-badges-config');
 });
 
-// 👑 Leaderboard Rankings API (SVIP, Rich, Charm - Daily, Weekly, Monthly)
+// 👑 Leaderboard Rankings & SVIP Membership API (SVIP, Rich, Charm - Daily, Weekly, Monthly)
 Route::get('/ranks/leaderboard', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'getLeaderboard']);
 Route::get('/leaderboard', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'getLeaderboard']);
+Route::get('/leaderboard/rewards', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'rewards']);
+Route::get('/leaderboard/history', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'history']);
+Route::get('/svip/packages', [\App\Http\Controllers\Api\SvipApiController::class, 'packages']);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/leaderboard/me', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'myRank']);
+    Route::post('/leaderboard/claim', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'claim']);
+    Route::post('/svip/purchase', [\App\Http\Controllers\Api\SvipApiController::class, 'purchase']);
+    Route::get('/svip/my-membership', [\App\Http\Controllers\Api\SvipApiController::class, 'myMembership']);
+    Route::get('/svip/benefits', [\App\Http\Controllers\Api\SvipApiController::class, 'benefits']);
+});
 
 // ✨ Admin-Controlled TikTok Camera Filters & User Feature Permissions APIs
 Route::get('/user/features', [\App\Http\Controllers\Api\CameraFilterPermissionApiController::class, 'getUserFeatures']);

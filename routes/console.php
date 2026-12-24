@@ -39,3 +39,19 @@ Artisan::command('admin:restore {email=admin@gmail.com} {password=admin@gmail.co
 
 \Illuminate\Support\Facades\Schedule::command('call:timeout-check')->everyMinute()->runInBackground();
 
+// 🏆 SVIP / Rich / Charm Leaderboard Finalization & SVIP Expiry Automation (Asia/Dhaka)
+Artisan::command('leaderboard:finalize {period=daily}', function (string $period) {
+    $count = app(\App\Services\LeaderboardService::class)->finalizePeriod($period);
+    $this->info("Finalized {$count} {$period} leaderboard results.");
+})->purpose('Finalize completed daily, weekly, or monthly leaderboard period and assign rewards');
+
+Artisan::command('svip:check-expiry', function () {
+    $count = app(\App\Services\LeaderboardService::class)->expireOverdueMemberships();
+    $this->info("Marked {$count} expired SVIP memberships.");
+})->purpose('Mark overdue SVIP memberships as expired without erasing ranking history');
+
+\Illuminate\Support\Facades\Schedule::command('leaderboard:finalize daily')->dailyAt('00:05')->timezone('Asia/Dhaka');
+\Illuminate\Support\Facades\Schedule::command('leaderboard:finalize weekly')->weeklyOn(1, '00:10')->timezone('Asia/Dhaka');
+\Illuminate\Support\Facades\Schedule::command('leaderboard:finalize monthly')->monthlyOn(1, '00:15')->timezone('Asia/Dhaka');
+\Illuminate\Support\Facades\Schedule::command('svip:check-expiry')->hourly()->timezone('Asia/Dhaka');
+

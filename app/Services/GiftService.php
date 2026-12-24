@@ -129,6 +129,21 @@ class GiftService
                 );
             } catch (\Throwable $e) {}
 
+            // 5c. SVIP / Rich / Charm Leaderboard Engine (Sender -> Rich, Receiver -> Charm, idempotent)
+            try {
+                app(LeaderboardService::class)->recordGiftTransaction(
+                    transactionId: (int) $transaction->id,
+                    senderId: (int) $sender->id,
+                    receiverId: $recipientId,
+                    diamondPrice: (float) $totalCost,
+                    meta: [
+                        'gift_id'  => $gift->id,
+                        'quantity' => $quantity,
+                        'room_id'  => $roomId,
+                    ]
+                );
+            } catch (\Throwable $e) {}
+
             // 6. Broadcast Real-Time Animation Payload
             $broadcastPayload = [
                 'transaction_id'      => $transaction->id,

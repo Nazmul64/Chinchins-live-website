@@ -589,6 +589,15 @@
         </a>
         @endhasPermission
 
+        <!-- SVIP, Rich & Charm Leaderboard Management -->
+        <a href="{{ route('admin.leaderboard.index') }}" class="menu-item {{ request()->routeIs('admin.leaderboard.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-crown" style="color: #fbbf24;"></i>
+                <span>SVIP & Leaderboard</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(251,191,36,0.18); color: #fbbf24;">SVIP/Rich/Charm</span>
+        </a>
+
         <!-- Period Rank Badges (Daily, Weekly, Monthly) -->
         <a href="{{ route('admin.rank-badges.index') }}" class="menu-item {{ request()->routeIs('admin.rank-badges.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
             <div class="menu-item-left">

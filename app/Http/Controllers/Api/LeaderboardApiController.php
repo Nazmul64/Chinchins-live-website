@@ -3,301 +3,183 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\GiftTransaction;
-use App\Models\PeriodRankBadge;
-use App\Models\User;
-use App\Models\UserVipCardSubscription;
-use Carbon\Carbon;
+use App\Models\AppSetting;
+use App\Models\LeaderboardResult;
+use App\Models\LeaderboardReward;
+use App\Models\LeaderboardRewardClaim;
+use App\Services\LeaderboardService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class LeaderboardApiController extends Controller
 {
+    public function __construct(private readonly LeaderboardService $leaderboardService)
+    {
+    }
+
     /**
-     * Get Real-time Leaderboard Rankings for SVIP, Rich, and Charm.
-     * 
-     * Endpoint: GET /api/ranks/leaderboard
-     * Query params:
-     *   - category: 'rich' | 'charm' | 'svip' (default: 'rich')
-     *   - period: 'daily' | 'weekly' | 'monthly' (default: 'daily')
-     *   - limit: integer (default: 50)
+     * GET /api/leaderboard  (and legacy /api/ranks/leaderboard)
+     * Query params: category (svip|rich|charm), period (daily|weekly|monthly), page, limit
      */
     public function getLeaderboard(Request $request)
     {
         $category = strtolower($request->query('category', 'rich'));
-        if (!in_array($category, ['rich', 'charm', 'svip'])) {
-            $category = 'rich';
-        }
-
         $period = strtolower($request->query('period', 'daily'));
-        if (!in_array($period, ['daily', 'weekly', 'monthly'])) {
-            $period = 'daily';
-        }
-
+        $page = max(1, (int) $request->query('page', 1));
         $limit = min(max((int) $request->query('limit', 50), 10), 100);
+        $currentUserId = auth('sanctum')->id() ?? ($request->query('user_id') ? (int) $request->query('user_id') : null);
 
-        // Calculate time range & remaining countdown seconds
-        $now = Carbon::now();
-        if ($period === 'daily') {
-            $start = $now->copy()->startOfDay();
-            $end = $now->copy()->endOfDay();
-            $periodLabel = 'Today';
-        } elseif ($period === 'weekly') {
-            $start = $now->copy()->startOfWeek();
-            $end = $now->copy()->endOfWeek();
-            $periodLabel = 'Current Week';
-        } else {
-            $start = $now->copy()->startOfMonth();
-            $end = $now->copy()->endOfMonth();
-            $periodLabel = 'Current Month';
-        }
+        $data = $this->leaderboardService->getLeaderboardData(
+            category: $category,
+            periodType: $period,
+            page: $page,
+            perPage: $limit,
+            currentUserId: $currentUserId
+        );
 
-        $countdownSeconds = max(0, $now->diffInSeconds($end, false));
+        // Include existing stage theme configuration
+        $rankBgImage = AppSetting::get('rank_screen_bg_image', 'uploads/rank_badges/rank_leaderboard_bg.png');
+        $rankBgEnabled = (bool) filter_var(AppSetting::get('rank_screen_bg_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        $rankThemeColor = AppSetting::get('rank_screen_theme_color', '#8B5CF6');
+        $rankBgUrl = ($rankBgEnabled && !empty($rankBgImage))
+            ? (str_starts_with($rankBgImage, 'http') ? $rankBgImage : asset($rankBgImage))
+            : null;
 
-        // Fetch configured rank badges & frames for this period & category from DB
-        $badgeQueryCategory = ($category === 'charm') ? 'charm' : 'rich';
-        $configuredBadges = PeriodRankBadge::where('is_active', true)
-            ->where('period_type', $period)
-            ->where('category', $badgeQueryCategory)
-            ->get()
-            ->keyBy('rank_position');
+        $data['theme'] = [
+            'background_image_url'  => $rankBgUrl,
+            'is_background_enabled' => $rankBgEnabled,
+            'accent_color'          => $rankThemeColor,
+            'theme_name'            => 'royal_svip_dark',
+        ];
+        $data['background_image_url'] = $rankBgUrl;
 
-        // Fetch leaderboard records from GiftTransaction
-        $records = [];
-        if ($category === 'rich') {
-            $query = GiftTransaction::whereBetween('created_at', [$start, $end])
-                ->select('sender_id as user_id', DB::raw('SUM(coins_spent) as total_consume'))
-                ->whereNotNull('sender_id')
-                ->groupBy('sender_id')
-                ->orderByDesc('total_consume')
-                ->with(['sender'])
-                ->take($limit);
-            $records = $query->get();
-        } elseif ($category === 'charm') {
-            $query = GiftTransaction::whereBetween('created_at', [$start, $end])
-                ->select('receiver_id as user_id', DB::raw('SUM(coins_spent) as total_consume'))
-                ->whereNotNull('receiver_id')
-                ->groupBy('receiver_id')
-                ->orderByDesc('total_consume')
-                ->with(['receiver'])
-                ->take($limit);
-            $records = $query->get();
-        } else {
-            // SVIP: Active VIP Subscribers or top spenders with VIP tier
-            $vipUserIds = UserVipCardSubscription::where('status', 'active')
-                ->where('expires_at', '>', $now)
-                ->pluck('user_id')
-                ->unique();
+        return response()->json($data);
+    }
 
-            if ($vipUserIds->isNotEmpty()) {
-                $query = GiftTransaction::whereIn('sender_id', $vipUserIds)
-                    ->whereBetween('created_at', [$start, $end])
-                    ->select('sender_id as user_id', DB::raw('SUM(coins_spent) as total_consume'))
-                    ->groupBy('sender_id')
-                    ->orderByDesc('total_consume')
-                    ->with(['sender'])
-                    ->take($limit);
-                $records = $query->get();
-            }
-        }
+    /**
+     * GET /api/leaderboard/me
+     */
+    public function myRank(Request $request)
+    {
+        $user = $request->user();
+        $category = strtolower($request->query('category', 'rich'));
+        $period = strtolower($request->query('period', 'daily'));
+        $bounds = $this->leaderboardService->getPeriodBounds($period);
+        $scoreUnit = $category === 'svip' ? 'SVIP Points' : 'Diamonds';
 
-        // Format rankings list
-        $rankings = [];
-        $rank = 1;
-
-        if ($records && $records->isNotEmpty()) {
-            foreach ($records as $item) {
-                $user = ($category === 'charm') ? $item->receiver : $item->sender;
-                if (!$user) {
-                    continue;
-                }
-
-                $badgeConfig = $configuredBadges->get($rank);
-                $avatarFrame = $badgeConfig?->avatar_frame_url ?: $user->avatar_frame_url ?: $user->base_frame_url;
-
-                $rankings[] = [
-                    'rank'                 => $rank,
-                    'user_id'              => $user->id,
-                    'id'                   => $user->id,
-                    'account_id'           => $user->account_id ?? (string) (100000 + $user->id),
-                    'name'                 => $user->display_name ?? $user->name ?? 'User_' . $user->id,
-                    'display_name'         => $user->display_name ?? $user->name ?? 'User_' . $user->id,
-                    'avatar'               => $user->avatar_url ?: asset('assets/images/defaults/avatar-male.png'),
-                    'avatar_url'           => $user->avatar_url ?: asset('assets/images/defaults/avatar-male.png'),
-                    'level'                => $user->level ?: 'Lv.1',
-                    'level_number'         => $user->level_number ?: 1,
-                    'current_level'        => $user->current_level ?: 1,
-                    'display_level'        => $user->display_level ?: 'Lv.1',
-                    'country'              => $user->country ?? 'BD',
-                    'country_flag'         => $user->country_flag ?? '🇧🇩',
-                    'consume'              => (int) $item->total_consume,
-                    'consume_formatted'    => self::formatNumber((int) $item->total_consume),
-                    'diamonds'             => (int) $item->total_consume,
-                    'badge_icon_url'       => $badgeConfig ? $badgeConfig->badge_icon_url : null,
-                    'avatar_frame_url'     => $avatarFrame,
-                    'base_frame_url'       => $user->base_frame_url ?: $avatarFrame,
-                    'rank_badge_frame_url' => $badgeConfig?->avatar_frame_url ?: $user->rank_badge_frame_url,
-                    'rank_badge_icon_url'  => $badgeConfig?->badge_icon_url ?: $user->rank_badge_icon_url,
-                ];
-                $rank++;
-            }
-        }
-
-        // If no gift transactions yet in this period, fetch real registered users ordered by coins/level
-        if (empty($rankings)) {
-            $realUsers = User::where('is_active', true)
-                ->where('is_locked', false)
-                ->orderByDesc('coins')
-                ->orderByDesc('level')
-                ->orderByDesc('id')
-                ->take($limit)
-                ->get();
-
-            foreach ($realUsers as $u) {
-                $badgeConfig = $configuredBadges->get($rank);
-                $coinsScore = (int) $u->coins;
-                $avatarFrame = $badgeConfig?->avatar_frame_url ?: $u->avatar_frame_url ?: $u->base_frame_url;
-
-                $rankings[] = [
-                    'rank'                 => $rank,
-                    'user_id'              => $u->id,
-                    'id'                   => $u->id,
-                    'account_id'           => $u->account_id ?? (string) (100000 + $u->id),
-                    'name'                 => $u->display_name ?? $u->name ?? 'User_' . $u->id,
-                    'display_name'         => $u->display_name ?? $u->name ?? 'User_' . $u->id,
-                    'avatar'               => $u->avatar_url ?: asset('assets/images/defaults/avatar-male.png'),
-                    'avatar_url'           => $u->avatar_url ?: asset('assets/images/defaults/avatar-male.png'),
-                    'level'                => $u->level ?: 'Lv.1',
-                    'level_number'         => $u->level_number ?: 1,
-                    'current_level'        => $u->current_level ?: 1,
-                    'display_level'        => $u->display_level ?: 'Lv.1',
-                    'country'              => $u->country ?? 'Bangladesh',
-                    'country_flag'         => $u->country_flag ?? '🇧🇩',
-                    'consume'              => $coinsScore,
-                    'consume_formatted'    => self::formatNumber($coinsScore),
-                    'diamonds'             => $coinsScore,
-                    'badge_icon_url'       => $badgeConfig ? $badgeConfig->badge_icon_url : null,
-                    'avatar_frame_url'     => $avatarFrame,
-                    'base_frame_url'       => $u->base_frame_url ?: $avatarFrame,
-                    'rank_badge_frame_url' => $badgeConfig?->avatar_frame_url ?: $u->rank_badge_frame_url,
-                    'rank_badge_icon_url'  => $badgeConfig?->badge_icon_url ?: $u->rank_badge_icon_url,
-                ];
-                $rank++;
-            }
-        }
-
-        // Current logged-in user ranking information
-        $currentUserId = auth('sanctum')->id() ?? $request->query('user_id');
-        $myRankInfo = $this->calculateMyRank($currentUserId, $rankings);
-
-        // App stage background & theme configuration
-        $rankBgImage = \App\Models\AppSetting::get('rank_screen_bg_image', 'uploads/rank_badges/rank_leaderboard_bg.png');
-        $rankBgEnabled = (bool) filter_var(\App\Models\AppSetting::get('rank_screen_bg_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
-        $rankThemeColor = \App\Models\AppSetting::get('rank_screen_theme_color', '#E11D48');
-        $rankBgUrl = ($rankBgEnabled && !empty($rankBgImage)) ? (str_starts_with($rankBgImage, 'http') ? $rankBgImage : asset($rankBgImage)) : null;
+        $myRank = $this->leaderboardService->calculateMyRank($user->id, $category, $period, $bounds, true, $scoreUnit);
 
         return response()->json([
-            'success' => true,
-            'status'  => true,
-            'meta'    => [
-                'category'          => $category,
-                'period'            => $period,
-                'period_label'      => $periodLabel,
-                'countdown_seconds' => $countdownSeconds,
-                'countdown_human'   => $this->formatCountdown($countdownSeconds),
-                'total_ranked'      => count($rankings),
-            ],
-            'theme'   => [
-                'background_image_url'  => $rankBgUrl,
-                'is_background_enabled' => $rankBgEnabled,
-                'accent_color'          => $rankThemeColor,
-                'theme_name'            => 'red_stage_neon',
-            ],
-            'background_image_url' => $rankBgUrl,
-            'my_rank'   => $myRankInfo,
-            'rankings'  => $rankings,
+            'status'     => true,
+            'success'    => true,
+            'category'   => $category,
+            'period'     => $period,
+            'period_end' => $bounds['period_end_iso'],
+            'countdown'  => $bounds['countdown'],
+            'my_rank'    => $myRank,
         ]);
     }
 
     /**
-     * Calculate current user's distance to next rank
+     * GET /api/leaderboard/rewards
      */
-    private function calculateMyRank($userId, array $rankings)
+    public function rewards(Request $request)
     {
-        if (empty($rankings)) {
-            return [
-                'is_ranked'             => false,
-                'rank'                  => null,
-                'consume'               => 0,
-                'consume_formatted'     => '0',
-                'distance_from_rank'    => 10000,
-                'distance_formatted'    => '10k',
-                'label'                 => 'Distance from rank is: 10000 💎',
-            ];
+        $category = $request->query('category');
+        $period = $request->query('period');
+
+        $query = LeaderboardReward::where('status', true)
+            ->orderBy('category')
+            ->orderBy('period_type')
+            ->orderBy('rank_from');
+
+        if ($category && in_array(strtolower($category), LeaderboardService::CATEGORIES, true)) {
+            $query->where('category', strtolower($category));
+        }
+        if ($period && in_array(strtolower($period), LeaderboardService::PERIODS, true)) {
+            $query->where('period_type', strtolower($period));
         }
 
-        $myPos = null;
-        $myScore = 0;
+        $userId = auth('sanctum')->id();
+        $claimable = [];
+        $claims = [];
 
         if ($userId) {
-            foreach ($rankings as $idx => $r) {
-                if ($r['user_id'] == $userId) {
-                    $myPos = $r['rank'];
-                    $myScore = $r['consume'];
-                    break;
-                }
-            }
+            $claimable = LeaderboardResult::where('user_id', $userId)
+                ->where('reward_status', 'available')
+                ->where('reward_amount', '>', 0)
+                ->orderByDesc('period_start')
+                ->get();
+
+            $claims = LeaderboardRewardClaim::with('result')
+                ->where('user_id', $userId)
+                ->orderByDesc('claimed_at')
+                ->limit(30)
+                ->get();
         }
 
-        if ($myPos && $myPos > 1) {
-            $aboveScore = $rankings[$myPos - 2]['consume'];
-            $distance = max(1, $aboveScore - $myScore + 1);
-        } elseif ($myPos === 1) {
-            $distance = 0;
-        } else {
-            // Unranked - distance to last ranked user in list
-            $lastRankScore = end($rankings)['consume'] ?? 50000;
-            $distance = max(1, $lastRankScore - $myScore + 1);
-        }
-
-        return [
-            'is_ranked'          => $myPos !== null,
-            'rank'               => $myPos,
-            'consume'            => $myScore,
-            'consume_formatted'  => self::formatNumber($myScore),
-            'distance_from_rank' => $distance,
-            'distance_formatted' => self::formatNumber($distance),
-            'label'              => 'Distance from rank is: ' . number_format($distance) . ' 💎',
-        ];
+        return response()->json([
+            'status'            => true,
+            'success'           => true,
+            'rewards'           => $query->get(),
+            'claimable_results' => $claimable,
+            'claim_history'     => $claims,
+        ]);
     }
 
     /**
-     * Format numbers into 31.8m, 1210m, 500k, etc.
+     * GET /api/leaderboard/history
      */
-    public static function formatNumber($num)
+    public function history(Request $request)
     {
-        if ($num >= 1000000000) {
-            return round($num / 1000000000, 1) . 'b';
+        $userId = auth('sanctum')->id();
+        $category = $request->query('category');
+        $period = $request->query('period');
+
+        $query = LeaderboardResult::with('user:id,name,display_name,avatar,country,country_flag,level')
+            ->orderByDesc('period_start')
+            ->orderBy('final_rank');
+
+        if ($request->boolean('mine') && $userId) {
+            $query->where('user_id', $userId);
         }
-        if ($num >= 1000000) {
-            return round($num / 1000000, 1) . 'm';
+        if ($category && in_array(strtolower($category), LeaderboardService::CATEGORIES, true)) {
+            $query->where('category', strtolower($category));
         }
-        if ($num >= 1000) {
-            return round($num / 1000, 1) . 'k';
+        if ($period && in_array(strtolower($period), LeaderboardService::PERIODS, true)) {
+            $query->where('period_type', strtolower($period));
         }
-        return (string) $num;
+
+        $results = $query->paginate(min(50, max(10, (int) $request->query('limit', 30))));
+
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'history' => $results->items(),
+            'pagination' => [
+                'current_page' => $results->currentPage(),
+                'last_page'    => $results->lastPage(),
+                'total'        => $results->total(),
+            ],
+        ]);
     }
 
     /**
-     * Format countdown seconds into "0d 19:07:06"
+     * POST /api/leaderboard/claim
      */
-    private function formatCountdown($seconds)
+    public function claim(Request $request)
     {
-        $days = floor($seconds / 86400);
-        $hours = floor(($seconds % 86400) / 3600);
-        $minutes = floor(($seconds % 3600) / 60);
-        $secs = $seconds % 60;
+        $validated = $request->validate([
+            'result_id' => 'required|integer|exists:leaderboard_results,id',
+        ]);
 
-        return sprintf('%dd %02d:%02d:%02d', $days, $hours, $minutes, $secs);
+        $res = $this->leaderboardService->claimReward($request->user(), (int) $validated['result_id']);
+
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'message' => 'Ranking reward claimed successfully!',
+            'claim'   => $res['claim'],
+            'result'  => $res['result'],
+        ]);
     }
 }
