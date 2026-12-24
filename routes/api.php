@@ -1631,10 +1631,16 @@ Route::prefix('earnings')->group(function () {
 // ==========================================
 // 🎮 Games Center & Live Room Social Gaming RESTful APIs
 // ==========================================
-// CORS-safe Game Media Image Proxy (allows Flutter Chrome Web & Mobile to load game thumbnails with zero CORS blocks)
+// CORS-safe Media Image Proxy (serves public/ & storage/app/public/ for Flutter Web & Mobile with zero CORS blocks)
 Route::get('/game-media/{path}', function (string $path) {
     $safePath = str_replace(['..', '\\'], ['', '/'], ltrim($path, '/'));
     $full = public_path($safePath);
+    if (!is_file($full) && str_starts_with($safePath, 'storage/')) {
+        $full = storage_path('app/public/' . substr($safePath, 8));
+    }
+    if (!is_file($full)) {
+        $full = storage_path('app/public/' . $safePath);
+    }
     if (!is_file($full)) {
         abort(404);
     }
