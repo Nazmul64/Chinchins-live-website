@@ -327,6 +327,43 @@ class LeaderboardService
             $rank++;
         }
 
+        // On page 1, include real active registered users (score 0 if no transactions yet in this period)
+        // so SVIP / Rich / Charm tabs always show real app members (e.g. Admin, Ruma, Nazmul) instead of blank screen
+        if ($page === 1 && count($rankings) < 20) {
+            $existingIds = array_map(fn ($r) => $r['user_id'], $rankings);
+            $needed = 20 - count($rankings);
+
+            $extraUsersQuery = User::query()
+                ->whereNotIn('id', $existingIds);
+
+            if ($excludeBlocked) {
+                $extraUsersQuery->where('is_active', true)->where('is_locked', false);
+            }
+
+            $extraUsers = $extraUsersQuery
+                ->orderByDesc('coins')
+                ->orderBy('id', 'asc')
+                ->limit($needed)
+                ->get();
+
+            $extraSvipMap = $this->getActiveSvipMap($extraUsers->pluck('id')->all());
+
+            foreach ($extraUsers as $u) {
+                // For Rich/Charm/SVIP, real score in this period is 0 until they gift or activate SVIP
+                $rankings[] = $this->formatRankingEntry(
+                    rank: $rank,
+                    user: $u,
+                    score: 0,
+                    scoreUnit: $scoreUnit,
+                    badgeConfig: $configuredBadges->get($rank),
+                    svipMembership: $extraSvipMap->get($u->id),
+                    reward: $this->matchRewardForRank($rewards, $rank)
+                );
+                $rank++;
+            }
+            $totalCount = max($totalCount, count($rankings));
+        }
+
         // Compute current user's exact rank & distance to next rank
         $myRank = $this->calculateMyRank($currentUserId, $category, $periodType, $bounds, $excludeBlocked, $scoreUnit);
 
