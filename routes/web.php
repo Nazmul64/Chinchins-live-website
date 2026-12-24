@@ -383,6 +383,9 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::delete('/rewards/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyReward'])->name('rewards.destroy');
         Route::post('/svip-packages', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storePackage'])->name('svip.store');
         Route::post('/svip-packages/{id}/toggle', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'togglePackage'])->name('svip.toggle');
+        Route::post('/medals', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storeMedal'])->name('medals.store');
+        Route::post('/medals/{id}/toggle', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'toggleMedal'])->name('medals.toggle');
+        Route::delete('/medals/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyMedal'])->name('medals.destroy');
         Route::post('/finalize', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'finalizeNow'])->name('finalize');
     });
     Route::get('/rank_badges', [\App\Http\Controllers\Admin\RankBadgeAdminController::class, 'index']);

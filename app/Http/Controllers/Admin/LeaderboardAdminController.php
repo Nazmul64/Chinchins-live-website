@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LeaderboardAuditLog;
 use App\Models\LeaderboardCategory;
+use App\Models\LeaderboardRankMedal;
 use App\Models\LeaderboardResult;
 use App\Models\LeaderboardReward;
 use App\Models\LeaderboardRewardClaim;
@@ -64,6 +65,7 @@ class LeaderboardAdminController extends Controller
         $results = LeaderboardResult::with('user')->orderByDesc('period_start')->orderBy('final_rank')->limit(60)->get();
         $claims = LeaderboardRewardClaim::with(['user', 'result'])->orderByDesc('claimed_at')->limit(60)->get();
         $auditLogs = LeaderboardAuditLog::with(['admin', 'targetUser'])->orderByDesc('created_at')->limit(60)->get();
+        $rankMedals = LeaderboardRankMedal::orderBy('rank_position')->get();
         $users = User::orderBy('name')->limit(100)->get(['id', 'name', 'display_name', 'email']);
 
         return view('admin.leaderboard.index', compact(
@@ -81,6 +83,7 @@ class LeaderboardAdminController extends Controller
             'results',
             'claims',
             'auditLogs',
+            'rankMedals',
             'users'
         ));
     }
@@ -202,6 +205,56 @@ class LeaderboardAdminController extends Controller
         ]);
 
         return back()->with('success', "SVIP Package '{$pkg->name}' status updated.");
+    }
+
+    public function storeMedal(Request $request)
+    {
+        $validated = $request->validate([
+            'rank_position' => 'required|integer|min:1|max:100',
+            'title'         => 'nullable|string|max:80',
+            'image'         => 'required|file|mimes:png,jpg,jpeg,webp,svg,gif|max:4096',
+        ]);
+
+        $pos = (int) $validated['rank_position'];
+        $file = $request->file('image');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = "rank_{$pos}_" . time() . ".{$ext}";
+        $destDir = public_path('uploads/rank_badges');
+        if (!is_dir($destDir)) {
+            mkdir($destDir, 0775, true);
+        }
+        $file->move($destDir, $filename);
+
+        $medal = LeaderboardRankMedal::updateOrCreate(
+            ['rank_position' => $pos],
+            [
+                'title'      => $validated['title'] ?: "Rank #{$pos} Medal",
+                'image_path' => "uploads/rank_badges/{$filename}",
+                'is_active'  => true,
+            ]
+        );
+
+        $this->leaderboardService->logAudit(auth()->id(), 'rank_medal_updated', null, 'all', [
+            'rank_position' => $pos,
+            'image_path'    => $medal->image_path,
+        ]);
+
+        return back()->with('success', "Rank #{$pos} medal image updated and synced live to Flutter app!");
+    }
+
+    public function toggleMedal(int $id)
+    {
+        $medal = LeaderboardRankMedal::findOrFail($id);
+        $medal->update(['is_active' => !$medal->is_active]);
+        return back()->with('success', "Rank #{$medal->rank_position} medal visibility updated.");
+    }
+
+    public function destroyMedal(int $id)
+    {
+        $medal = LeaderboardRankMedal::findOrFail($id);
+        $pos = $medal->rank_position;
+        $medal->delete();
+        return back()->with('success', "Rank #{$pos} medal deleted.");
     }
 
     public function finalizeNow(Request $request)

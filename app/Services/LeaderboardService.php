@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LeaderboardAuditLog;
 use App\Models\LeaderboardCategory;
+use App\Models\LeaderboardRankMedal;
 use App\Models\LeaderboardResult;
 use App\Models\LeaderboardReward;
 use App\Models\LeaderboardRewardClaim;
@@ -275,6 +276,12 @@ class LeaderboardService
             ->orderBy('rank_from')
             ->get();
 
+        // Dynamic Admin-managed Rank Medals (Ranks 1..25+)
+        $rankMedals = LeaderboardRankMedal::where('is_active', true)
+            ->orderBy('rank_position')
+            ->get()
+            ->keyBy('rank_position');
+
         // Build base query ordered by total_score DESC, updated_at ASC (tie-breaker: earlier achiever wins)
         $baseQuery = LeaderboardScore::query()
             ->join('users', 'users.id', '=', 'leaderboard_scores.user_id')
@@ -322,7 +329,8 @@ class LeaderboardService
                 scoreUnit: $scoreUnit,
                 badgeConfig: $configuredBadges->get($rank),
                 svipMembership: $activeSvipMap->get($u->id),
-                reward: $this->matchRewardForRank($rewards, $rank)
+                reward: $this->matchRewardForRank($rewards, $rank),
+                rankMedalUrl: $rankMedals->get($rank)?->image_url
             );
             $rank++;
         }
@@ -357,7 +365,8 @@ class LeaderboardService
                     scoreUnit: $scoreUnit,
                     badgeConfig: $configuredBadges->get($rank),
                     svipMembership: $extraSvipMap->get($u->id),
-                    reward: $this->matchRewardForRank($rewards, $rank)
+                    reward: $this->matchRewardForRank($rewards, $rank),
+                    rankMedalUrl: $rankMedals->get($rank)?->image_url
                 );
                 $rank++;
             }
@@ -815,7 +824,8 @@ class LeaderboardService
         string $scoreUnit,
         ?PeriodRankBadge $badgeConfig,
         ?SvipMembership $svipMembership,
-        ?LeaderboardReward $reward
+        ?LeaderboardReward $reward,
+        ?string $rankMedalUrl = null
     ): array {
         $avatarFrame = $svipMembership?->package?->frame_url
             ?: $badgeConfig?->avatar_frame_url
@@ -845,7 +855,8 @@ class LeaderboardService
             'svip_level'           => $svipMembership?->svip_level ?? 0,
             'svip_name'            => $svipMembership?->package?->name,
             'nickname_color'       => $svipMembership?->package?->nickname_color,
-            'badge_icon_url'       => $badgeConfig?->badge_icon_url,
+            'badge_icon_url'       => $rankMedalUrl ?: $badgeConfig?->badge_icon_url,
+            'rank_medal_url'       => $rankMedalUrl ?: $badgeConfig?->badge_icon_url,
             'avatar_frame_url'     => $avatarFrame,
             'base_frame_url'       => $user->base_frame_url ?: $avatarFrame,
             'rank_badge_frame_url' => $badgeConfig?->avatar_frame_url ?: $user->rank_badge_frame_url,

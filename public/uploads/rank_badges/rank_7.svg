@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="in7" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#0B061C"/>
+    </linearGradient>
+  </defs>
+  <!-- Crown -->
+  <path d="M84 74 L74 36 L104 54 L128 22 L152 54 L182 36 L172 74 Z" fill="url(#g7)" stroke="#BAE6FD" stroke-width="3"/>
+  <circle cx="74" cy="34" r="7" fill="#BAE6FD"/>
+  <circle cx="128" cy="20" r="8" fill="#BAE6FD"/>
+  <circle cx="182" cy="34" r="7" fill="#BAE6FD"/>
+  <!-- Outer Wings / Laurel -->
+  <path d="M46 112 C22 126 24 176 58 202 C46 174 44 140 56 118 Z" fill="url(#g7)"/>
+  <path d="M210 112 C234 126 232 176 198 202 C210 174 212 140 200 118 Z" fill="url(#g7)"/>
+  <!-- Shield Circle -->
+  <circle cx="128" cy="148" r="78" fill="url(#g7)" stroke="#BAE6FD" stroke-width="4"/>
+  <circle cx="128" cy="148" r="64" fill="url(#in7)" stroke="#38BDF8" stroke-width="3"/>
+  <!-- Rank Number -->
+  <text x="128" y="174" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="96" fill="url(#g7)">7</text>
+</svg>

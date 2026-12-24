@@ -39,6 +39,11 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link {{ $tab === 'medals' ? 'active' : '' }}" href="{{ route('admin.leaderboard.index', ['tab' => 'medals']) }}">
+                <i class="fa-solid fa-medal me-1"></i> Rank Medals ({{ $rankMedals->count() }})
+            </a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link {{ $tab === 'rewards' ? 'active' : '' }}" href="{{ route('admin.leaderboard.index', ['tab' => 'rewards']) }}">
                 <i class="fa-solid fa-gift me-1"></i> Rewards ({{ $rewards->count() }})
             </a>
@@ -201,6 +206,74 @@
                     </table>
                 </div>
             </div>
+        </div>
+    @elseif($tab === 'medals')
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent fw-bold">
+                <i class="fa-solid fa-upload text-warning me-1"></i> Add or Replace Any Rank Medal Image (1–100 · Instant Live Sync)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('admin.leaderboard.medals.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-md-2">
+                        <label class="form-label small">Rank Position (#)</label>
+                        <input type="number" name="rank_position" class="form-control form-control-sm" min="1" max="100" value="1" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Title</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Rank #1 Gold Champion">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small">Medal Image (PNG / SVG / WEBP / JPG)</label>
+                        <input type="file" name="image" class="form-control form-control-sm" accept=".png,.svg,.webp,.jpg,.jpeg,.gif" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-warning btn-sm w-100 fw-bold text-dark">Upload & Sync</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            @foreach($rankMedals as $medal)
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="card border-0 shadow-sm h-100 text-center">
+                        <div class="card-body p-3 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-warning text-dark fw-bold">Rank #{{ $medal->rank_position }}</span>
+                                    <span class="badge {{ $medal->is_active ? 'bg-success' : 'bg-secondary' }}">{{ $medal->is_active ? 'Active' : 'Hidden' }}</span>
+                                </div>
+                                <div class="my-2 p-2 rounded" style="background: #140836;">
+                                    <img src="{{ $medal->image_url }}" alt="Rank {{ $medal->rank_position }}" style="width: 72px; height: 72px; object-fit: contain;">
+                                </div>
+                                <div class="small fw-semibold text-truncate mb-2">{{ $medal->title }}</div>
+                            </div>
+                            <div class="d-flex flex-column gap-1">
+                                <form method="POST" action="{{ route('admin.leaderboard.medals.store') }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <input type="hidden" name="rank_position" value="{{ $medal->rank_position }}">
+                                    <input type="hidden" name="title" value="{{ $medal->title }}">
+                                    <div class="input-group input-group-sm">
+                                        <input type="file" name="image" class="form-control form-control-sm" accept=".png,.svg,.webp,.jpg,.jpeg,.gif" required>
+                                        <button class="btn btn-primary btn-sm" title="Replace Image"><i class="fa-solid fa-upload"></i></button>
+                                    </div>
+                                </form>
+                                <div class="d-flex gap-1 mt-1">
+                                    <form method="POST" action="{{ route('admin.leaderboard.medals.toggle', $medal->id) }}" class="flex-fill">
+                                        @csrf
+                                        <button class="btn btn-outline-secondary btn-sm w-100">{{ $medal->is_active ? 'Hide' : 'Show' }}</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.leaderboard.medals.destroy', $medal->id) }}">
+                                        @csrf @method('DELETE')
+                                        <button class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
         </div>
     @elseif($tab === 'rewards')
         <div class="card border-0 shadow-sm mb-4">
