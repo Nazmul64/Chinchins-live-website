@@ -137,7 +137,53 @@ class LiveStreamController extends Controller
             }
         }
 
-        // .env থেকে ক্রেডেনশিয়াল রিড
+        // 1. Check active Admin streaming engine — Agora is default (VPS/LiveKit OFF when Agora is active)
+        $streamingSetting = \App\Models\StreamingSetting::getSettings();
+        if ($streamingSetting->isAgora()) {
+            $agoraDriver = app(\App\Services\Calling\Drivers\AgoraDriver::class);
+            $agoraRole = $canPublish ? 'publisher' : 'subscriber';
+            $session = $agoraDriver->initializeSession($user, $roomName, 'live', $agoraRole, ['uid' => (int) $user->id]);
+
+            return response()->json([
+                'status'        => true,
+                'message'       => 'Agora RTC token generated successfully',
+                'driver'        => 'agora',
+                'active_driver' => 'agora',
+                'is_agora'      => true,
+                'token'         => $session['token'],
+                'agora_token'   => $session['token'],
+                'agora_app_id'  => $session['app_id'],
+                'app_id'        => $session['app_id'],
+                'uid'           => $session['uid'],
+                'agora_uid'     => $session['uid'],
+                'livekit_token' => null,
+                'room_name'     => $roomName,
+                'channel_name'  => $roomName,
+                'data'          => [
+                    'driver'        => 'agora',
+                    'is_agora'      => true,
+                    'token'         => $session['token'],
+                    'agora_token'   => $session['token'],
+                    'agora_app_id'  => $session['app_id'],
+                    'app_id'        => $session['app_id'],
+                    'uid'           => $session['uid'],
+                    'agora_uid'     => $session['uid'],
+                    'livekit_token' => null,
+                    'room_name'     => $roomName,
+                    'channel_name'  => $roomName,
+                    'role'          => $role,
+                    'can_publish'   => $canPublish,
+                    'user'          => [
+                        'id'           => $user->id,
+                        'account_id'   => $user->account_id,
+                        'display_name' => $user->display_name ?? $user->name,
+                        'avatar_url'   => $user->avatar_url,
+                    ],
+                ],
+            ], 200);
+        }
+
+        // 2. LiveKit fallback (only when Admin switches driver to vps_webrtc/livekit)
         $apiKey = config('services.livekit.api_key', env('LIVEKIT_API_KEY'));
         $apiSecret = config('services.livekit.api_secret', env('LIVEKIT_API_SECRET'));
         $livekitUrl = config('services.livekit.url', env('LIVEKIT_URL', 'wss://chinchins.live/livekit'));

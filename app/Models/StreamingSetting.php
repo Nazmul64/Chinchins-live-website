@@ -62,10 +62,11 @@ class StreamingSetting extends Model
             $setting = static::first();
             if (!$setting) {
                 $setting = static::create([
-                    'active_driver'         => 'vps_webrtc',
+                    'active_driver'         => 'agora',
+                    'is_agora_enabled'      => true,
                     'agora_project_name'    => 'Chinchins Live Default Project',
-                    'agora_app_id'          => env('AGORA_APP_ID', ''),
-                    'agora_app_certificate' => env('AGORA_APP_CERTIFICATE', ''),
+                    'agora_app_id'          => env('AGORA_APP_ID', '055d57db64394a149625cd4efbb0ebfc'),
+                    'agora_app_certificate' => env('AGORA_APP_CERTIFICATE', '7a967640fbb44e31856e1166ab08dd23'),
                     'enable_video_call'     => true,
                     'enable_audio_call'     => true,
                     'enable_live_stream'    => true,
