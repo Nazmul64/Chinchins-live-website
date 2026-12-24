@@ -1664,11 +1664,17 @@ Route::get('/game-media/{path}', function (string $path) {
         'jpeg' => 'image/jpeg',
         'gif'  => 'image/gif',
         'svg'  => 'image/svg+xml',
+        'mp4'  => 'video/mp4',
+        'webm' => 'video/webm',
+        'mov'  => 'video/quicktime',
+        'm4v'  => 'video/x-m4v',
+        'ogg'  => 'video/ogg',
     ];
     $mime = $mimes[$ext] ?? 'application/octet-stream';
-    return response(file_get_contents($full), 200, [
+    return response()->file($full, [
         'Content-Type'                => $mime,
         'Access-Control-Allow-Origin' => '*',
+        'Accept-Ranges'               => 'bytes',
         'Cache-Control'               => 'public, max-age=86400',
     ]);
 })->where('path', '.*');
