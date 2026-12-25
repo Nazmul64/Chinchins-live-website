@@ -346,7 +346,7 @@ class GiftController extends Controller
                 'animation_file' => 'nullable|file|max:51200',
                 'animation_url'  => 'nullable|string|max:255',
                 'animation_type' => 'nullable|string|max:30',
-                'format'         => 'nullable|string|in:svga,gif,lottie,webp,image',
+                'format'         => 'nullable|string|in:svga,pag,gif,lottie,webp,image',
                 'display_type'   => 'nullable|string|in:fullscreen,bubble',
                 'sound_url'      => 'nullable|string|max:255',
             ]);
@@ -521,7 +521,7 @@ class GiftController extends Controller
                 'image_url'      => 'nullable|string|max:255',
                 'animation_file' => 'nullable|file|max:51200',
                 'animation_url'  => 'nullable|string|max:255',
-                'format'         => 'nullable|string|in:svga,gif,lottie,webp,image',
+                'format'         => 'nullable|string|in:svga,pag,gif,lottie,webp,image',
                 'display_type'   => 'nullable|string|in:fullscreen,bubble',
                 'sound_url'      => 'nullable|string|max:255',
             ]);

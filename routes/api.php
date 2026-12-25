@@ -1677,6 +1677,8 @@ Route::get('/game-media/{path}', function (string $path) {
         'mov'  => 'video/quicktime',
         'm4v'  => 'video/x-m4v',
         'ogg'  => 'video/ogg',
+        'svga' => 'application/octet-stream',
+        'pag'  => 'application/octet-stream',
     ];
     $mime = $mimes[$ext] ?? 'application/octet-stream';
     return response()->file($full, [
