@@ -107,6 +107,7 @@
                     <div class="col-md-2">
                         <label class="form-label small">SVIP Level</label>
                         <select name="svip_level_id" class="form-select form-select-sm" required>
+                            <option value="all">All SVIP Levels (1–8)</option>
                             @foreach($levels as $lvl)
                                 <option value="{{ $lvl->id }}">{{ $lvl->name }}</option>
                             @endforeach
@@ -145,7 +146,9 @@
                         <span class="badge bg-dark mb-2">{{ strtoupper($a->asset_type) }}</span>
                         <div class="p-2 rounded mb-2" style="background: #140836;">
                             @php $aUrl = request()->getSchemeAndHttpHost() . '/' . ltrim($a->asset_url, '/'); @endphp
-                            @if(preg_match('/\.(mp4|webm|mov|m4v)(\?|$)/i', $aUrl))
+                            @if(preg_match('/\.webm(\?|$)/i', $aUrl))
+                                <video src="{{ $aUrl }}" autoplay loop muted playsinline style="width: 76px; height: 76px; object-fit: contain;"></video>
+                            @elseif(preg_match('/\.(mp4|mov|m4v)(\?|$)/i', $aUrl))
                                 <video src="{{ $aUrl }}" autoplay loop muted playsinline style="width: 76px; height: 76px; object-fit: contain; mix-blend-mode: screen;"></video>
                             @else
                                 <img src="{{ $aUrl }}" alt="{{ $a->title }}" style="width: 72px; height: 72px; object-fit: contain;">

@@ -58,7 +58,7 @@ class SvipAdminController extends Controller
             'monthly_target'  => 'required|integer|min:0',
             'price_diamonds'  => 'required|integer|min:0',
             'duration_days'   => 'required|integer|min:0',
-            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:4096',
+            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif,webm,mp4,mov|max:20480',
         ]);
 
         $badgePath = null;
@@ -101,7 +101,7 @@ class SvipAdminController extends Controller
             'monthly_target'  => 'required|integer|min:0',
             'price_diamonds'  => 'required|integer|min:0',
             'duration_days'   => 'required|integer|min:0',
-            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:4096',
+            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif,webm,mp4,mov|max:20480',
         ]);
 
         $updates = [
@@ -134,28 +134,38 @@ class SvipAdminController extends Controller
     public function storeAsset(Request $request)
     {
         $validated = $request->validate([
-            'svip_level_id' => 'required|integer|exists:svip_levels,id',
+            'svip_level_id' => 'required|string',
             'asset_type'    => 'required|in:badge,frame,nameplate,entry_effect,entry_banner,chat_bubble,profile_card',
             'title'         => 'required|string|max:80',
-            'asset_file'    => 'required|file|max:20480',
+            'asset_file'    => 'required|file|max:30720',
         ]);
 
         $dir = public_path('uploads/svip_assets');
         if (!is_dir($dir)) mkdir($dir, 0775, true);
         $file = $request->file('asset_file');
         $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
-        $fname = $validated['asset_type'] . '_lvl' . $validated['svip_level_id'] . '_' . time() . '.' . $ext;
+        $fname = $validated['asset_type'] . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
         $file->move($dir, $fname);
+        $relPath = "uploads/svip_assets/{$fname}";
 
-        SvipAsset::create([
-            'svip_level_id' => $validated['svip_level_id'],
-            'asset_type'    => $validated['asset_type'],
-            'title'         => $validated['title'],
-            'asset_url'     => "uploads/svip_assets/{$fname}",
-            'status'        => true,
-        ]);
+        if ($validated['svip_level_id'] === 'all') {
+            $levels = SvipLevel::where('level_number', '>=', 1)->get();
+            foreach ($levels as $lvl) {
+                SvipAsset::updateOrCreate(
+                    ['svip_level_id' => $lvl->id, 'asset_type' => $validated['asset_type']],
+                    ['title' => $validated['title'], 'asset_url' => $relPath, 'status' => true]
+                );
+            }
+            return back()->with('success', "SVIP Asset '{$validated['title']}' applied to all SVIP levels!");
+        }
 
-        return back()->with('success', "SVIP Asset '{$validated['title']}' uploaded!");
+        $lvlId = (int) $validated['svip_level_id'];
+        SvipAsset::updateOrCreate(
+            ['svip_level_id' => $lvlId, 'asset_type' => $validated['asset_type']],
+            ['title' => $validated['title'], 'asset_url' => $relPath, 'status' => true]
+        );
+
+        return back()->with('success', "SVIP Asset '{$validated['title']}' uploaded and synced live!");
     }
 
     public function destroyAsset(int $id)
