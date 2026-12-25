@@ -180,13 +180,14 @@ class SvipMembershipService
         $formattedLevels = $levels->map(fn (SvipLevel $lvl) => $this->formatLevel($lvl, $currentLevelNum, $monthlyPoints))->values()->all();
 
         return [
-            'status'               => true,
-            'success'              => true,
-            'current_level_number' => $currentLevelNum,
-            'current_level_name'   => $currentLevel?->name ?? 'SVIP0',
-            'current_tier_label'   => $currentLevel?->tier_label ?? 'Free Member',
-            'current_color_hex'    => $currentLevel?->color_hex ?? '#64748B',
-            'is_active'            => (bool) $isActive,
+            'status'                 => true,
+            'success'                => true,
+            'current_level_number'   => $currentLevelNum,
+            'current_level_name'     => $currentLevel?->name ?? 'SVIP0',
+            'current_tier_label'     => $currentLevel?->tier_label ?? 'Free Member',
+            'current_color_hex'      => $currentLevel?->color_hex ?? '#64748B',
+            'current_badge_icon_url' => $this->resolveAssetUrl($currentLevel?->badge_icon),
+            'is_active'              => (bool) $isActive,
             'membership_status'    => $isActive ? 'active' : ($membership ? 'expired' : 'free'),
             'activated_at'         => $membership?->activated_at?->toIso8601String(),
             'expires_at'           => $membership?->expires_at?->toIso8601String(),
@@ -235,6 +236,7 @@ class SvipMembershipService
             'tier_label'         => $lvl->tier_label,
             'color_hex'          => $lvl->color_hex,
             'badge_icon'         => $lvl->badge_icon,
+            'badge_icon_url'     => $this->resolveAssetUrl($lvl->badge_icon),
             'required_points'    => $lvl->required_points,
             'monthly_target'     => $lvl->monthly_target,
             'price_diamonds'     => $lvl->price_diamonds,
@@ -244,8 +246,31 @@ class SvipMembershipService
             'is_current'         => $lvl->level_number === $userActiveLevel,
             'is_unlocked_tier'   => $userActiveLevel >= $lvl->level_number,
             'privileges'         => $privileges,
+            'assets'             => $lvl->assets->where('status', true)->map(fn ($a) => [
+                'id'         => $a->id,
+                'asset_type' => $a->asset_type,
+                'title'      => $a->title,
+                'asset_url'  => $this->resolveAssetUrl($a->asset_url),
+            ])->values()->all(),
             'unlocked_count'     => collect($privileges)->where('is_enabled', true)->count(),
         ];
+    }
+
+    private function resolveAssetUrl(?string $raw): ?string
+    {
+        if (empty($raw)) {
+            return null;
+        }
+        $clean = str_replace('\\', '/', trim($raw));
+        $origin = app()->runningInConsole() ? rtrim((string) config('app.url'), '/') : rtrim(request()->getSchemeAndHttpHost(), '/');
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            $path = ltrim((string) (parse_url($clean, PHP_URL_PATH) ?: ''), '/');
+            if ($path !== '' && is_file(public_path($path))) {
+                return $origin . '/' . $path;
+            }
+            return $clean;
+        }
+        return $origin . '/' . ltrim($clean, '/');
     }
 
     /**

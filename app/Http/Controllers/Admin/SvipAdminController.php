@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SvipAsset;
 use App\Models\SvipLevel;
 use App\Models\SvipLevelPrivilege;
 use App\Models\SvipMembershipLog;
@@ -30,6 +31,7 @@ class SvipAdminController extends Controller
         $members = UserSvipMembership::with(['user', 'level'])->orderByDesc('updated_at')->limit(60)->get();
         $upgradeHistory = SvipUpgradeHistory::with('user')->orderByDesc('created_at')->limit(60)->get();
         $pointTx = SvipPointTransaction::orderByDesc('created_at')->limit(60)->get();
+        $assets = SvipAsset::orderBy('svip_level_id')->orderByDesc('id')->get();
         $users = User::orderBy('name')->limit(100)->get(['id', 'name', 'display_name', 'email']);
 
         return view('admin.svip.index', compact(
@@ -40,8 +42,52 @@ class SvipAdminController extends Controller
             'members',
             'upgradeHistory',
             'pointTx',
+            'assets',
             'users'
         ));
+    }
+
+    public function storeLevel(Request $request)
+    {
+        $validated = $request->validate([
+            'level_number'    => 'required|integer|min:0|max:50|unique:svip_levels,level_number',
+            'name'            => 'required|string|max:64',
+            'tier_label'      => 'required|string|max:64',
+            'color_hex'       => 'nullable|string|max:32',
+            'required_points' => 'required|integer|min:0',
+            'monthly_target'  => 'required|integer|min:0',
+            'price_diamonds'  => 'required|integer|min:0',
+            'duration_days'   => 'required|integer|min:0',
+            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:4096',
+        ]);
+
+        $badgePath = null;
+        if ($request->hasFile('badge_file')) {
+            $dir = public_path('uploads/svip_badges');
+            if (!is_dir($dir)) mkdir($dir, 0775, true);
+            $file = $request->file('badge_file');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+            $fname = 'svip_' . $validated['level_number'] . '_' . time() . '.' . $ext;
+            $file->move($dir, $fname);
+            $badgePath = "uploads/svip_badges/{$fname}";
+        }
+
+        $lvl = SvipLevel::create([
+            'level_number'    => $validated['level_number'],
+            'name'            => $validated['name'],
+            'tier_label'      => $validated['tier_label'],
+            'color_hex'       => $validated['color_hex'] ?: '#F59E0B',
+            'badge_icon'      => $badgePath,
+            'required_points' => $validated['required_points'],
+            'monthly_target'  => $validated['monthly_target'],
+            'price_diamonds'  => $validated['price_diamonds'],
+            'duration_days'   => $validated['duration_days'],
+            'upgrade_enabled' => $validated['level_number'] > 0,
+            'display_order'   => $validated['level_number'],
+            'status'          => true,
+        ]);
+
+        return back()->with('success', "Created {$lvl->name} successfully!");
     }
 
     public function updateLevel(Request $request, int $id)
@@ -55,14 +101,67 @@ class SvipAdminController extends Controller
             'monthly_target'  => 'required|integer|min:0',
             'price_diamonds'  => 'required|integer|min:0',
             'duration_days'   => 'required|integer|min:0',
+            'badge_file'      => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:4096',
         ]);
 
-        $lvl->update($validated + [
+        $updates = [
+            'name'            => $validated['name'],
+            'tier_label'      => $validated['tier_label'],
+            'color_hex'       => $validated['color_hex'] ?: $lvl->color_hex,
+            'required_points' => $validated['required_points'],
+            'monthly_target'  => $validated['monthly_target'],
+            'price_diamonds'  => $validated['price_diamonds'],
+            'duration_days'   => $validated['duration_days'],
             'upgrade_enabled' => $request->boolean('upgrade_enabled'),
             'status'          => $request->boolean('status'),
-        ]);
+        ];
+
+        if ($request->hasFile('badge_file')) {
+            $dir = public_path('uploads/svip_badges');
+            if (!is_dir($dir)) mkdir($dir, 0775, true);
+            $file = $request->file('badge_file');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+            $fname = 'svip_' . $lvl->level_number . '_' . time() . '.' . $ext;
+            $file->move($dir, $fname);
+            $updates['badge_icon'] = "uploads/svip_badges/{$fname}";
+        }
+
+        $lvl->update($updates);
 
         return back()->with('success', "{$lvl->name} updated successfully.");
+    }
+
+    public function storeAsset(Request $request)
+    {
+        $validated = $request->validate([
+            'svip_level_id' => 'required|integer|exists:svip_levels,id',
+            'asset_type'    => 'required|in:badge,frame,nameplate,entry_effect,entry_banner,chat_bubble,profile_card',
+            'title'         => 'required|string|max:80',
+            'asset_file'    => 'required|file|max:20480',
+        ]);
+
+        $dir = public_path('uploads/svip_assets');
+        if (!is_dir($dir)) mkdir($dir, 0775, true);
+        $file = $request->file('asset_file');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $fname = $validated['asset_type'] . '_lvl' . $validated['svip_level_id'] . '_' . time() . '.' . $ext;
+        $file->move($dir, $fname);
+
+        SvipAsset::create([
+            'svip_level_id' => $validated['svip_level_id'],
+            'asset_type'    => $validated['asset_type'],
+            'title'         => $validated['title'],
+            'asset_url'     => "uploads/svip_assets/{$fname}",
+            'status'        => true,
+        ]);
+
+        return back()->with('success', "SVIP Asset '{$validated['title']}' uploaded!");
+    }
+
+    public function destroyAsset(int $id)
+    {
+        SvipAsset::findOrFail($id)->delete();
+        return back()->with('success', 'SVIP Asset deleted.');
     }
 
     public function updatePrivilegeMatrix(Request $request)

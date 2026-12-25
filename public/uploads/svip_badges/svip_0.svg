@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg0" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="45%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="gold0" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF59D"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <linearGradient id="shine0" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Crown -->
+  <path d="M84 78 L74 44 L104 60 L128 28 L152 60 L182 44 L172 78 Z" fill="url(#gold0)" stroke="#FFFBEB" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="128" cy="54" r="7" fill="#CBD5E1" stroke="#FFF" stroke-width="2"/>
+  <!-- Outer Shield Bezel -->
+  <path d="M128 66 L204 94 L196 174 C192 206 162 228 128 242 C94 228 64 206 60 174 L52 94 Z" fill="url(#gold0)" stroke="#FFFBEB" stroke-width="4"/>
+  <!-- Inner Jewel Shield -->
+  <path d="M128 78 L192 102 L185 170 C182 197 157 216 128 228 C99 216 74 197 71 170 L64 102 Z" fill="url(#bg0)" stroke="#F8FAFC" stroke-width="2.5"/>
+  <!-- Glass Shine -->
+  <path d="M128 80 L190 103 L187 136 C152 148 104 148 69 136 L66 103 Z" fill="url(#shine0)"/>
+  <!-- SVIP Label & Level Number -->
+  <text x="128" y="138" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="24" fill="#FFFBEB" letter-spacing="2">SVIP</text>
+  <text x="128" y="194" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="58" fill="url(#gold0)" stroke="#1E1038" stroke-width="2.5">0</text>
+  <!-- Bottom Star Gem -->
+  <polygon points="128,204 132,213 142,213 134,219 137,228 128,222 119,228 122,219 114,213 124,213" fill="#FFF59D"/>
+</svg>

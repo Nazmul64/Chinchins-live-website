@@ -29,33 +29,61 @@
     <ul class="nav nav-pills mb-4 gap-2">
         <li class="nav-item"><a class="nav-link {{ $tab === 'levels' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'levels']) }}"><i class="fa-solid fa-layer-group me-1"></i> Levels (SVIP0–8)</a></li>
         <li class="nav-item"><a class="nav-link {{ $tab === 'privileges' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'privileges']) }}"><i class="fa-solid fa-key me-1"></i> Privileges Matrix</a></li>
+        <li class="nav-item"><a class="nav-link {{ $tab === 'assets' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'assets']) }}"><i class="fa-solid fa-images me-1"></i> Badges, Frames & Effects ({{ $assets->count() }})</a></li>
         <li class="nav-item"><a class="nav-link {{ $tab === 'settings' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'settings']) }}"><i class="fa-solid fa-sliders me-1"></i> Points & Settings</a></li>
         <li class="nav-item"><a class="nav-link {{ $tab === 'members' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'members']) }}"><i class="fa-solid fa-users me-1"></i> Members & Grant</a></li>
         <li class="nav-item"><a class="nav-link {{ $tab === 'history' ? 'active' : '' }}" href="{{ route('admin.svip.index', ['tab' => 'history']) }}"><i class="fa-solid fa-clock-rotate-left me-1"></i> History</a></li>
     </ul>
 
     @if($tab === 'levels')
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent fw-bold">
+                <i class="fa-solid fa-plus-circle text-success me-1"></i> Create New SVIP Level (with Custom Badge Image)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('admin.svip.levels.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-md-1"><label class="form-label small">Lv #</label><input type="number" name="level_number" value="{{ ($levels->max('level_number') ?? 8) + 1 }}" class="form-control form-control-sm" required></div>
+                    <div class="col-md-2"><label class="form-label small">Name</label><input type="text" name="name" placeholder="SVIP9" class="form-control form-control-sm" required></div>
+                    <div class="col-md-2"><label class="form-label small">Tier Label</label><input type="text" name="tier_label" placeholder="Mythic Member" class="form-control form-control-sm" required></div>
+                    <div class="col-md-1"><label class="form-label small">Req Pts</label><input type="number" name="required_points" value="150000" class="form-control form-control-sm" required></div>
+                    <div class="col-md-1"><label class="form-label small">Monthly</label><input type="number" name="monthly_target" value="150000" class="form-control form-control-sm" required></div>
+                    <div class="col-md-1"><label class="form-label small">💎 Price</label><input type="number" name="price_diamonds" value="150000" class="form-control form-control-sm" required></div>
+                    <div class="col-md-1"><label class="form-label small">Days</label><input type="number" name="duration_days" value="30" class="form-control form-control-sm" required></div>
+                    <div class="col-md-2"><label class="form-label small">Badge Image</label><input type="file" name="badge_file" class="form-control form-control-sm" accept=".png,.svg,.webp,.jpg,.jpeg,.gif"></div>
+                    <div class="col-md-1"><button class="btn btn-success btn-sm w-100 fw-bold">Add</button></div>
+                </form>
+            </div>
+        </div>
+
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
-                        <tr><th>Level</th><th>Name & Tier</th><th>Color</th><th>Required Pts</th><th>Monthly Target</th><th>Price (💎)</th><th>Days</th><th>Active</th><th>Save</th></tr>
+                        <tr><th>Badge</th><th>Name & Tier</th><th>Color</th><th>Required Pts</th><th>Monthly Target</th><th>Price (💎)</th><th>Days</th><th>Upload Badge</th><th>Active</th><th>Save</th></tr>
                     </thead>
                     <tbody>
                         @foreach($levels as $lvl)
                             <tr>
-                                <form method="POST" action="{{ route('admin.svip.levels.update', $lvl->id) }}">
+                                <form method="POST" action="{{ route('admin.svip.levels.update', $lvl->id) }}" enctype="multipart/form-data">
                                     @csrf
-                                    <td><span class="badge" style="background: {{ $lvl->color_hex }};">Lv {{ $lvl->level_number }}</span></td>
                                     <td>
-                                        <input type="text" name="name" value="{{ $lvl->name }}" class="form-control form-control-sm mb-1" style="width:95px;">
-                                        <input type="text" name="tier_label" value="{{ $lvl->tier_label }}" class="form-control form-control-sm" style="width:130px;">
+                                        @if($lvl->badge_icon)
+                                            <img src="{{ request()->getSchemeAndHttpHost() . '/' . ltrim($lvl->badge_icon, '/') }}" alt="{{ $lvl->name }}" style="width: 48px; height: 48px; object-fit: contain; background: #140836; border-radius: 10px; padding: 3px;">
+                                        @else
+                                            <span class="badge" style="background: {{ $lvl->color_hex }};">Lv {{ $lvl->level_number }}</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <input type="text" name="name" value="{{ $lvl->name }}" class="form-control form-control-sm mb-1" style="width:90px;">
+                                        <input type="text" name="tier_label" value="{{ $lvl->tier_label }}" class="form-control form-control-sm" style="width:125px;">
                                     </td>
                                     <td><input type="color" name="color_hex" value="{{ $lvl->color_hex }}" class="form-control form-control-color form-control-sm"></td>
-                                    <td><input type="number" name="required_points" value="{{ $lvl->required_points }}" class="form-control form-control-sm" style="width:95px;"></td>
-                                    <td><input type="number" name="monthly_target" value="{{ $lvl->monthly_target }}" class="form-control form-control-sm" style="width:95px;"></td>
-                                    <td><input type="number" name="price_diamonds" value="{{ $lvl->price_diamonds }}" class="form-control form-control-sm" style="width:100px;"></td>
-                                    <td><input type="number" name="duration_days" value="{{ $lvl->duration_days }}" class="form-control form-control-sm" style="width:70px;"></td>
+                                    <td><input type="number" name="required_points" value="{{ $lvl->required_points }}" class="form-control form-control-sm" style="width:88px;"></td>
+                                    <td><input type="number" name="monthly_target" value="{{ $lvl->monthly_target }}" class="form-control form-control-sm" style="width:88px;"></td>
+                                    <td><input type="number" name="price_diamonds" value="{{ $lvl->price_diamonds }}" class="form-control form-control-sm" style="width:92px;"></td>
+                                    <td><input type="number" name="duration_days" value="{{ $lvl->duration_days }}" class="form-control form-control-sm" style="width:65px;"></td>
+                                    <td><input type="file" name="badge_file" class="form-control form-control-sm" style="width:140px;" accept=".png,.svg,.webp,.jpg,.jpeg,.gif"></td>
                                     <td>
                                         <input type="hidden" name="upgrade_enabled" value="{{ $lvl->level_number > 0 ? 1 : 0 }}">
                                         <input class="form-check-input" type="checkbox" name="status" value="1" {{ $lvl->status ? 'checked' : '' }}>
@@ -67,6 +95,67 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    @elseif($tab === 'assets')
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent fw-bold">
+                <i class="fa-solid fa-upload text-warning me-1"></i> Upload SVIP Frames, Profile Cards, Entry Effects & Banners (PNG / SVG / WEBP / GIF / SVGA / MP4)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('admin.svip.assets.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-md-2">
+                        <label class="form-label small">SVIP Level</label>
+                        <select name="svip_level_id" class="form-select form-select-sm" required>
+                            @foreach($levels as $lvl)
+                                <option value="{{ $lvl->id }}">{{ $lvl->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small">Asset Type</label>
+                        <select name="asset_type" class="form-select form-select-sm" required>
+                            <option value="frame">Avatar Frame</option>
+                            <option value="profile_card">Profile Card</option>
+                            <option value="entry_effect">Entry Effect</option>
+                            <option value="entry_banner">Entry Banner</option>
+                            <option value="nameplate">VIP Nameplate</option>
+                            <option value="chat_bubble">Chat Bubble</option>
+                            <option value="badge">Badge</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Title</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Royal Crown Frame" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">File (PNG/SVG/GIF/SVGA/MP4)</label>
+                        <input type="file" name="asset_file" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-warning btn-sm w-100 fw-bold text-dark">Upload Asset</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="row g-3">
+            @forelse($assets as $a)
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="card border-0 shadow-sm h-100 text-center p-3">
+                        <span class="badge bg-dark mb-2">{{ strtoupper($a->asset_type) }}</span>
+                        <div class="p-2 rounded mb-2" style="background: #140836;">
+                            <img src="{{ request()->getSchemeAndHttpHost() . '/' . ltrim($a->asset_url, '/') }}" alt="{{ $a->title }}" style="width: 72px; height: 72px; object-fit: contain;">
+                        </div>
+                        <div class="fw-bold small mb-2">{{ $a->title }}</div>
+                        <form method="POST" action="{{ route('admin.svip.assets.destroy', $a->id) }}">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-outline-danger btn-sm w-100">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div class="col-12 text-center text-muted py-4">No extra SVIP frames or effects uploaded yet. Use the form above to upload any PNG/SVG/GIF/SVGA pack!</div>
+            @endforelse
         </div>
     @elseif($tab === 'privileges')
         <div class="row g-3">

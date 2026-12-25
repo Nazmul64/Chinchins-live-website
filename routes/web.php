@@ -392,8 +392,11 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     // 👑 SVIP0-SVIP8 Membership Management System
     Route::prefix('svip')->name('svip.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\SvipAdminController::class, 'index'])->name('index');
+        Route::post('/levels', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeLevel'])->name('levels.store');
         Route::post('/levels/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateLevel'])->name('levels.update');
         Route::post('/privileges', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updatePrivilegeMatrix'])->name('privileges.update');
+        Route::post('/assets', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeAsset'])->name('assets.store');
+        Route::delete('/assets/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'destroyAsset'])->name('assets.destroy');
         Route::post('/settings', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateSettings'])->name('settings.update');
         Route::post('/members/grant', [\App\Http\Controllers\Admin\SvipAdminController::class, 'grantMember'])->name('members.grant');
     });
