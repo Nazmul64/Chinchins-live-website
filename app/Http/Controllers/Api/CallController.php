@@ -1437,6 +1437,42 @@ class CallController extends Controller
         $isFreeActive = ($call->is_free_trial && $duration < (int) $call->free_duration_seconds);
         $freeRemaining = max(0, (int) $call->free_duration_seconds - $duration);
 
+        // Fetch recent gifts sent during this call session so the receiver ALWAYS sees animations even without WebSocket
+        $recentGifts = [];
+        try {
+            $since = $call->started_at ?? $call->created_at ?? now()->subMinutes(30);
+            $giftRows = \App\Models\UserGift::with(['gift', 'sender'])
+                ->where(function ($q) use ($call, $since) {
+                    $q->where('call_session_id', (string) $call->id)
+                      ->orWhere('call_session_id', (string) $call->channel_name)
+                      ->orWhere(function ($q2) use ($call, $since) {
+                          $q2->whereIn('sender_id', array_filter([$call->caller_id, $call->receiver_id]))
+                             ->whereIn('receiver_id', array_filter([$call->caller_id, $call->receiver_id]))
+                             ->where('created_at', '>=', $since);
+                      });
+                })
+                ->latest('id')
+                ->limit(10)
+                ->get()
+                ->reverse()
+                ->values();
+
+            foreach ($giftRows as $ug) {
+                $g = $ug->gift;
+                $recentGifts[] = [
+                    'id'            => (int) $ug->id,
+                    'sender_id'     => (int) $ug->sender_id,
+                    'receiver_id'   => (int) ($ug->receiver_id ?: $ug->user_id),
+                    'sender_name'   => $ug->sender?->display_name ?? $ug->sender?->name ?? 'Partner',
+                    'gift_id'       => (int) $ug->gift_id,
+                    'gift_name'     => $g?->name ?? 'Luxury Gift',
+                    'coins'         => (int) ($ug->total_coins ?: $ug->coin_amount ?: ($g?->coins ?? 0)),
+                    'image_url'     => $g?->image_url ?? '',
+                    'animation_url' => $g?->animation_full_url ?: ($g?->image_url ?? ''),
+                ];
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'status' => true,
             'data' => [
@@ -1451,6 +1487,7 @@ class CallController extends Controller
                 'ended_at' => $call->ended_at ? $call->ended_at->toIso8601String() : null,
                 'duration_seconds' => $duration,
                 'duration_formatted' => sprintf('%02d:%02d', floor($duration / 60), $duration % 60),
+                'recent_gifts' => $recentGifts,
                 'rate_per_minute' => (int) $call->rate_per_minute,
                 'is_free_trial' => (bool) $call->is_free_trial,
                 'is_caller_free' => (bool) $call->is_caller_free,
