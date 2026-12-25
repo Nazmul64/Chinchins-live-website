@@ -88,10 +88,18 @@
                                 </td>
                                 <td class="fw-semibold">{{ $short->code }}</td>
                                 <td>
-                                    <img src="{{ $short->full_thumbnail_url }}" alt="" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover;">
+                                    @php
+                                        $thumbUrl = $short->full_thumbnail_url;
+                                        $isVideoThumb = preg_match('/\.(mp4|webm|mov|m4v|ogg)(\?|$)/i', $thumbUrl);
+                                    @endphp
+                                    @if($isVideoThumb)
+                                        <video src="{{ $short->full_media_url }}#t=0.5" muted preload="metadata" style="width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #111; cursor: pointer;" onclick='playShortVideo(@json($short->full_media_url), @json($short->caption ?? $short->code))'></video>
+                                    @else
+                                        <img src="{{ $thumbUrl }}" alt="" style="width: 48px; height: 48px; border-radius: 8px; object-fit: cover;">
+                                    @endif
                                 </td>
                                 <td>
-                                    <button type="button" class="btn btn-sm btn-dark rounded-pill px-3" onclick="playShortVideo(@json($short->full_media_url), @json($short->caption ?? $short->code))">
+                                    <button type="button" class="btn btn-sm btn-dark rounded-pill px-3" onclick='playShortVideo(@json($short->full_media_url), @json($short->caption ?? $short->code))'>
                                         <i class="fa-solid fa-play me-1"></i> Play
                                     </button>
                                 </td>
@@ -142,7 +150,7 @@
 <div class="modal fade" id="editShortModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4 shadow">
-            <form id="editShortForm" method="POST">
+            <form id="editShortForm" method="POST" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
                 <div class="modal-header border-0">
@@ -153,6 +161,10 @@
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Caption</label>
                         <textarea name="caption" id="editShortCaption" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Replace Video (Optional)</label>
+                        <input type="file" name="media_file" class="form-control form-control-sm" accept="video/*">
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Privacy</label>

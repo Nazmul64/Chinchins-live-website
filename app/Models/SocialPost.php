@@ -37,14 +37,37 @@ class SocialPost extends Model
 
     protected $appends = ['full_media_url', 'full_thumbnail_url'];
 
+    private function resolveLocalOrRemoteUrl(?string $raw): string
+    {
+        if (empty($raw)) {
+            return '';
+        }
+        $clean = str_replace('\\', '/', trim($raw));
+        $origin = app()->runningInConsole() ? rtrim((string) config('app.url'), '/') : rtrim(request()->getSchemeAndHttpHost(), '/');
+
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            $path = ltrim((string) (parse_url($clean, PHP_URL_PATH) ?: ''), '/');
+            if ($path !== '' && is_file(public_path($path))) {
+                return $origin . '/' . $path;
+            }
+            return $clean;
+        }
+
+        $rel = ltrim($clean, '/');
+        if (is_file(public_path($rel))) {
+            return $origin . '/' . $rel;
+        }
+        return CoinPackage::resolveAssetUrl($clean);
+    }
+
     public function getFullMediaUrlAttribute(): string
     {
-        return CoinPackage::resolveAssetUrl($this->media_url);
+        return $this->resolveLocalOrRemoteUrl($this->media_url);
     }
 
     public function getFullThumbnailUrlAttribute(): string
     {
-        return CoinPackage::resolveAssetUrl($this->thumbnail_url ?: $this->media_url);
+        return $this->resolveLocalOrRemoteUrl($this->thumbnail_url ?: $this->media_url);
     }
 
     public function user()

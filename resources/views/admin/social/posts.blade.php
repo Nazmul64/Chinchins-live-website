@@ -126,7 +126,7 @@
 <div class="modal fade" id="editPostModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4 shadow">
-            <form id="editPostForm" method="POST">
+            <form id="editPostForm" method="POST" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
                 <div class="modal-header border-0">
@@ -137,6 +137,10 @@
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Caption</label>
                         <textarea name="caption" id="editPostCaption" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Replace Image (Optional)</label>
+                        <input type="file" name="media_file" class="form-control form-control-sm" accept="image/*">
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Privacy</label>

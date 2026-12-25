@@ -56,15 +56,33 @@ class SocialMediaAdminController extends Controller
     {
         $post = SocialPost::findOrFail($id);
         $request->validate([
-            'caption' => 'nullable|string|max:1000',
-            'privacy' => 'nullable|in:everyone,fans,private',
+            'caption'    => 'nullable|string|max:1000',
+            'privacy'    => 'nullable|in:everyone,fans,private',
+            'media_file' => 'nullable|file|max:102400',
         ]);
 
-        $post->update([
+        $updates = [
             'caption'   => $request->input('caption', $post->caption),
             'privacy'   => $request->input('privacy', $post->privacy),
             'is_active' => $request->has('is_active') ? 1 : 0,
-        ]);
+        ];
+
+        if ($request->hasFile('media_file')) {
+            $type = $post->type === 'short' ? 'short' : 'post';
+            $dir = public_path("uploads/social/{$type}s");
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $file = $request->file('media_file');
+            $ext = strtolower($file->getClientOriginalExtension() ?: ($type === 'short' ? 'mp4' : 'jpg'));
+            $filename = "{$type}_" . time() . '_' . \Illuminate\Support\Str::random(6) . ".{$ext}";
+            $file->move($dir, $filename);
+            $newPath = "uploads/social/{$type}s/{$filename}";
+            $updates['media_url'] = $newPath;
+            $updates['thumbnail_url'] = $newPath;
+        }
+
+        $post->update($updates);
 
         return back()->with('success', ucfirst($post->type) . " ({$post->code}) updated!");
     }
