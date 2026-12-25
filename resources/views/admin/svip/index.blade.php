@@ -144,7 +144,12 @@
                     <div class="card border-0 shadow-sm h-100 text-center p-3">
                         <span class="badge bg-dark mb-2">{{ strtoupper($a->asset_type) }}</span>
                         <div class="p-2 rounded mb-2" style="background: #140836;">
-                            <img src="{{ request()->getSchemeAndHttpHost() . '/' . ltrim($a->asset_url, '/') }}" alt="{{ $a->title }}" style="width: 72px; height: 72px; object-fit: contain;">
+                            @php $aUrl = request()->getSchemeAndHttpHost() . '/' . ltrim($a->asset_url, '/'); @endphp
+                            @if(preg_match('/\.(mp4|webm|mov|m4v)(\?|$)/i', $aUrl))
+                                <video src="{{ $aUrl }}" autoplay loop muted playsinline style="width: 76px; height: 76px; object-fit: contain; mix-blend-mode: screen;"></video>
+                            @else
+                                <img src="{{ $aUrl }}" alt="{{ $a->title }}" style="width: 72px; height: 72px; object-fit: contain;">
+                            @endif
                         </div>
                         <div class="fw-bold small mb-2">{{ $a->title }}</div>
                         <form method="POST" action="{{ route('admin.svip.assets.destroy', $a->id) }}">

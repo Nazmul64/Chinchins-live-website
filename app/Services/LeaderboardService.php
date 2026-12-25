@@ -827,7 +827,15 @@ class LeaderboardService
         ?LeaderboardReward $reward,
         ?string $rankMedalUrl = null
     ): array {
+        $svipFrameAsset = \App\Models\SvipAsset::where('asset_type', 'frame')->where('status', true)->first();
+        $defaultTopFrameUrl = null;
+        if ($svipFrameAsset && !empty($svipFrameAsset->asset_url)) {
+            $origin = app()->runningInConsole() ? rtrim((string) config('app.url'), '/') : rtrim(request()->getSchemeAndHttpHost(), '/');
+            $defaultTopFrameUrl = $origin . '/' . ltrim(str_replace('\\', '/', $svipFrameAsset->asset_url), '/');
+        }
+
         $avatarFrame = $svipMembership?->package?->frame_url
+            ?: ($rank === 1 ? $defaultTopFrameUrl : null)
             ?: $badgeConfig?->avatar_frame_url
             ?: $user->avatar_frame_url
             ?: $user->base_frame_url;

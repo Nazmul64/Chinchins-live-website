@@ -179,6 +179,9 @@ class SvipMembershipService
 
         $formattedLevels = $levels->map(fn (SvipLevel $lvl) => $this->formatLevel($lvl, $currentLevelNum, $monthlyPoints))->values()->all();
 
+        $defaultFramePath = \App\Models\SvipAsset::where('asset_type', 'frame')->where('status', true)->value('asset_url');
+        $currentFramePath = $currentLevel?->assets?->firstWhere('asset_type', 'frame')?->asset_url ?: $defaultFramePath;
+
         return [
             'status'                 => true,
             'success'                => true,
@@ -187,6 +190,7 @@ class SvipMembershipService
             'current_tier_label'     => $currentLevel?->tier_label ?? 'Free Member',
             'current_color_hex'      => $currentLevel?->color_hex ?? '#64748B',
             'current_badge_icon_url' => $this->resolveAssetUrl($currentLevel?->badge_icon),
+            'current_frame_url'      => $this->resolveAssetUrl($currentFramePath),
             'is_active'              => (bool) $isActive,
             'membership_status'    => $isActive ? 'active' : ($membership ? 'expired' : 'free'),
             'activated_at'         => $membership?->activated_at?->toIso8601String(),
@@ -237,6 +241,7 @@ class SvipMembershipService
             'color_hex'          => $lvl->color_hex,
             'badge_icon'         => $lvl->badge_icon,
             'badge_icon_url'     => $this->resolveAssetUrl($lvl->badge_icon),
+            'frame_url'          => $this->resolveAssetUrl($lvl->assets->firstWhere('asset_type', 'frame')?->asset_url),
             'required_points'    => $lvl->required_points,
             'monthly_target'     => $lvl->monthly_target,
             'price_diamonds'     => $lvl->price_diamonds,
