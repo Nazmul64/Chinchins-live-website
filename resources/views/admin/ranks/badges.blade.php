@@ -291,15 +291,53 @@
                             <small class="text-muted">Threshold to earn</small>
                         </div>
 
+                        <!-- Asset Format Selector (4 Cards like Gifts) -->
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label fw-bold text-dark mb-0" style="font-size: 13px;">Asset Format Type</label>
+                                <span class="badge rounded-pill border" id="rankExtBadge" style="background: #ecfeff; color: #0891b2; border-color: #67e8f9 !important;">.PNG,.WEBP,.SVG,.GIF,.MP4,.WEBM,.SVGA,.PAG</span>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2 border-info bg-info-subtle" id="rankFmt-image" style="cursor:pointer;" onclick="selectRankFormat('image')">
+                                        <i class="fa-regular fa-image text-info fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Static Image</div>
+                                        <div class="text-muted" style="font-size: 10px;">JPG, PNG, WEBP, SVG</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="rankFmt-gif" style="cursor:pointer;" onclick="selectRankFormat('gif')">
+                                        <i class="fa-solid fa-film text-secondary fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Animated GIF</div>
+                                        <div class="text-muted" style="font-size: 10px;">Animated GIF</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="rankFmt-video" style="cursor:pointer;" onclick="selectRankFormat('video')">
+                                        <i class="fa-solid fa-clapperboard text-primary fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Animated Video</div>
+                                        <div class="text-muted" style="font-size: 10px;">MP4, WEBM (Alpha)</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="rankFmt-svga" style="cursor:pointer;" onclick="selectRankFormat('svga')">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-danger fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">SVGA / PAG</div>
+                                        <div class="text-muted" style="font-size: 10px;">Vector Animation</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Badge Icon File -->
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-dark" style="font-size: 13px;">
-                                <i class="fa-solid fa-image text-primary me-1"></i> Badge Icon (PNG / WEBP / GIF / SVG) <span class="text-danger">*</span>
+                                <i class="fa-solid fa-image text-primary me-1"></i> Badge Icon (Image / GIF / Video / SVGA / PAG) <span class="text-danger">*</span>
                             </label>
-                            <input type="file" name="badge_icon" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" required style="border-radius: 8px;" onchange="previewFile(this, 'badge_preview')">
+                            <input type="file" name="badge_icon" id="rankBadgeFileInput" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" required style="border-radius: 8px;" onchange="previewFile(this, 'badge_preview')">
                             <small class="text-muted d-block mt-1">Saves to: <code>public/uploads/ranks/badges/</code> (Max 50MB)</small>
-                            <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 90px; display: flex; align-items: center; justify-content: center;">
-                                <img id="badge_preview" src="" alt="Badge Preview" style="max-height: 75px; max-width: 100%; display: none;">
+                            <div id="badge_preview_box" class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 96px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                <img id="badge_preview" src="" alt="Badge Preview" style="max-height: 80px; max-width: 100%; display: none;">
                                 <span id="badge_preview_placeholder" class="text-muted" style="font-size: 12px;">No badge icon selected</span>
                             </div>
                         </div>
@@ -307,12 +345,12 @@
                         <!-- Avatar Frame File -->
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-dark" style="font-size: 13px;">
-                                <i class="fa-solid fa-circle-notch text-warning me-1"></i> Avatar Frame (Optional)
+                                <i class="fa-solid fa-circle-notch text-warning me-1"></i> Avatar Frame (Image / GIF / Video / SVGA / PAG)
                             </label>
-                            <input type="file" name="avatar_frame" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;" onchange="previewFile(this, 'frame_preview')">
+                            <input type="file" name="avatar_frame" id="rankFrameFileInput" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;" onchange="previewFile(this, 'frame_preview')">
                             <small class="text-muted d-block mt-1">Saves to: <code>public/uploads/ranks/frames/</code> (Max 50MB)</small>
-                            <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 90px; display: flex; align-items: center; justify-content: center;">
-                                <img id="frame_preview" src="" alt="Frame Preview" style="max-height: 75px; max-width: 100%; display: none;">
+                            <div id="frame_preview_box" class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 96px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                <img id="frame_preview" src="" alt="Frame Preview" style="max-height: 80px; max-width: 100%; display: none;">
                                 <span id="frame_preview_placeholder" class="text-muted" style="font-size: 12px;">No frame selected (Optional)</span>
                             </div>
                         </div>
@@ -330,18 +368,61 @@
 </div>
 
 <script>
+function selectRankFormat(fmt) {
+    const map = {
+        image: { accept: '.jpg,.jpeg,.png,.webp,.svg', badge: '.JPG,.PNG,.WEBP,.SVG', cls: 'border-info bg-info-subtle' },
+        gif:   { accept: '.gif', badge: '.GIF', cls: 'border-secondary bg-secondary-subtle' },
+        video: { accept: '.mp4,.webm,.mov,.m4v,video/mp4,video/webm', badge: '.MP4,.WEBM,.MOV', cls: 'border-primary bg-primary-subtle' },
+        svga:  { accept: '.svga,.pag,.json,.lottie', badge: '.SVGA,.PAG', cls: 'border-danger bg-danger-subtle' },
+    };
+    ['image', 'gif', 'video', 'svga'].forEach(k => {
+        const el = document.getElementById('rankFmt-' + k);
+        if (!el) return;
+        el.className = 'p-2 rounded-3 text-center border border-2' + (k === fmt ? ' ' + map[k].cls : '');
+    });
+    const cfg = map[fmt] || map.image;
+    const badgeEl = document.getElementById('rankExtBadge');
+    if (badgeEl) badgeEl.textContent = cfg.badge;
+    const f1 = document.getElementById('rankBadgeFileInput');
+    const f2 = document.getElementById('rankFrameFileInput');
+    if (f1) f1.accept = cfg.accept;
+    if (f2) f2.accept = cfg.accept;
+}
+
 function previewFile(input, targetId) {
     const file = input.files[0];
     const preview = document.getElementById(targetId);
     const placeholder = document.getElementById(targetId + '_placeholder');
+    const box = document.getElementById(targetId + '_box');
+    if (box) {
+        const oldVid = box.querySelector('video');
+        if (oldVid) oldVid.remove();
+    }
     if (file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            preview.src = e.target.result;
-            preview.style.display = 'block';
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov')) {
+            preview.style.display = 'none';
             if (placeholder) placeholder.style.display = 'none';
+            const v = document.createElement('video');
+            v.src = URL.createObjectURL(file);
+            v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+            v.style.maxHeight = '80px'; v.style.maxWidth = '100%';
+            if (box) box.appendChild(v);
+        } else if (lower.endsWith('.svga') || lower.endsWith('.pag')) {
+            preview.style.display = 'none';
+            if (placeholder) {
+                placeholder.textContent = '✨ Selected Vector: ' + file.name;
+                placeholder.style.display = 'block';
+            }
+        } else {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                if (placeholder) placeholder.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
         }
-        reader.readAsDataURL(file);
     } else {
         preview.style.display = 'none';
         if (placeholder) placeholder.style.display = 'block';

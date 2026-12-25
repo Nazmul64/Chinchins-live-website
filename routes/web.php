@@ -358,8 +358,10 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
 
     // 7-Day Check-in Daily Rewards Management
     Route::get('/daily-rewards', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'index'])->name('daily-rewards.index');
+    Route::post('/daily-rewards', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'store'])->name('daily-rewards.store');
     Route::post('/daily-rewards/toggle-global', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleGlobal'])->name('daily-rewards.toggle-global');
     Route::match(['PUT', 'POST'], '/daily-rewards/{id}', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'update'])->whereNumber('id')->name('daily-rewards.update');
+    Route::delete('/daily-rewards/{id}', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'destroy'])->whereNumber('id')->name('daily-rewards.destroy');
     Route::post('/daily-rewards/{id}/toggle-status', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleStatus'])->whereNumber('id')->name('daily-rewards.toggle-status');
 
     // Profile Bases & Level Badges Management

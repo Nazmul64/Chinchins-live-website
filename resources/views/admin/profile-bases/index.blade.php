@@ -367,9 +367,48 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label fw-bold" style="font-size: 13px;">OR Upload Custom Base Frame (PNG / SVG / WebP / WebM / MP4 / SVGA / PAG)</label>
-                            <input type="file" name="frame_image" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;">
-                            <small class="text-muted" style="font-size: 11px;">Supports static images, transparent WebM/MP4 video frames, and SVGA/PAG animations. Saved to <code>public/uploads/bases/</code>.</small>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label fw-bold mb-0" style="font-size: 13px;">Frame Format Type (Choose Static, GIF, Video, or SVGA/PAG)</label>
+                                <span class="badge rounded-pill border" id="createBaseExtBadge" style="background: #ecfeff; color: #0891b2; border-color: #67e8f9 !important;">.JPG,.PNG,.WEBP,.SVG</span>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2 border-info bg-info-subtle" id="baseFmt-image" style="cursor:pointer;" onclick="selectBaseFormat('create', 'image')">
+                                        <i class="fa-regular fa-image text-info fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Static Image</div>
+                                        <div class="text-muted" style="font-size: 10px;">PNG, SVG, WEBP</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="baseFmt-gif" style="cursor:pointer;" onclick="selectBaseFormat('create', 'gif')">
+                                        <i class="fa-solid fa-film text-secondary fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Animated GIF</div>
+                                        <div class="text-muted" style="font-size: 10px;">Animated GIF</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="baseFmt-video" style="cursor:pointer;" onclick="selectBaseFormat('create', 'video')">
+                                        <i class="fa-solid fa-clapperboard text-primary fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">Animated Video</div>
+                                        <div class="text-muted" style="font-size: 10px;">MP4, WEBM</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded-3 text-center border border-2" id="baseFmt-svga" style="cursor:pointer;" onclick="selectBaseFormat('create', 'svga')">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-danger fs-5 mb-1"></i>
+                                        <div class="fw-bold" style="font-size: 12px;">SVGA / PAG</div>
+                                        <div class="text-muted" style="font-size: 10px;">Vector Anim</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 rounded-3 text-center" style="border: 2px dashed #cbd5e1; background: #f8fafc; cursor: pointer;" onclick="document.getElementById('createBaseFileInput').click()">
+                                <input type="file" name="frame_image" id="createBaseFileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp,.svg,.gif,.webm,.mp4,.mov,.svga,.pag" onchange="handleBaseAssetPreview(this, 'createBasePreviewBox', 'createBaseFileName')">
+                                <i class="fa-solid fa-cloud-arrow-up text-primary fs-4 mb-1"></i>
+                                <div class="fw-semibold small" id="createBaseDropText">Click to browse or drop your Frame file</div>
+                                <small class="text-muted" id="createBaseHint">Accepted: PNG, SVG, WEBP, GIF, MP4, WEBM, SVGA, PAG (Max 50MB)</small>
+                                <div id="createBaseFileName" class="mt-1 text-primary fw-bold small d-none"></div>
+                                <div id="createBasePreviewBox" class="mt-2 d-flex justify-content-center align-items-center"></div>
+                            </div>
                         </div>
 
                         <div class="col-12 col-md-4">
@@ -534,11 +573,40 @@
                                     <small class="text-muted" style="font-size: 11px;">Select to instantly preview on avatar.</small>
                                 </div>
 
-                                <!-- File Upload with instant live preview -->
+                                <!-- File Upload with 4-Format Selector & Live Preview -->
                                 <div class="col-12">
-                                    <label class="form-label fw-bold" style="font-size: 13px;">OR Replace / Upload Custom Frame (PNG / SVG / WebP / WebM / MP4 / SVGA / PAG)</label>
-                                    <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
-                                        <div class="rounded-3 p-1 d-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px; background: #0f172a; border: 1px solid #334155; flex-shrink: 0;">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="form-label fw-bold mb-0" style="font-size: 13px;">OR Replace / Upload Custom Frame</label>
+                                        <span class="badge rounded-pill border" id="editBaseExtBadge" style="background: #ecfeff; color: #0891b2; border-color: #67e8f9 !important;">.PNG,.WEBP,.WEBM,.MP4,.SVGA,.PAG</span>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-3">
+                                            <div class="p-2 rounded-3 text-center border border-2 border-info bg-info-subtle" id="editBaseFmt-image" style="cursor:pointer;" onclick="selectBaseFormat('edit', 'image')">
+                                                <i class="fa-regular fa-image text-info"></i>
+                                                <div class="fw-bold" style="font-size: 11px;">Static</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-3">
+                                            <div class="p-2 rounded-3 text-center border border-2" id="editBaseFmt-gif" style="cursor:pointer;" onclick="selectBaseFormat('edit', 'gif')">
+                                                <i class="fa-solid fa-film text-secondary"></i>
+                                                <div class="fw-bold" style="font-size: 11px;">GIF</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-3">
+                                            <div class="p-2 rounded-3 text-center border border-2" id="editBaseFmt-video" style="cursor:pointer;" onclick="selectBaseFormat('edit', 'video')">
+                                                <i class="fa-solid fa-clapperboard text-primary"></i>
+                                                <div class="fw-bold" style="font-size: 11px;">Video</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-3">
+                                            <div class="p-2 rounded-3 text-center border border-2" id="editBaseFmt-svga" style="cursor:pointer;" onclick="selectBaseFormat('edit', 'svga')">
+                                                <i class="fa-solid fa-wand-magic-sparkles text-danger"></i>
+                                                <div class="fw-bold" style="font-size: 11px;">SVGA/PAG</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background: #f8fafc; border: 2px dashed #cbd5e1;">
+                                        <div class="rounded-3 p-1 d-flex align-items-center justify-content-center shadow-sm" id="editCurrentFrameThumbBox" style="width: 60px; height: 60px; background: #0f172a; border: 1px solid #334155; flex-shrink: 0; overflow: hidden;">
                                             <img src="" alt="Thumbnail" id="editCurrentFrameImg" style="width: 52px; height: 52px; object-fit: contain;">
                                         </div>
                                         <div class="flex-grow-1">
@@ -909,6 +977,51 @@
         if (fileInput) fileInput.value = '';
 
         new bootstrap.Modal(document.getElementById('editBaseModal')).show();
+    }
+
+    function selectBaseFormat(mode, fmt) {
+        const map = {
+            image: { accept: '.jpg,.jpeg,.png,.webp,.svg', badge: '.JPG,.PNG,.WEBP,.SVG', cls: 'border-info bg-info-subtle' },
+            gif:   { accept: '.gif', badge: '.GIF', cls: 'border-secondary bg-secondary-subtle' },
+            video: { accept: '.mp4,.webm,.mov,.m4v,video/mp4,video/webm', badge: '.MP4,.WEBM,.MOV', cls: 'border-primary bg-primary-subtle' },
+            svga:  { accept: '.svga,.pag,.json,.lottie', badge: '.SVGA,.PAG', cls: 'border-danger bg-danger-subtle' },
+        };
+        const prefix = mode === 'edit' ? 'editBaseFmt-' : 'baseFmt-';
+        ['image', 'gif', 'video', 'svga'].forEach(k => {
+            const el = document.getElementById(prefix + k);
+            if (!el) return;
+            el.className = 'p-2 rounded-3 text-center border border-2' + (k === fmt ? ' ' + map[k].cls : '');
+        });
+        const cfg = map[fmt] || map.image;
+        const badgeEl = document.getElementById(mode === 'edit' ? 'editBaseExtBadge' : 'createBaseExtBadge');
+        if (badgeEl) badgeEl.textContent = cfg.badge;
+        const inputEl = document.getElementById(mode === 'edit' ? 'editFrameFileInput' : 'createBaseFileInput');
+        if (inputEl) inputEl.accept = cfg.accept;
+    }
+
+    function handleBaseAssetPreview(input, boxId, nameId) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const nameEl = document.getElementById(nameId);
+        const box = document.getElementById(boxId);
+        if (nameEl) { nameEl.textContent = 'Selected: ' + file.name; nameEl.classList.remove('d-none'); }
+        if (!box) return;
+        box.innerHTML = '';
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov')) {
+            const v = document.createElement('video');
+            v.src = URL.createObjectURL(file);
+            v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+            v.style.maxHeight = '90px'; v.style.maxWidth = '100%'; v.style.borderRadius = '8px';
+            box.appendChild(v);
+        } else if (lower.endsWith('.svga') || lower.endsWith('.pag')) {
+            box.innerHTML = '<span class="badge bg-danger-subtle text-danger px-3 py-2">✨ Vector Animation Ready: ' + file.name + '</span>';
+        } else {
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.style.maxHeight = '90px'; img.style.maxWidth = '100%'; img.style.objectFit = 'contain';
+            box.appendChild(img);
+        }
     }
 
     function confirmDeleteBase(id, level) {

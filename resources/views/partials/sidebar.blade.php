@@ -488,12 +488,6 @@
                 <span>Coin Plans</span>
             </div>
         </a>
-        <a href="{{ route('admin.withdraw-manage.index') }}" class="menu-item {{ request()->routeIs('admin.withdraw-manage.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
-            <div class="menu-item-left">
-                <i class="fa-solid fa-wallet" style="color: #6366f1;"></i>
-                <span>Withdraw Manage</span>
-            </div>
-        </a>
         <a href="{{ route('admin.app-languages.index') }}" class="menu-item {{ request()->routeIs('admin.app-languages.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">
                 <i class="fa-solid fa-language" style="color: #ec4899;"></i>
@@ -857,15 +851,6 @@
             <div class="menu-item-left">
                 <i class="fa-solid fa-file-lines" style="color: #64748b;"></i>
                 <span>Pages</span>
-            </div>
-        </a>
-        @endhasPermission
-
-        @hasPermission('vip_cards.view')
-        <a href="{{ route('admin.vip-cards.index') }}" class="menu-item" style="margin-bottom: 4px;">
-            <div class="menu-item-left">
-                <i class="fa-solid fa-panorama" style="color: #f59e0b;"></i>
-                <span>Banners</span>
             </div>
         </a>
         @endhasPermission

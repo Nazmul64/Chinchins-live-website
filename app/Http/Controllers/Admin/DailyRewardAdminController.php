@@ -56,6 +56,44 @@ class DailyRewardAdminController extends Controller
     }
 
     /**
+     * Create a new Daily Claim Reward Day.
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'day_number'   => 'required|integer|min:1|max:365|unique:daily_rewards,day_number',
+            'reward_coins' => 'required|integer|min:1',
+            'is_active'    => 'nullable|boolean',
+            'image'        => 'nullable|file|max:51200',
+        ]);
+
+        $iconPath = null;
+        if ($request->hasFile('image')) {
+            $path = public_path('uploads/claim');
+            if (!File::isDirectory($path)) {
+                File::makeDirectory($path, 0777, true, true);
+            }
+            $image = $request->file('image');
+            $imageName = 'day_' . $request->day_number . '_' . time() . '.' . $image->getClientOriginalExtension();
+            $image->move($path, $imageName);
+            $iconPath = 'uploads/claim/' . $imageName;
+        }
+
+        $reward = DailyReward::create([
+            'day_number'   => (int) $request->day_number,
+            'reward_coins' => (int) $request->reward_coins,
+            'is_active'    => $request->boolean('is_active', true),
+            'icon_image'   => $iconPath,
+        ]);
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json(['status' => true, 'message' => "Day {$reward->day_number} created!", 'data' => $reward]);
+        }
+
+        return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$reward->day_number} reward created successfully!");
+    }
+
+    /**
      * Update Reward Day config (Coins, image upload, active status).
      */
     public function update(Request $request, $id)
@@ -63,9 +101,10 @@ class DailyRewardAdminController extends Controller
         $reward = DailyReward::findOrFail($id);
 
         $request->validate([
+            'day_number'   => 'nullable|integer|min:1|max:365|unique:daily_rewards,day_number,' . $reward->id,
             'reward_coins' => 'nullable|integer|min:1',
             'is_active'    => 'nullable|boolean',
-            'image'        => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,svg,bmp,tiff,tif,heic,heif,ico,apng,psd,raw,eps,ai,dds,tga,jp2,jxl,exr,hdr,pic,ppm,pgm,pbm|max:51200',
+            'image'        => 'nullable|file|max:51200',
         ]);
 
         if ($request->hasFile('image')) {
@@ -88,13 +127,15 @@ class DailyRewardAdminController extends Controller
             $reward->icon_image = 'uploads/claim/' . $imageName;
         }
 
+        if ($request->filled('day_number')) {
+            $reward->day_number = (int) $request->day_number;
+        }
+
         if ($request->filled('reward_coins')) {
             $reward->reward_coins = (int) $request->reward_coins;
         }
 
-        if ($request->has('is_active')) {
-            $reward->is_active = $request->boolean('is_active');
-        }
+        $reward->is_active = $request->boolean('is_active');
 
         $reward->save();
 
@@ -107,6 +148,29 @@ class DailyRewardAdminController extends Controller
         }
 
         return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$reward->day_number} reward configuration updated successfully!");
+    }
+
+    /**
+     * Delete a Daily Claim Reward Day.
+     */
+    public function destroy(Request $request, $id)
+    {
+        $reward = DailyReward::findOrFail($id);
+        $dayNum = $reward->day_number;
+
+        if ($reward->icon_image && File::exists(public_path($reward->icon_image))) {
+            try {
+                File::delete(public_path($reward->icon_image));
+            } catch (\Throwable $e) {}
+        }
+
+        $reward->delete();
+
+        if ($request->wantsJson() || $request->is('api/*')) {
+            return response()->json(['status' => true, 'message' => "Day {$dayNum} deleted!"]);
+        }
+
+        return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$dayNum} reward deleted successfully!");
     }
 
     /**

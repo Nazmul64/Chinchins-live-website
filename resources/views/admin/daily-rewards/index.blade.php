@@ -19,6 +19,9 @@
             <p class="page-subtitle mb-0">Configure daily reward coins, upload custom icons for Day 1–7, and monitor user 12-hour cooldown claims.</p>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary rounded-pill px-3 py-2 fw-bold shadow-sm" style="font-size: 13px;" data-bs-toggle="modal" data-bs-target="#addDailyRewardModal">
+                <i class="fa-solid fa-plus me-1"></i> Add New Day Reward
+            </button>
             <form action="{{ route('admin.daily-rewards.toggle-global') }}" method="POST" class="d-inline">
                 @csrf
                 <button type="submit" class="btn rounded-pill px-3 py-2 fw-bold shadow-sm {{ ($isGlobalEnabled ?? true) ? 'btn-success' : 'btn-danger' }}" style="font-size: 13px;">
@@ -78,7 +81,7 @@
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted fw-bold" style="font-size: 11px; text-transform: uppercase;">Active Days</span>
-                        <h3 class="fw-bolder mt-1 mb-0 text-primary">{{ $rewards->where('is_active', true)->count() }} / 7</h3>
+                        <h3 class="fw-bolder mt-1 mb-0 text-primary">{{ $rewards->where('is_active', true)->count() }} / {{ $rewards->count() }}</h3>
                     </div>
                     <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(139, 92, 246, 0.15); color: #8b5cf6; font-size: 20px;">
                         <i class="fa-solid fa-layer-group"></i>
@@ -126,13 +129,28 @@
                             +{{ $reward->reward_coins }} <small class="text-muted fs-6" style="font-size: 12px !important;">Coins</small>
                         </div>
 
-                        <!-- Edit Button -->
-                        <button type="button" 
-                                class="btn btn-sm btn-outline-primary rounded-pill mt-2 w-100 fw-semibold"
-                                data-bs-toggle="modal" 
-                                data-bs-target="#editModalDay{{ $reward->id }}">
-                            <i class="fa-solid fa-pen-to-square me-1"></i> Configure
-                        </button>
+                        <!-- Edit / Toggle / Delete Buttons -->
+                        <div class="d-flex gap-1 mt-2">
+                            <button type="button" 
+                                    class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1 fw-semibold"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#editModalDay{{ $reward->id }}">
+                                <i class="fa-solid fa-pen-to-square me-1"></i> Edit
+                            </button>
+                            <form action="{{ route('admin.daily-rewards.toggle-status', $reward->id) }}" method="POST" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-sm {{ $reward->is_active ? 'btn-outline-warning' : 'btn-outline-success' }} rounded-pill" title="{{ $reward->is_active ? 'Disable Day' : 'Enable Day' }}">
+                                    <i class="fa-solid fa-power-off"></i>
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.daily-rewards.destroy', $reward->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete Day {{ $reward->day_number }} reward?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" title="Delete Day">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
 
@@ -206,6 +224,50 @@
                     </div>
                 </div>
                 @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- Add New Daily Reward Modal -->
+    <div class="modal fade" id="addDailyRewardModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <form action="{{ route('admin.daily-rewards.store') }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-header border-0 pb-0 pt-4 px-4">
+                        <h5 class="modal-title fw-bold">
+                            <i class="fa-solid fa-plus-circle text-primary me-2"></i>Add New Daily Claim Reward
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted">Day Number *</label>
+                            <input type="number" name="day_number" class="form-control" value="{{ ($rewards->max('day_number') ?? 0) + 1 }}" min="1" max="365" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted">Reward Coins Amount (+) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="fa-solid fa-coins text-warning"></i></span>
+                                <input type="number" name="reward_coins" class="form-control" value="50" min="1" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted">Upload Custom Icon / Animation (PNG, WEBP, GIF, SVG)</label>
+                            <input type="file" name="image" class="form-control" accept="image/*,.gif,.webp,.svg">
+                        </div>
+                        <div class="form-check form-switch mt-3">
+                            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="addDailyIsActive" checked>
+                            <label class="form-check-label fw-bold" for="addDailyIsActive">Active in App Immediately</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                        <button type="button" class="btn btn-light rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary rounded-3 px-4">
+                            <i class="fa-solid fa-plus me-1"></i> Create Reward
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
