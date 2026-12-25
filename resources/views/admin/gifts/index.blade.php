@@ -17,6 +17,7 @@
     .gift-format-card:hover { border-color: #f43f5e; transform: translateY(-1px); }
     .gift-format-card.active-image { border-color: #06b6d4; background: rgba(6, 182, 212, 0.06); }
     .gift-format-card.active-gif { border-color: #64748b; background: rgba(100, 116, 139, 0.08); }
+    .gift-format-card.active-video { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.08); }
     .gift-format-card.active-svga { border-color: #f43f5e; background: rgba(244, 63, 94, 0.06); }
     .gift-format-check {
         position: absolute; top: 8px; right: 8px; width: 20px; height: 20px;
@@ -25,6 +26,7 @@
     }
     .gift-format-card.active-image .gift-format-check { display: flex; background: #06b6d4; }
     .gift-format-card.active-gif .gift-format-check { display: flex; background: #64748b; }
+    .gift-format-card.active-video .gift-format-check { display: flex; background: #8b5cf6; }
     .gift-format-card.active-svga .gift-format-check { display: flex; background: #f43f5e; }
     .gift-dropzone {
         border: 2px dashed #cbd5e1;
@@ -336,10 +338,14 @@
                     @foreach($catGifts as $gift)
                         @php
                             $fmt = strtolower($gift->format ?: ($gift->animation_type ?: 'image'));
-                            $isSvga = $fmt === 'svga' || str_ends_with(strtolower((string) $gift->animation_url), '.svga');
-                            $isGif = $fmt === 'gif' || str_ends_with(strtolower((string) $gift->image_url), '.gif');
-                            $fmtLabel = $isSvga ? 'SVGA' : ($isGif ? 'GIF' : 'IMAGE');
-                            $fmtClass = $isSvga ? 'background:rgba(244,63,94,0.12);color:#e11d48;' : ($isGif ? 'background:rgba(99,102,241,0.12);color:#4f46e5;' : 'background:rgba(6,182,212,0.12);color:#0891b2;');
+                            $animLower = strtolower((string) $gift->animation_url);
+                            $isVideo = $fmt === 'video' || str_ends_with($animLower, '.mp4') || str_ends_with($animLower, '.webm') || str_ends_with($animLower, '.mov');
+                            $isSvga = !$isVideo && ($fmt === 'svga' || $fmt === 'pag' || str_ends_with($animLower, '.svga') || str_ends_with($animLower, '.pag'));
+                            $isGif = !$isVideo && !$isSvga && ($fmt === 'gif' || str_ends_with(strtolower((string) $gift->image_url), '.gif'));
+                            $fmtLabel = $isVideo ? 'VIDEO' : ($isSvga ? strtoupper($fmt === 'pag' ? 'PAG' : 'SVGA') : ($isGif ? 'GIF' : 'IMAGE'));
+                            $fmtClass = $isVideo
+                                ? 'background:rgba(139,92,246,0.14);color:#7c3aed;'
+                                : ($isSvga ? 'background:rgba(244,63,94,0.12);color:#e11d48;' : ($isGif ? 'background:rgba(99,102,241,0.12);color:#4f46e5;' : 'background:rgba(6,182,212,0.12);color:#0891b2;'));
                             $st = $giftStats[$gift->id] ?? ['sent' => 0, 'revenue' => 0];
                             $adminRev = (int) round($st['revenue'] * ($adminSharePercent / 100));
                         @endphp
@@ -364,14 +370,18 @@
                                     </div>
                                 </div>
 
-                                <!-- Preview Thumbnail + Play Button for SVGA/GIF -->
+                                <!-- Preview Thumbnail + Play Button for Video/SVGA/GIF -->
                                 <div class="position-relative mx-auto mb-3 d-flex align-items-center justify-content-center rounded-3 bg-light" style="width: 120px; height: 120px; overflow: hidden;">
-                                    <img src="{{ $gift->image_url }}" alt="{{ $gift->name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                    @if($isVideo && $gift->animation_full_url && (!$gift->image || str_contains($gift->image, 'gift_default')))
+                                        <video src="{{ $gift->animation_full_url }}" autoplay loop muted playsinline style="max-width: 100%; max-height: 100%; object-fit: contain;"></video>
+                                    @else
+                                        <img src="{{ $gift->image_url }}" alt="{{ $gift->name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                    @endif
                                     @if($gift->badge)
                                         <span class="badge bg-danger position-absolute top-0 end-0 m-1" style="font-size: 9px;">{{ $gift->badge }}</span>
                                     @endif
-                                    @if($isSvga || $isGif)
-                                        <div class="gift-play-overlay" onclick="openAnimationPreview(@json($gift->name), @json($fmtLabel), @json($isSvga ? $gift->animation_full_url : $gift->image_url))">
+                                    @if($isVideo || $isSvga || $isGif)
+                                        <div class="gift-play-overlay" onclick="openAnimationPreview(@json($gift->name), @json($fmtLabel), @json(($isVideo || $isSvga) ? $gift->animation_full_url : $gift->image_url))">
                                             <div class="gift-play-btn" title="Play {{ $fmtLabel }} Animation">
                                                 <i class="fa-solid fa-play ms-1"></i>
                                             </div>
@@ -514,14 +524,14 @@
                         </div>
                     </div>
 
-                    <!-- Gift Format Type (3 Cards) -->
+                    <!-- Gift Format Type (4 Cards) -->
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <label class="form-label fw-semibold small mb-0">Gift Format Type</label>
-                            <small class="text-muted">Choose static, GIF, or SVGA animation</small>
+                            <small class="text-muted">Choose static, GIF, Video (MP4/WebM), or SVGA/PAG</small>
                         </div>
                         <div class="row g-2">
-                            <div class="col-4">
+                            <div class="col-6 col-md-3">
                                 <div class="gift-format-card active-image" id="fmtCard-image" onclick="selectGiftFormat('image')">
                                     <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
                                     <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #06b6d4; color: #fff;">
@@ -531,7 +541,7 @@
                                     <div class="text-muted" style="font-size: 11px;">JPG, PNG, WEBP</div>
                                 </div>
                             </div>
-                            <div class="col-4">
+                            <div class="col-6 col-md-3">
                                 <div class="gift-format-card" id="fmtCard-gif" onclick="selectGiftFormat('gif')">
                                     <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
                                     <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #64748b; color: #fff;">
@@ -541,13 +551,23 @@
                                     <div class="text-muted" style="font-size: 11px;">Animated GIF</div>
                                 </div>
                             </div>
-                            <div class="col-4">
+                            <div class="col-6 col-md-3">
+                                <div class="gift-format-card" id="fmtCard-video" onclick="selectGiftFormat('video')">
+                                    <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
+                                    <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #8b5cf6; color: #fff;">
+                                        <i class="fa-solid fa-clapperboard"></i>
+                                    </div>
+                                    <div class="fw-bold small">Animated Video</div>
+                                    <div class="text-muted" style="font-size: 11px;">MP4, WEBM (Full)</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
                                 <div class="gift-format-card" id="fmtCard-svga" onclick="selectGiftFormat('svga')">
                                     <span class="gift-format-check"><i class="fa-solid fa-check"></i></span>
                                     <div class="mx-auto mb-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; background: #f43f5e; color: #fff;">
                                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                                     </div>
-                                    <div class="fw-bold small">SVGA Vector</div>
+                                    <div class="fw-bold small">SVGA / PAG</div>
                                     <div class="text-muted" style="font-size: 11px;">Vector animation</div>
                                 </div>
                             </div>
@@ -768,9 +788,10 @@ let activeSvgaPlayer = null;
 
 function selectGiftFormat(fmt) {
     document.getElementById('giftFormatInput').value = fmt;
-    ['image', 'gif', 'svga'].forEach(f => {
+    ['image', 'gif', 'video', 'svga'].forEach(f => {
         const el = document.getElementById('fmtCard-' + f);
-        el.classList.remove('active-image', 'active-gif', 'active-svga');
+        if (!el) return;
+        el.classList.remove('active-image', 'active-gif', 'active-video', 'active-svga');
         if (f === fmt) el.classList.add('active-' + f);
     });
 
@@ -781,14 +802,22 @@ function selectGiftFormat(fmt) {
     const svgaThumb = document.getElementById('svgaThumbnailSection');
     const previewTag = document.getElementById('previewFormatTag');
 
-    if (fmt === 'svga') {
-        fileInput.accept = '.svga,.json,.lottie';
-        extBadge.textContent = '.SVGA';
-        extBadge.style.background = '#fff1f2'; extBadge.style.color = '#e11d48';
-        dropText.textContent = 'Click to browse or drag and drop your SVGA Vector file';
-        hint.textContent = 'Accepted formats: SVGA (or Lottie JSON)';
+    if (fmt === 'video') {
+        fileInput.accept = '.mp4,.webm,.mov,.m4v,video/mp4,video/webm';
+        extBadge.textContent = '.MP4,.WEBM,.MOV';
+        extBadge.style.background = '#f5f3ff'; extBadge.style.color = '#7c3aed';
+        dropText.textContent = 'Click to browse or drag and drop your Fullscreen Video Gift (MP4 / WebM)';
+        hint.textContent = 'Accepted formats: MP4, WEBM (transparent alpha supported), MOV — Max 50MB';
         svgaThumb.classList.remove('d-none');
-        previewTag.textContent = 'SVGA Vector';
+        previewTag.textContent = 'Animated Video';
+    } else if (fmt === 'svga') {
+        fileInput.accept = '.svga,.pag,.json,.lottie';
+        extBadge.textContent = '.SVGA,.PAG';
+        extBadge.style.background = '#fff1f2'; extBadge.style.color = '#e11d48';
+        dropText.textContent = 'Click to browse or drag and drop your SVGA / PAG Vector file';
+        hint.textContent = 'Accepted formats: SVGA, PAG, Lottie JSON';
+        svgaThumb.classList.remove('d-none');
+        previewTag.textContent = 'SVGA / PAG Vector';
     } else if (fmt === 'gif') {
         fileInput.accept = '.gif';
         extBadge.textContent = '.GIF';
@@ -816,17 +845,32 @@ function handleAssetFileSelect(input) {
     nameEl.classList.remove('d-none');
 
     const previewSection = document.getElementById('livePreviewSection');
+    const canvasBox = document.getElementById('modalSvgaCanvas');
     const imgEl = document.getElementById('modalAssetPreviewImg');
     const thumbEl = document.getElementById('modalThumbPreviewImg');
     previewSection.classList.remove('d-none');
 
-    if (file.name.toLowerCase().endsWith('.svga')) {
+    const lowerName = file.name.toLowerCase();
+    // Remove any previously injected preview video
+    const oldVid = canvasBox.querySelector('video');
+    if (oldVid) oldVid.remove();
+
+    if (lowerName.endsWith('.mp4') || lowerName.endsWith('.webm') || lowerName.endsWith('.mov') || lowerName.endsWith('.m4v')) {
+        imgEl.style.display = 'none';
+        const v = document.createElement('video');
+        v.src = URL.createObjectURL(file);
+        v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+        v.style.maxWidth = '100%'; v.style.maxHeight = '100%'; v.style.objectFit = 'contain';
+        canvasBox.appendChild(v);
+    } else if (lowerName.endsWith('.svga')) {
         imgEl.style.display = 'none';
         const reader = new FileReader();
         reader.onload = function() {
-            playSvgaUrl(document.getElementById('modalSvgaCanvas'), URL.createObjectURL(file));
+            playSvgaUrl(canvasBox, URL.createObjectURL(file));
         };
         reader.readAsArrayBuffer(file);
+    } else if (lowerName.endsWith('.pag')) {
+        imgEl.style.display = 'none';
     } else {
         const url = URL.createObjectURL(file);
         imgEl.src = url;
@@ -881,20 +925,32 @@ function openEditGiftModal(gift) {
     document.getElementById('giftActiveInput').checked = !!gift.is_active;
     document.getElementById('giftBroadcastInput').checked = !!gift.is_broadcast;
 
-    const fmt = ['svga', 'gif', 'image'].includes(gift.format) ? gift.format : 'image';
+    const fmt = ['video', 'svga', 'gif', 'image'].includes(gift.format)
+        ? gift.format
+        : (gift.format === 'pag' ? 'svga' : 'image');
     selectGiftFormat(fmt);
 
     const previewSection = document.getElementById('livePreviewSection');
+    const canvasBox = document.getElementById('modalSvgaCanvas');
     const thumbEl = document.getElementById('modalThumbPreviewImg');
     const imgEl = document.getElementById('modalAssetPreviewImg');
+    const oldVid = canvasBox.querySelector('video');
+    if (oldVid) oldVid.remove();
     previewSection.classList.remove('d-none');
     if (gift.image_url) {
         thumbEl.src = gift.image_url;
         thumbEl.style.display = 'block';
     }
-    if (fmt === 'svga' && gift.animation_url) {
+    if (fmt === 'video' && gift.animation_url) {
         imgEl.style.display = 'none';
-        playSvgaUrl(document.getElementById('modalSvgaCanvas'), gift.animation_url);
+        const v = document.createElement('video');
+        v.src = gift.animation_url;
+        v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+        v.style.maxWidth = '100%'; v.style.maxHeight = '100%'; v.style.objectFit = 'contain';
+        canvasBox.appendChild(v);
+    } else if (fmt === 'svga' && gift.animation_url) {
+        imgEl.style.display = 'none';
+        playSvgaUrl(canvasBox, gift.animation_url);
     } else if (gift.image_url) {
         imgEl.src = gift.image_url;
         imgEl.style.display = 'block';
@@ -930,7 +986,22 @@ function openAnimationPreview(name, formatLabel, url) {
     animModalInstance = animModalInstance || new bootstrap.Modal(document.getElementById('animationPreviewModal'));
     animModalInstance.show();
 
-    if (formatLabel === 'SVGA') {
+    if (formatLabel === 'VIDEO') {
+        gifImg.style.display = 'none';
+        svgaBox.style.display = 'flex';
+        svgaBox.style.alignItems = 'center';
+        svgaBox.style.justifyContent = 'center';
+        if (url) {
+            const v = document.createElement('video');
+            v.src = url;
+            v.autoplay = true; v.loop = true; v.controls = true; v.playsInline = true;
+            v.style.maxWidth = '100%'; v.style.maxHeight = '100%'; v.style.borderRadius = '12px';
+            svgaBox.appendChild(v);
+        } else {
+            errEl.textContent = 'No Video asset URL attached to this gift yet.';
+            errEl.classList.remove('d-none');
+        }
+    } else if (formatLabel === 'SVGA') {
         gifImg.style.display = 'none';
         svgaBox.style.display = 'block';
         if (typeof SVGA !== 'undefined' && url) {

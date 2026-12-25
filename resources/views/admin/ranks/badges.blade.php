@@ -296,7 +296,7 @@
                             <label class="form-label fw-bold text-dark" style="font-size: 13px;">
                                 <i class="fa-solid fa-image text-primary me-1"></i> Badge Icon (PNG / WEBP / GIF / SVG) <span class="text-danger">*</span>
                             </label>
-                            <input type="file" name="badge_icon" class="form-control" accept="image/*" required style="border-radius: 8px;" onchange="previewFile(this, 'badge_preview')">
+                            <input type="file" name="badge_icon" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" required style="border-radius: 8px;" onchange="previewFile(this, 'badge_preview')">
                             <small class="text-muted d-block mt-1">Saves to: <code>public/uploads/ranks/badges/</code> (Max 50MB)</small>
                             <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 90px; display: flex; align-items: center; justify-content: center;">
                                 <img id="badge_preview" src="" alt="Badge Preview" style="max-height: 75px; max-width: 100%; display: none;">
@@ -309,7 +309,7 @@
                             <label class="form-label fw-bold text-dark" style="font-size: 13px;">
                                 <i class="fa-solid fa-circle-notch text-warning me-1"></i> Avatar Frame (Optional)
                             </label>
-                            <input type="file" name="avatar_frame" class="form-control" accept="image/*" style="border-radius: 8px;" onchange="previewFile(this, 'frame_preview')">
+                            <input type="file" name="avatar_frame" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;" onchange="previewFile(this, 'frame_preview')">
                             <small class="text-muted d-block mt-1">Saves to: <code>public/uploads/ranks/frames/</code> (Max 50MB)</small>
                             <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 90px; display: flex; align-items: center; justify-content: center;">
                                 <img id="frame_preview" src="" alt="Frame Preview" style="max-height: 75px; max-width: 100%; display: none;">

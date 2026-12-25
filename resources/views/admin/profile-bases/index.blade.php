@@ -367,9 +367,9 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label fw-bold" style="font-size: 13px;">OR Upload Custom Base Frame Image (SVG / PNG / WebP)</label>
-                            <input type="file" name="frame_image" class="form-control" accept="image/*" style="border-radius: 8px;">
-                            <small class="text-muted" style="font-size: 11px;">Image will be uploaded to <code>public/uploads/bases/</code>.</small>
+                            <label class="form-label fw-bold" style="font-size: 13px;">OR Upload Custom Base Frame (PNG / SVG / WebP / WebM / MP4 / SVGA / PAG)</label>
+                            <input type="file" name="frame_image" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;">
+                            <small class="text-muted" style="font-size: 11px;">Supports static images, transparent WebM/MP4 video frames, and SVGA/PAG animations. Saved to <code>public/uploads/bases/</code>.</small>
                         </div>
 
                         <div class="col-12 col-md-4">
@@ -536,13 +536,13 @@
 
                                 <!-- File Upload with instant live preview -->
                                 <div class="col-12">
-                                    <label class="form-label fw-bold" style="font-size: 13px;">OR Replace / Upload Custom Frame (PNG / SVG / WebP)</label>
+                                    <label class="form-label fw-bold" style="font-size: 13px;">OR Replace / Upload Custom Frame (PNG / SVG / WebP / WebM / MP4 / SVGA / PAG)</label>
                                     <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
                                         <div class="rounded-3 p-1 d-flex align-items-center justify-content-center shadow-sm" style="width: 60px; height: 60px; background: #0f172a; border: 1px solid #334155; flex-shrink: 0;">
                                             <img src="" alt="Thumbnail" id="editCurrentFrameImg" style="width: 52px; height: 52px; object-fit: contain;">
                                         </div>
                                         <div class="flex-grow-1">
-                                            <input type="file" name="frame_image" id="editFrameFileInput" class="form-control" accept="image/*" style="border-radius: 8px;" onchange="previewEditModalFile(this)">
+                                            <input type="file" name="frame_image" id="editFrameFileInput" class="form-control" accept="image/*,.webm,.mp4,.mov,.svga,.pag" style="border-radius: 8px;" onchange="previewEditModalFile(this)">
                                             <small class="text-muted d-block mt-1" style="font-size: 11px;">
                                                 <i class="fa-solid fa-cloud-arrow-up text-primary me-1"></i> Uploads directly to <code class="text-primary">public/uploads/bases/</code> with instant preview on avatar.
                                             </small>

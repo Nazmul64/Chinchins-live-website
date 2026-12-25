@@ -346,7 +346,7 @@ class GiftController extends Controller
                 'animation_file' => 'nullable|file|max:51200',
                 'animation_url'  => 'nullable|string|max:255',
                 'animation_type' => 'nullable|string|max:30',
-                'format'         => 'nullable|string|in:svga,pag,gif,lottie,webp,image',
+                'format'         => 'nullable|string|in:svga,pag,video,gif,lottie,webp,image',
                 'display_type'   => 'nullable|string|in:fullscreen,bubble',
                 'sound_url'      => 'nullable|string|max:255',
             ]);
@@ -362,17 +362,24 @@ class GiftController extends Controller
             $animationPath = $request->input('animation_url');
             $thumbnailPath = null;
 
-            // Handle unified asset_file based on selected Gift Format Type (Static Image / Animated GIF / SVGA Vector)
+            // Handle unified asset_file based on selected Gift Format Type (Static Image / Animated GIF / Animated Video / SVGA & PAG)
             if ($request->hasFile('asset_file')) {
                 $asset = $request->file('asset_file');
                 $ext = strtolower($asset->getClientOriginalExtension());
-                if ($format === 'svga' || $ext === 'svga' || in_array($ext, ['json', 'lottie'])) {
+                if ($format === 'video' || in_array($ext, ['mp4', 'webm', 'mov', 'm4v'])) {
+                    $animDest = public_path('uploads/gifts/animations');
+                    if (!File::exists($animDest)) File::makeDirectory($animDest, 0777, true, true);
+                    $animName = 'video_' . time() . '_' . Str::random(8) . '.' . $ext;
+                    $asset->move($animDest, $animName);
+                    $animationPath = 'uploads/gifts/animations/' . $animName;
+                    $format = 'video';
+                } elseif ($format === 'svga' || $format === 'pag' || in_array($ext, ['svga', 'pag', 'json', 'lottie'])) {
                     $animDest = public_path('uploads/gifts/animations');
                     if (!File::exists($animDest)) File::makeDirectory($animDest, 0777, true, true);
                     $animName = 'anim_' . time() . '_' . Str::random(8) . '.' . $ext;
                     $asset->move($animDest, $animName);
                     $animationPath = 'uploads/gifts/animations/' . $animName;
-                    $format = $ext === 'svga' ? 'svga' : 'lottie';
+                    $format = $ext === 'pag' ? 'pag' : ($ext === 'svga' ? 'svga' : 'lottie');
                 } elseif ($format === 'gif' || $ext === 'gif') {
                     $dest = public_path('uploads/gifts/icons');
                     if (!File::exists($dest)) File::makeDirectory($dest, 0777, true, true);
@@ -521,7 +528,7 @@ class GiftController extends Controller
                 'image_url'      => 'nullable|string|max:255',
                 'animation_file' => 'nullable|file|max:51200',
                 'animation_url'  => 'nullable|string|max:255',
-                'format'         => 'nullable|string|in:svga,pag,gif,lottie,webp,image',
+                'format'         => 'nullable|string|in:svga,pag,video,gif,lottie,webp,image',
                 'display_type'   => 'nullable|string|in:fullscreen,bubble',
                 'sound_url'      => 'nullable|string|max:255',
             ]);
@@ -540,13 +547,20 @@ class GiftController extends Controller
             if ($request->hasFile('asset_file')) {
                 $asset = $request->file('asset_file');
                 $ext = strtolower($asset->getClientOriginalExtension());
-                if ($format === 'svga' || $ext === 'svga' || in_array($ext, ['json', 'lottie'])) {
+                if ($format === 'video' || in_array($ext, ['mp4', 'webm', 'mov', 'm4v'])) {
+                    $animDest = public_path('uploads/gifts/animations');
+                    if (!File::exists($animDest)) File::makeDirectory($animDest, 0777, true, true);
+                    $animName = 'video_' . time() . '_' . Str::random(8) . '.' . $ext;
+                    $asset->move($animDest, $animName);
+                    $animationPath = 'uploads/gifts/animations/' . $animName;
+                    $format = 'video';
+                } elseif ($format === 'svga' || $format === 'pag' || in_array($ext, ['svga', 'pag', 'json', 'lottie'])) {
                     $animDest = public_path('uploads/gifts/animations');
                     if (!File::exists($animDest)) File::makeDirectory($animDest, 0777, true, true);
                     $animName = 'anim_' . time() . '_' . Str::random(8) . '.' . $ext;
                     $asset->move($animDest, $animName);
                     $animationPath = 'uploads/gifts/animations/' . $animName;
-                    $format = $ext === 'svga' ? 'svga' : 'lottie';
+                    $format = $ext === 'pag' ? 'pag' : ($ext === 'svga' ? 'svga' : 'lottie');
                 } elseif ($format === 'gif' || $ext === 'gif') {
                     $dest = public_path('uploads/gifts/icons');
                     if (!File::exists($dest)) File::makeDirectory($dest, 0777, true, true);

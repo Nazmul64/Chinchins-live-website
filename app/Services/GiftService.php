@@ -89,6 +89,19 @@ class GiftService
                 'status'          => 'completed',
             ]);
 
+            // 4b. Deposit received gift into Recipient's Profile Gift Collection (user_gifts)
+            try {
+                if (class_exists(\App\Models\UserGift::class)) {
+                    \App\Models\UserGift::create([
+                        'sender_id'   => $sender->id,
+                        'receiver_id' => $recipientId,
+                        'gift_id'     => $gift->id,
+                        'quantity'    => $quantity,
+                        'coins'       => $totalCost,
+                    ]);
+                }
+            } catch (\Throwable $e) {}
+
             // 5. Credit Recipient's Separate Creator R-Coin Earnings Wallet (Commission + Conversion applied)
             $earningResult = app(CreatorEarningsService::class)->creditGiftEarning(
                 giftTransactionId: (int) $transaction->id,
