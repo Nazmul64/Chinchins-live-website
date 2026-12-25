@@ -75,6 +75,7 @@
                                     'caption' => $post->caption,
                                     'privacy' => $post->privacy,
                                     'is_active' => (bool) $post->is_active,
+                                    'media_url' => $post->full_media_url,
                                 ];
                             @endphp
                             <tr>
@@ -138,9 +139,12 @@
                         <label class="form-label small fw-semibold">Caption</label>
                         <textarea name="caption" id="editPostCaption" class="form-control" rows="3"></textarea>
                     </div>
+                    <div class="mb-3 text-center">
+                        <img id="editPostPreview" src="" alt="Post Preview" style="max-width: 100%; max-height: 220px; border-radius: 12px; object-fit: contain; background: #0f172a; display: none;">
+                    </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Replace Image (Optional)</label>
-                        <input type="file" name="media_file" class="form-control form-control-sm" accept="image/*">
+                        <input type="file" name="media_file" id="editPostFileInput" class="form-control form-control-sm" accept="image/*" onchange="previewEditPostImage(this)">
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Privacy</label>
@@ -172,7 +176,23 @@ function openEditPostModal(p) {
     document.getElementById('editPostCaption').value = p.caption || '';
     document.getElementById('editPostPrivacy').value = p.privacy || 'everyone';
     document.getElementById('editPostActive').checked = !!p.is_active;
+    const img = document.getElementById('editPostPreview');
+    const fileInput = document.getElementById('editPostFileInput');
+    if (fileInput) fileInput.value = '';
+    if (p.media_url) {
+        img.src = p.media_url;
+        img.style.display = 'inline-block';
+    } else {
+        img.style.display = 'none';
+    }
     new bootstrap.Modal(document.getElementById('editPostModal')).show();
+}
+function previewEditPostImage(input) {
+    const img = document.getElementById('editPostPreview');
+    if (input.files && input.files[0]) {
+        img.src = URL.createObjectURL(input.files[0]);
+        img.style.display = 'inline-block';
+    }
 }
 </script>
 @endpush

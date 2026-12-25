@@ -74,6 +74,7 @@
                                     'caption' => $short->caption,
                                     'privacy' => $short->privacy,
                                     'is_active' => (bool) $short->is_active,
+                                    'media_url' => $short->full_media_url,
                                 ];
                             @endphp
                             <tr>
@@ -162,9 +163,12 @@
                         <label class="form-label small fw-semibold">Caption</label>
                         <textarea name="caption" id="editShortCaption" class="form-control" rows="3"></textarea>
                     </div>
+                    <div class="mb-3 text-center">
+                        <video id="editShortPreview" controls style="max-width: 100%; max-height: 240px; border-radius: 12px; background: #000; display: none;"></video>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Replace Video (Optional)</label>
-                        <input type="file" name="media_file" class="form-control form-control-sm" accept="video/*">
+                        <input type="file" name="media_file" id="editShortFileInput" class="form-control form-control-sm" accept="video/*" onchange="previewEditShortVideo(this)">
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Privacy</label>
@@ -203,7 +207,28 @@ function openEditShortModal(s) {
     document.getElementById('editShortCaption').value = s.caption || '';
     document.getElementById('editShortPrivacy').value = s.privacy || 'everyone';
     document.getElementById('editShortActive').checked = !!s.is_active;
-    new bootstrap.Modal(document.getElementById('editShortModal')).show();
+    const vid = document.getElementById('editShortPreview');
+    const fileInput = document.getElementById('editShortFileInput');
+    if (fileInput) fileInput.value = '';
+    if (s.media_url) {
+        vid.src = s.media_url;
+        vid.style.display = 'inline-block';
+    } else {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.style.display = 'none';
+    }
+    const modalEl = document.getElementById('editShortModal');
+    modalEl.addEventListener('hidden.bs.modal', () => { vid.pause(); }, { once: true });
+    new bootstrap.Modal(modalEl).show();
+}
+function previewEditShortVideo(input) {
+    const vid = document.getElementById('editShortPreview');
+    if (input.files && input.files[0]) {
+        vid.src = URL.createObjectURL(input.files[0]);
+        vid.style.display = 'inline-block';
+        vid.load();
+    }
 }
 </script>
 @endpush
