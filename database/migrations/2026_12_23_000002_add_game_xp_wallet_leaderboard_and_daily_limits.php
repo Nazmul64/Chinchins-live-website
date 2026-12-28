@@ -26,7 +26,7 @@ return new class extends Migration
                 $table->unsignedInteger('games_played')->default(0);
                 $table->unsignedInteger('games_won')->default(0);
                 $table->unsignedInteger('live_games_hosted')->default(0);
-                $table->json('badges')->nullable();
+                $table->json('badges')->nullable(); 
                 $table->timestamp('last_played_at')->nullable();
                 $table->timestamps();
             });

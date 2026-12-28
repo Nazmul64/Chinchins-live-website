@@ -141,11 +141,15 @@ class PlatformEngagementApiController extends Controller
         $perPage = min(50, max(5, (int) $request->input('per_page', 20)));
         $requestOrigin = rtrim($request->getSchemeAndHttpHost(), '/');
 
-        $posts = SocialPost::with(['user'])
+        $query = SocialPost::with(['user'])
             ->where('type', $type === 'short' ? 'short' : 'post')
-            ->where('is_active', true)
-            ->latest()
-            ->paginate($perPage);
+            ->where('is_active', true);
+
+        if ($request->filled('user_id')) {
+            $query->where('user_id', (int) $request->input('user_id'));
+        }
+
+        $posts = $query->latest()->paginate($perPage);
 
         $postIds = $posts->pluck('id');
         $myReactions = $user

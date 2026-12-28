@@ -534,7 +534,11 @@ Route::get('/lives', [\App\Http\Controllers\Api\LiveStreamApiController::class, 
 Route::get('/live', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
 Route::get('/lives/active', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
 Route::get('/live/active', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
+Route::get('/live/active-rooms', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
 Route::get('/live/active-streams', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
+Route::get('/live/hourly-rank', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getHourlyRank']);
+Route::get('/live/hourly-rank/history', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getHourlyRankHistory']);
+Route::get('/live/{id}/viewers', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getViewers']);
 Route::get('/live/list', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
 Route::get('/live/feed', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
 Route::get('/live-streams', [\App\Http\Controllers\Api\LiveStreamApiController::class, 'getActiveLives']);
@@ -1179,6 +1183,24 @@ Route::get('/levels', [\App\Http\Controllers\Api\ProfileBaseApiController::class
 Route::get('/levels/list', [\App\Http\Controllers\Api\ProfileBaseApiController::class, 'index']);
 Route::get('/profile-frames', [\App\Http\Controllers\Api\ProfileBaseApiController::class, 'index']);
 Route::get('/frames', [\App\Http\Controllers\Api\ProfileBaseApiController::class, 'index']);
+Route::get('/relationship-goals', [\App\Http\Controllers\Api\ProfileController::class, 'getRelationshipGoals']);
+
+// ==========================================
+// ✨ Beauty Camera & AR Effects System (Banuba SDK + Agora + LiveKit)
+// ==========================================
+Route::prefix('v1/beauty')->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\Beauty\BeautyConfigController::class, 'index']);
+    Route::get('/categories', [\App\Http\Controllers\Api\Beauty\BeautyEffectController::class, 'categories']);
+    Route::get('/effects', [\App\Http\Controllers\Api\Beauty\BeautyEffectController::class, 'index']);
+    Route::get('/effects/{id}', [\App\Http\Controllers\Api\Beauty\BeautyEffectController::class, 'show'])->whereNumber('id');
+    Route::get('/effects/{id}/access', [\App\Http\Controllers\Api\Beauty\BeautyEffectController::class, 'access'])->whereNumber('id');
+    Route::get('/presets', [\App\Http\Controllers\Api\Beauty\BeautyEffectController::class, 'presets']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/settings', [\App\Http\Controllers\Api\Beauty\BeautySettingController::class, 'show']);
+        Route::put('/settings', [\App\Http\Controllers\Api\Beauty\BeautySettingController::class, 'update']);
+        Route::post('/settings/reset', [\App\Http\Controllers\Api\Beauty\BeautySettingController::class, 'reset']);
+    });
+});
 
 // User Level Status & Progression
 Route::match(['get', 'post'], '/user/level-status', [\App\Http\Controllers\Api\ProfileBaseApiController::class, 'levelStatus']);

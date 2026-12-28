@@ -62,6 +62,7 @@ class User extends Authenticatable
         'introduction',
         'languages',
         'tags',
+        'relationship_goal_id',
         'video_call_rate',
         'coins',
         'wallet_balance',
@@ -155,7 +156,32 @@ class User extends Authenticatable
         'i_like_count',
         'like_me_count',
         'likes_count',
+        'relationship_goal',
     ];
+
+    public function relationshipGoal()
+    {
+        return $this->belongsTo(RelationshipGoal::class, 'relationship_goal_id');
+    }
+
+    public function getRelationshipGoalAttribute(): ?array
+    {
+        if (empty($this->relationship_goal_id)) {
+            return null;
+        }
+        $goal = $this->relationLoaded('relationshipGoal')
+            ? $this->getRelation('relationshipGoal')
+            : RelationshipGoal::find($this->relationship_goal_id);
+        if (!$goal) {
+            return null;
+        }
+        return [
+            'id' => $goal->id,
+            'icon' => $goal->icon,
+            'title' => $goal->title,
+            'description' => $goal->description,
+        ];
+    }
 
     /**
      * User's presence and heartbeat session.
@@ -785,10 +811,8 @@ class User extends Authenticatable
             }
         }
 
-        // Fallback 4: Dynamic UI Avatar with user display name
-        $name = !empty($this->display_name) ? $this->display_name : ($this->name ?: 'User');
-        $bg = ($this->gender === 'female') ? 'ec4899' : '3b82f6';
-        return 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=' . $bg . '&color=ffffff&size=256&bold=true';
+        // Fallback 4: Platform default avatar image (replaced automatically once user uploads a photo)
+        return url('assets/images/default_avatar.png');
     }
 
     /**

@@ -364,6 +364,19 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::delete('/daily-rewards/{id}', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'destroy'])->whereNumber('id')->name('daily-rewards.destroy');
     Route::post('/daily-rewards/{id}/toggle-status', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleStatus'])->whereNumber('id')->name('daily-rewards.toggle-status');
 
+    // Relationship Goals Management
+    Route::get('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'index'])->name('relationship-goals.index');
+    Route::post('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'store'])->name('relationship-goals.store');
+    Route::match(['PUT', 'POST'], '/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'update'])->whereNumber('id')->name('relationship-goals.update');
+    Route::delete('/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'destroy'])->whereNumber('id')->name('relationship-goals.destroy');
+
+    // Beauty Camera & AR Effects Management (Banuba SDK + Agora + LiveKit)
+    Route::get('/beauty', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'index'])->name('beauty.index');
+    Route::post('/beauty/settings', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'updateGlobal'])->name('beauty.settings');
+    Route::post('/beauty/effects', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'storeEffect'])->name('beauty.effects.store');
+    Route::post('/beauty/effects/{id}/toggle', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'toggleEffect'])->whereNumber('id')->name('beauty.effects.toggle');
+    Route::delete('/beauty/effects/{id}', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'deleteEffect'])->whereNumber('id')->name('beauty.effects.delete');
+
     // Profile Bases & Level Badges Management
     Route::get('/profile-bases', [\App\Http\Controllers\Admin\ProfileBaseAdminController::class, 'index'])->name('profile-bases.index')->middleware('permission:badges.view|level_badges.view');
     Route::post('/profile-bases/batch-update', [\App\Http\Controllers\Admin\ProfileBaseAdminController::class, 'batchUpdate'])->name('profile-bases.batch-update')->middleware('permission:badges.edit|level_badges.batch_update|level_badges.edit');

@@ -17,6 +17,16 @@ class WingoService {
     // নির্দিষ্ট টাইম ফ্রেমের বর্তমান রাউন্ড বের করা বা নতুন রাউন্ড শুরু করা
     public function getOrCreatePeriod(string $timeType = '30s'): WingoPeriod {
         $now = Carbon::now();
+
+        // Settle any expired unsettled periods first so bets never stay Pending
+        $expiredPeriods = WingoPeriod::where('time_type', $timeType)
+            ->where('status', '!=', 'completed')
+            ->where('ends_at', '<=', $now)
+            ->get();
+        foreach ($expiredPeriods as $expired) {
+            $this->settlePeriod($expired);
+        }
+
         $period = WingoPeriod::where('time_type', $timeType)
             ->where('status', '!=', 'completed')
             ->where('ends_at', '>', $now)
@@ -86,7 +96,7 @@ class WingoService {
         if ($now->greaterThanOrEqualTo($period->ends_at) || $period->ends_at->diffInSeconds($now, false) > -5) {
             // Alternatively check positive diff
             $remaining = $now->diffInSeconds($period->ends_at, false);
-            if ($remaining <= 5) {
+            if ($remaining <= 2) {
                 throw new Exception('বেটিং টাইম শেষ হয়ে গেছে! পরবর্তী পিরিয়ডের জন্য অপেক্ষা করুন।');
             }
         }

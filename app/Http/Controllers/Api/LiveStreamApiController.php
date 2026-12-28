@@ -1830,4 +1830,141 @@ class LiveStreamApiController extends Controller
             ]
         ], 200);
     }
+
+    /**
+     * 17. Hourly Host Ranking (Asia/Dhaka hourly window, cached for high concurrency).
+     * GET /api/live/hourly-rank
+     */
+    public function getHourlyRank(Request $request): JsonResponse
+    {
+        $limit = max(1, min(50, (int) $request->input('limit', 30)));
+        $now = now('Asia/Dhaka');
+        $periodStart = $now->copy()->startOfHour();
+        $periodEnd = $now->copy()->endOfHour();
+        $cacheKey = 'hourly_rank:' . $periodStart->format('Y-m-d:H') . ':' . $limit;
+
+        $rankings = \Illuminate\Support\Facades\Cache::remember($cacheKey, 15, function () use ($periodStart, $periodEnd, $limit) {
+            $startUtc = $periodStart->copy()->setTimezone('UTC');
+            $endUtc = $periodEnd->copy()->setTimezone('UTC');
+
+            $rows = collect();
+            if (\Illuminate\Support\Facades\Schema::hasTable('gift_transactions')) {
+                $rows = \Illuminate\Support\Facades\DB::table('gift_transactions')
+                    ->select(
+                        'receiver_id as host_id',
+                        \Illuminate\Support\Facades\DB::raw('SUM(COALESCE(host_diamonds, coins_spent, 0)) as hourly_diamonds'),
+                        \Illuminate\Support\Facades\DB::raw('SUM(COALESCE(coins_spent, 0)) as total_gift_value')
+                    )
+                    ->whereBetween('created_at', [$startUtc, $endUtc])
+                    ->whereNotNull('receiver_id')
+                    ->groupBy('receiver_id')
+                    ->orderByDesc('hourly_diamonds')
+                    ->limit($limit)
+                    ->get();
+            }
+
+            if ($rows->isEmpty() && \Illuminate\Support\Facades\Schema::hasTable('live_streams')) {
+                $rows = \Illuminate\Support\Facades\DB::table('live_streams')
+                    ->select(
+                        'host_id',
+                        \Illuminate\Support\Facades\DB::raw('SUM(COALESCE(total_diamonds_earned, 0)) as hourly_diamonds'),
+                        \Illuminate\Support\Facades\DB::raw('SUM(COALESCE(total_diamonds_earned, 0)) as total_gift_value')
+                    )
+                    ->where('status', 'live')
+                    ->groupBy('host_id')
+                    ->orderByDesc('hourly_diamonds')
+                    ->limit($limit)
+                    ->get();
+            }
+
+            $hostIds = $rows->pluck('host_id')->filter()->unique()->values()->all();
+            $users = User::whereIn('id', $hostIds)->get()->keyBy('id');
+            $activeLives = LiveStream::whereIn('host_id', $hostIds)
+                ->where('status', 'live')
+                ->get()
+                ->keyBy('host_id');
+
+            return $rows->values()->map(function ($row, $idx) use ($users, $activeLives) {
+                $u = $users->get($row->host_id);
+                $live = $activeLives->get($row->host_id);
+                return [
+                    'rank'             => $idx + 1,
+                    'host_id'          => (int) $row->host_id,
+                    'name'             => $u?->display_name ?? $u?->name ?? ('Host #' . $row->host_id),
+                    'avatar_url'       => $u?->avatar_url ?? '',
+                    'level'            => (int) ($u?->level ?? 1),
+                    'is_premium'       => (bool) ($u?->is_verified ?? false) || ((int) ($u?->level ?? 0) >= 5),
+                    'hourly_diamonds'  => (int) $row->hourly_diamonds,
+                    'total_gift_value' => (int) $row->total_gift_value,
+                    'is_live'          => $live !== null,
+                    'live_id'          => $live?->id,
+                    'channel_name'     => $live?->channel_name,
+                ];
+            })->all();
+        });
+
+        return response()->json([
+            'status'       => true,
+            'success'      => true,
+            'timezone'     => 'Asia/Dhaka',
+            'period_start' => $periodStart->toIso8601String(),
+            'period_end'   => $periodEnd->toIso8601String(),
+            'period_label' => $periodStart->format('g:i A') . ' - ' . $periodEnd->copy()->addSecond()->format('g:i A'),
+            'data'         => $rankings,
+            'rankings'     => $rankings,
+        ], 200);
+    }
+
+    /**
+     * 18. Hourly Ranking History (previous hours in Asia/Dhaka).
+     * GET /api/live/hourly-rank/history
+     */
+    public function getHourlyRankHistory(Request $request): JsonResponse
+    {
+        $hoursAgo = max(1, min(24, (int) $request->input('hours_ago', 1)));
+        $target = now('Asia/Dhaka')->subHours($hoursAgo);
+        $periodStart = $target->copy()->startOfHour();
+        $periodEnd = $target->copy()->endOfHour();
+        $startUtc = $periodStart->copy()->setTimezone('UTC');
+        $endUtc = $periodEnd->copy()->setTimezone('UTC');
+
+        $rows = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('gift_transactions')) {
+            $rows = \Illuminate\Support\Facades\DB::table('gift_transactions')
+                ->select(
+                    'receiver_id as host_id',
+                    \Illuminate\Support\Facades\DB::raw('SUM(COALESCE(host_diamonds, coins_spent, 0)) as hourly_diamonds')
+                )
+                ->whereBetween('created_at', [$startUtc, $endUtc])
+                ->whereNotNull('receiver_id')
+                ->groupBy('receiver_id')
+                ->orderByDesc('hourly_diamonds')
+                ->limit(20)
+                ->get();
+        }
+
+        $hostIds = $rows->pluck('host_id')->filter()->unique()->values()->all();
+        $users = User::whereIn('id', $hostIds)->get()->keyBy('id');
+
+        $rankings = $rows->values()->map(function ($row, $idx) use ($users) {
+            $u = $users->get($row->host_id);
+            return [
+                'rank'            => $idx + 1,
+                'host_id'         => (int) $row->host_id,
+                'name'            => $u?->display_name ?? $u?->name ?? ('Host #' . $row->host_id),
+                'avatar_url'      => $u?->avatar_url ?? '',
+                'level'           => (int) ($u?->level ?? 1),
+                'hourly_diamonds' => (int) $row->hourly_diamonds,
+            ];
+        })->all();
+
+        return response()->json([
+            'status'       => true,
+            'timezone'     => 'Asia/Dhaka',
+            'period_start' => $periodStart->toIso8601String(),
+            'period_end'   => $periodEnd->toIso8601String(),
+            'period_label' => $periodStart->format('g:i A') . ' - ' . $periodEnd->copy()->addSecond()->format('g:i A'),
+            'data'         => $rankings,
+        ], 200);
+    }
 }

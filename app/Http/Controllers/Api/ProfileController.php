@@ -705,6 +705,7 @@ class ProfileController extends Controller
             'introduction'        => ['nullable', 'string', 'max:2000'],
             'languages'           => ['nullable'],
             'tags'                => ['nullable'],
+            'relationship_goal_id'=> ['nullable', 'integer', 'exists:relationship_goals,id'],
             'video_call_rate'     => ['nullable', 'integer', 'min:0'],
             'level'               => ['nullable', 'string', 'max:20'],
             'is_active'           => ['nullable', 'boolean'],
@@ -762,6 +763,11 @@ class ProfileController extends Controller
         }
         if ($request->has('close_friends_count')) {
             $data['close_friends_count'] = (int) $request->close_friends_count;
+        }
+        if ($request->has('relationship_goal_id')) {
+            $data['relationship_goal_id'] = $request->input('relationship_goal_id')
+                ? (int) $request->input('relationship_goal_id')
+                : null;
         }
 
         // Handle languages as array, JSON string, or comma-separated string (accepts speaking_languages or languages)
@@ -1574,6 +1580,24 @@ class ProfileController extends Controller
             ],
             'users'   => $formatted,
             'count'   => count($formatted),
+        ]);
+    }
+
+    /**
+     * Public list of active Relationship Goals.
+     * GET /api/relationship-goals
+     */
+    public function getRelationshipGoals(): JsonResponse
+    {
+        $goals = \App\Models\RelationshipGoal::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'icon', 'title', 'description']);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $goals,
+            'goals'  => $goals,
         ]);
     }
 }

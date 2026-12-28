@@ -606,6 +606,22 @@
             <span class="badge bg-success-subtle text-success rounded-pill" style="font-size: 11px; padding: 2px 7px; background: rgba(16,185,129,0.15); color: #10b981;">7 Days</span>
         </a>
 
+        <!-- Relationship Goals -->
+        <a href="{{ route('admin.relationship-goals.index') }}" class="menu-item {{ request()->routeIs('admin.relationship-goals.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-heart" style="color: #ff4d6d;"></i>
+                <span>Relationship Goals</span>
+            </div>
+        </a>
+
+        <!-- Beauty Camera & AR Effects -->
+        <a href="{{ route('admin.beauty.index') }}" class="menu-item {{ request()->routeIs('admin.beauty.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-wand-magic-sparkles" style="color: #ec4899;"></i>
+                <span>Beauty Camera & AR</span>
+            </div>
+        </a>
+
         <!-- Level Badges & Profile Avatar Bases -->
         @hasPermission('level_badges.view')
         <a href="{{ route('admin.profile-bases.index') }}" class="menu-item {{ request()->routeIs('admin.profile-bases.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
