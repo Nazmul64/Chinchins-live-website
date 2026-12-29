@@ -77,10 +77,13 @@ class UserFeedController extends Controller
                 'live_streams.cover_image',
                 'live_streams.status',
                 'live_streams.viewer_count',
-                'live_streams.likes_count'
+                'live_streams.likes_count',
+                'live_streams.started_at'
             ]);
         }])
-            ->orderBy('id', 'desc')
+            ->orderByRaw("(SELECT MAX(COALESCE(ls.started_at, ls.created_at)) FROM live_streams ls WHERE ls.host_id = users.id AND ls.status IN ('live', 'active')) DESC")
+            ->orderByDesc('is_online')
+            ->orderByDesc('id')
             ->paginate($perPage);
 
         $items = collect($users->items())->map(function ($u) {

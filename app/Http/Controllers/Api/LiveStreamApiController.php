@@ -586,6 +586,8 @@ class LiveStreamApiController extends Controller
             'room_id'               => (string) $stream->id,
             'live_stream_id'        => $stream->id,
             'stream_id'             => $stream->id,
+            'host_id'               => $stream->host_id,
+            'user_id'               => $stream->host_id,
             'channel_name'          => $stream->channel_name,
             'status'                => 'ended',
             'duration_seconds'      => $stream->ended_at ? $stream->ended_at->diffInSeconds($stream->started_at) : 0,
@@ -625,9 +627,11 @@ class LiveStreamApiController extends Controller
             ->orWhere('channel_name', $streamId)
             ->first();
 
-        if (!$stream || $stream->status !== 'live') {
+        if (!$stream || !in_array($stream->status, ['live', 'active'], true)) {
             return response()->json([
                 'status'  => false,
+                'success' => false,
+                'ended'   => true,
                 'message' => 'Live stream has ended or is not found.',
             ], 404);
         }

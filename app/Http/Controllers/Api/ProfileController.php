@@ -88,8 +88,9 @@ class ProfileController extends Controller
             });
         }
 
-        // Order: Online users first, then by last active timestamp, then newest registered
-        $query->orderByDesc('is_online')
+        // Order: Currently Live broadcasters at the very top (newest live first), then Online users, then newest registered
+        $query->orderByRaw("(SELECT MAX(COALESCE(ls.started_at, ls.created_at)) FROM live_streams ls WHERE ls.host_id = users.id AND ls.status IN ('live', 'active')) DESC")
+              ->orderByDesc('is_online')
               ->orderByDesc('last_seen_at')
               ->orderByDesc('id');
 

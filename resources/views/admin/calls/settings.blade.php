@@ -344,6 +344,163 @@
                     </div>
                 </div>
 
+                <!-- 4. Random User Discovery & Manual Video Call Settings -->
+                <div class="card mb-4" style="border-radius: 16px; border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
+                    <input type="hidden" name="random_discovery_section_submitted" value="1">
+                    <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold text-dark mb-1">
+                                <i class="fa-solid fa-users-viewfinder text-primary me-2"></i> Random User Discovery & Manual Video Call Policy
+                            </h5>
+                            <p class="text-muted mb-0" style="font-size: 13px;">Control the Available Users Discovery page, filters, ring timeout, pagination, and profile eligibility requirements.</p>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input type="hidden" name="random_discovery_enabled" value="0">
+                            <input class="form-check-input" type="checkbox" name="random_discovery_enabled" id="randomDiscoveryEnabled" value="1" {{ ($config['random_discovery_enabled'] ?? true) ? 'checked' : '' }} style="cursor: pointer; transform: scale(1.25);">
+                            <label class="form-check-label fw-bold ms-2 {{ ($config['random_discovery_enabled'] ?? true) ? 'text-success' : 'text-danger' }}" for="randomDiscoveryEnabled">
+                                Random Discovery
+                            </label>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Video Call</div>
+                                        <small class="text-muted">Allow manual video calls</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="video_call_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" name="video_call_enabled" value="1" {{ ($config['video_call_enabled'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Voice Call</div>
+                                        <small class="text-muted">Allow manual voice calls</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="voice_call_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" name="voice_call_enabled" value="1" {{ ($config['voice_call_enabled'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Random Sorting</div>
+                                        <small class="text-muted">Seeded non-repeating order</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="random_sorting_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" name="random_sorting_enabled" value="1" {{ ($config['random_sorting_enabled'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold text-dark" style="font-size: 13px;">
+                                    <i class="fa-solid fa-bell-concierge text-warning me-1"></i> Maximum Incoming Call Ring Time (Seconds)
+                                </label>
+                                <div class="input-group">
+                                    <input type="number" name="max_incoming_call_ring_time" class="form-control fw-bold" value="{{ $config['max_incoming_call_ring_time'] ?? 45 }}" min="10" max="120" required>
+                                    <span class="input-group-text bg-light">Seconds</span>
+                                </div>
+                                <small class="text-muted">Calls unanswered after this time automatically timeout as Missed.</small>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold text-dark" style="font-size: 13px;">
+                                    <i class="fa-solid fa-table-cells text-info me-1"></i> Available Users Per Page
+                                </label>
+                                <div class="input-group">
+                                    <input type="number" name="available_users_per_page" class="form-control fw-bold" value="{{ $config['available_users_per_page'] ?? 20 }}" min="5" max="50" required>
+                                    <span class="input-group-text bg-light">Users / Page</span>
+                                </div>
+                                <small class="text-muted">Default pagination batch size (e.g. 20 users per infinite scroll page).</small>
+                            </div>
+
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Country Filter</div>
+                                        <small class="text-muted">Show country selector</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="country_filter_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" name="country_filter_enabled" value="1" {{ ($config['country_filter_enabled'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Gender Filter</div>
+                                        <small class="text-muted">Admin policy gender filter</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="gender_filter_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" name="gender_filter_enabled" value="1" {{ ($config['gender_filter_enabled'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13px;">Blocked / Banned Filter</div>
+                                        <small class="text-muted">Hide blocked & banned</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="filter_blocked_banned_users" value="0">
+                                        <input class="form-check-input" type="checkbox" name="filter_blocked_banned_users" value="1" {{ ($config['filter_blocked_banned_users'] ?? true) ? 'checked' : '' }}>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3) !important;">
+                                    <div>
+                                        <div class="fw-bold text-dark" style="font-size: 13.5px;">
+                                            <i class="fa-solid fa-bolt text-success me-1"></i> Activate Offline Users in Random Match (অফলাইন ইউজার অ্যাক্টিভ করুন)
+                                        </div>
+                                        <small class="text-muted">Enable this to dynamically include all active users in Random Match even when they are offline. Disable to show only live online users.</small>
+                                    </div>
+                                    <div class="form-check form-switch m-0">
+                                        <input type="hidden" name="include_offline_users_in_random_discovery" value="0">
+                                        <input class="form-check-input" type="checkbox" name="include_offline_users_in_random_discovery" id="includeOfflineRandom" value="1" {{ ($config['include_offline_users_in_random_discovery'] ?? false) ? 'checked' : '' }} style="cursor: pointer; transform: scale(1.3);">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-bold text-dark mb-2" style="font-size: 13px;">
+                                    <i class="fa-solid fa-id-card-clip text-secondary me-1"></i> Minimum User Profile Requirements
+                                </label>
+                                <div class="d-flex flex-wrap gap-4 p-3 rounded-3 border bg-light">
+                                    <div class="form-check">
+                                        <input type="hidden" name="min_profile_require_avatar" value="0">
+                                        <input class="form-check-input" type="checkbox" name="min_profile_require_avatar" id="reqAvatar" value="1" {{ ($config['min_profile_require_avatar'] ?? false) ? 'checked' : '' }}>
+                                        <label class="form-check-label fw-semibold" for="reqAvatar">Require Profile Picture</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input type="hidden" name="min_profile_require_bio" value="0">
+                                        <input class="form-check-input" type="checkbox" name="min_profile_require_bio" id="reqBio" value="1" {{ ($config['min_profile_require_bio'] ?? false) ? 'checked' : '' }}>
+                                        <label class="form-check-label fw-semibold" for="reqBio">Require Bio / About Me</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input type="hidden" name="min_profile_require_age" value="0">
+                                        <input class="form-check-input" type="checkbox" name="min_profile_require_age" id="reqAge" value="1" {{ ($config['min_profile_require_age'] ?? false) ? 'checked' : '' }}>
+                                        <label class="form-check-label fw-semibold" for="reqAge">Require Age (18+)</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Save Changes Button -->
                 <div class="d-flex justify-content-end mb-4">
                     <button type="submit" class="btn btn-primary fw-bold" style="border-radius: 12px; padding: 12px 28px; font-size: 15px; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">

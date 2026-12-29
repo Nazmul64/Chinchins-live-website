@@ -420,6 +420,14 @@ Route::prefix('call')->group(function () {
     Route::match(['get', 'post'], '/verify-balance', [CallController::class, 'checkPermission']);
 
     // Call Signaling & Ringing Lifecycle (< 15ms makeCall & makeInstantCall)
+    Route::post('/request', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'requestCall'])->middleware('throttle:30,1');
+    Route::get('/request-status/{id}', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'status'])->whereNumber('id')->middleware('throttle:120,1');
+    Route::post('/accept/{id}', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'accept'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::post('/reject/{id}', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'reject'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::post('/cancel/{id}', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'cancel'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::post('/end/{id}', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'end'])->whereNumber('id')->middleware('throttle:30,1');
+    Route::get('/requests/history', [\App\Http\Controllers\Api\VideoCallRequestController::class, 'history'])->middleware('throttle:60,1');
+
     Route::post('/make-call', [CallController::class, 'makeCall']);
     Route::post('/make_call', [CallController::class, 'makeCall']);
     Route::post('/start-call', [CallController::class, 'makeCall']);
@@ -1739,6 +1747,19 @@ Route::prefix('game-sessions/{sessionId}')->group(function () {
     Route::post('/cancel', [\App\Http\Controllers\Api\GameSessionApiController::class, 'cancel']);
     Route::get('/result', [\App\Http\Controllers\Api\GameSessionApiController::class, 'result']);
 });
+
+// ==========================================
+// 🎯 Random User Discovery & Availability Management APIs
+// ==========================================
+Route::prefix('random-users')->middleware('throttle:90,1')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'index']);
+    Route::get('/refresh', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'refresh']);
+    Route::get('/profile/{id}', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'profile']);
+});
+
+Route::get('/user/availability', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'getAvailability'])->middleware('throttle:90,1');
+Route::post('/user/availability', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'updateAvailability'])->middleware('throttle:60,1');
+
 
 
 

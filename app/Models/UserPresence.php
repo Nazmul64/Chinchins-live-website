@@ -62,6 +62,32 @@ class UserPresence extends Model
         }
         $user->update($userUpdate);
 
+        // Keep user_availabilities table synced with heartbeat
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('user_availabilities')) {
+                $existing = UserAvailability::where('user_id', $user->id)->first();
+                $mappedAvailability = match ($status) {
+                    'busy', 'in_call' => UserAvailability::STATUS_BUSY,
+                    'offline', 'inactive' => UserAvailability::STATUS_OFFLINE,
+                    'dnd' => UserAvailability::STATUS_DND,
+                    default => ($existing && $existing->availability === UserAvailability::STATUS_DND && $isOnline)
+                        ? UserAvailability::STATUS_DND
+                        : UserAvailability::STATUS_AVAILABLE,
+                };
+
+                UserAvailability::updateOrCreate(
+                    ['user_id' => $user->id],
+                    [
+                        'is_online'    => $isOnline,
+                        'availability' => $isOnline ? $mappedAvailability : UserAvailability::STATUS_OFFLINE,
+                        'last_seen'    => $now,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            // Non-blocking fallback
+        }
+
         // Record in user_presences table
         return self::updateOrCreate(
             ['user_id' => $user->id],

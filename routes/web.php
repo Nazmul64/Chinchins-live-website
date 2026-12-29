@@ -164,6 +164,12 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::get('/calls/settings', [\App\Http\Controllers\Admin\CallAdminController::class, 'settings'])->name('calls.settings')->middleware('permission:calls.settings|call_revenue.settings');
     Route::post('/calls/settings', [\App\Http\Controllers\Admin\CallAdminController::class, 'updateSettings'])->name('calls.settings.update')->middleware('permission:calls.settings|call_revenue.settings');
 
+    // Random Match & Dynamic Offline User Activation
+    Route::get('/random-match', [\App\Http\Controllers\Admin\RandomMatchAdminController::class, 'index'])->name('random-match.index');
+    Route::post('/random-match/settings', [\App\Http\Controllers\Admin\RandomMatchAdminController::class, 'updateSettings'])->name('random-match.settings.update');
+    Route::post('/random-match/users/{id}/toggle', [\App\Http\Controllers\Admin\RandomMatchAdminController::class, 'toggleUserAvailability'])->name('random-match.users.toggle');
+    Route::post('/random-match/bulk-activate', [\App\Http\Controllers\Admin\RandomMatchAdminController::class, 'bulkActivateOffline'])->name('random-match.bulk-activate');
+
 
     // KYC Identity Verification Management
     Route::get('/kyc', [\App\Http\Controllers\Admin\KycAdminController::class, 'index'])->name('kyc.index')->middleware('permission:kyc.view');

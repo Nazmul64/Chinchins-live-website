@@ -747,6 +747,15 @@
         </a>
         @endhasPermission
 
+        <!-- Random Match & Offline User Activation -->
+        <a href="{{ route('admin.random-match.index') }}" class="menu-item {{ request()->routeIs('admin.random-match.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-shuffle" style="color: #ec4899;"></i>
+                <span>Random Match</span>
+            </div>
+            <span class="badge bg-success ms-auto rounded-pill" style="font-size: 10px; padding: 1px 6px;">New</span>
+        </a>
+
         <!-- Audio & Video Calling Sessions & Revenue -->
         @canAnyPermission(['calls.view', 'call_revenue.view', 'calls.settings', 'call_revenue.settings'])
         <div class="menu-item-group {{ request()->routeIs('admin.calls.*') ? 'active open' : '' }}">

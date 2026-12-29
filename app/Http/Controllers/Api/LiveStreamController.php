@@ -112,6 +112,16 @@ class LiveStreamController extends Controller
 
         $roomName = $stream ? $stream->channel_name : ($rawRoom ?: 'live_' . $user->id);
 
+        // If a viewer requests a token for a stream that has already ended, reject immediately
+        if ($stream && !in_array($stream->status, ['live', 'active'], true) && $role === 'viewer') {
+            return response()->json([
+                'status'  => false,
+                'success' => false,
+                'ended'   => true,
+                'message' => 'Live stream has ended.',
+            ], 404);
+        }
+
         // রোল চেক: শুধুমাত্র প্রকৃত হোস্ট বা অ্যাকসেপ্টেড কো-হোস্টের জন্য canPublish=true হবে
         $wantsPublish = in_array($role, ['host', 'co_host', 'publisher', 'guest'], true);
         $canPublish = false;

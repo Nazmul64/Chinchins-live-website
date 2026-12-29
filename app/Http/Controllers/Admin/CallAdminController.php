@@ -103,6 +103,19 @@ class CallAdminController extends Controller
             'outgoing_ringtone_file' => 'nullable|file|mimes:mp3,wav,ogg,m4a,aac|max:10240',
             'incoming_ringtone_url' => 'nullable|string|max:500',
             'outgoing_ringtone_url' => 'nullable|string|max:500',
+            'random_discovery_enabled' => 'nullable|boolean',
+            'video_call_enabled' => 'nullable|boolean',
+            'voice_call_enabled' => 'nullable|boolean',
+            'max_incoming_call_ring_time' => 'nullable|integer|min:10|max:120',
+            'available_users_per_page' => 'nullable|integer|min:5|max:50',
+            'random_sorting_enabled' => 'nullable|boolean',
+            'country_filter_enabled' => 'nullable|boolean',
+            'gender_filter_enabled' => 'nullable|boolean',
+            'min_profile_require_avatar' => 'nullable|boolean',
+            'min_profile_require_bio' => 'nullable|boolean',
+            'min_profile_require_age' => 'nullable|boolean',
+            'filter_blocked_banned_users' => 'nullable|boolean',
+            'include_offline_users_in_random_discovery' => 'nullable|boolean',
         ]);
 
         $hostPercent = (float) $request->input('host_earning_percent');
@@ -174,7 +187,24 @@ class CallAdminController extends Controller
             CallSetting::set('outgoing_ringtone_url', $request->input('outgoing_ringtone_url'), 'Outgoing dial tone URL');
         }
 
-        return back()->with('success', "Call rates, ringtones & revenue split updated! Host receives {$hostPercent}%, Platform receives {$adminPercent}%.");
+        // Random Discovery & Manual Video Call Settings
+        if ($request->has('random_discovery_section_submitted')) {
+            CallSetting::set('random_discovery_enabled', $request->boolean('random_discovery_enabled') ? '1' : '0', 'Enable or disable Random User Discovery');
+            CallSetting::set('video_call_enabled', $request->boolean('video_call_enabled') ? '1' : '0', 'Enable or disable Video Calling');
+            CallSetting::set('voice_call_enabled', $request->boolean('voice_call_enabled') ? '1' : '0', 'Enable or disable Voice Calling');
+            CallSetting::set('max_incoming_call_ring_time', (string) max(10, min(120, (int) $request->input('max_incoming_call_ring_time', 45))), 'Maximum incoming call ring timeout in seconds');
+            CallSetting::set('available_users_per_page', (string) max(5, min(50, (int) $request->input('available_users_per_page', 20))), 'Number of available users returned per page');
+            CallSetting::set('random_sorting_enabled', $request->boolean('random_sorting_enabled') ? '1' : '0', 'Enable seeded random sorting in Available Users Discovery');
+            CallSetting::set('country_filter_enabled', $request->boolean('country_filter_enabled') ? '1' : '0', 'Enable Country filter in Random Discovery');
+            CallSetting::set('gender_filter_enabled', $request->boolean('gender_filter_enabled') ? '1' : '0', 'Enable Gender filter in Random Discovery');
+            CallSetting::set('min_profile_require_avatar', $request->boolean('min_profile_require_avatar') ? '1' : '0', 'Require profile picture for Random Discovery');
+            CallSetting::set('min_profile_require_bio', $request->boolean('min_profile_require_bio') ? '1' : '0', 'Require bio for Random Discovery');
+            CallSetting::set('min_profile_require_age', $request->boolean('min_profile_require_age') ? '1' : '0', 'Require age for Random Discovery');
+            CallSetting::set('filter_blocked_banned_users', $request->boolean('filter_blocked_banned_users') ? '1' : '0', 'Filter blocked, suspended and banned users from Random Discovery');
+            CallSetting::set('include_offline_users_in_random_discovery', $request->boolean('include_offline_users_in_random_discovery') ? '1' : '0', 'Dynamically activate and show offline users in Random Match discovery');
+        }
+
+        return back()->with('success', "Call rates, ringtones, discovery policy & revenue split updated! Host receives {$hostPercent}%, Platform receives {$adminPercent}%.");
     }
 
     /**

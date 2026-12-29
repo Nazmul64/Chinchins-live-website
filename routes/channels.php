@@ -169,3 +169,8 @@ Broadcast::channel('presence-party.{roomId}', function ($user, $roomId) {
     ];
 });
 
+// 10. Random Discovery Real-Time Availability Channel
+Broadcast::channel('random-discovery', function ($user) {
+    return true;
+});
+
