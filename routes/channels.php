@@ -174,3 +174,15 @@ Broadcast::channel('random-discovery', function ($user) {
     return true;
 });
 
+// 11. Ludo Multiplayer Game Private Channel (Authorized Players, Host & Live Room Spectators)
+Broadcast::channel('ludo.game.{gameId}', function ($user, $gameId) {
+    if (!$user) return false;
+    $room = \App\Models\Ludo\LudoRoom::find($gameId);
+    if (!$room) return false;
+    if ((int) $room->host_id === (int) $user->id) return true;
+    if ($room->room_type === 'public' || $room->room_type === 'live_room') return true;
+    return \App\Models\Ludo\LudoPlayer::where('room_id', $room->id)
+        ->where('user_id', $user->id)
+        ->exists();
+});
+

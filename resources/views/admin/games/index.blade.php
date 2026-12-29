@@ -80,6 +80,9 @@
                             'id'                       => $g->id,
                             'name'                     => $g->name,
                             'description'              => $g->description,
+                            'thumbnail_preview'        => !empty($g->thumbnail_url)
+                                ? (str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url)) . ($g->thumbnail_updated_at ? '?v=' . $g->thumbnail_updated_at->timestamp : '')
+                                : '',
                             'rtp_percentage'           => (float) $g->rtp_percent,
                             'min_bet_coins'            => (int) $g->min_bet_coins,
                             'max_bet_coins'            => (int) $g->max_bet_coins,
@@ -111,13 +114,31 @@
                     <div class="col-md-4 col-lg-3">
                         <div class="border rounded-4 overflow-hidden h-100 d-flex flex-column shadow-sm bg-white {{ !($g->is_master_active ?? true) ? 'opacity-50' : '' }}">
                             <div class="position-relative text-white" style="background:#0f172a;">
-                                @if(!empty($g->thumbnail_url))
-                                    <img src="{{ str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url) }}"
+                                @php
+                                    $cardThumb = !empty($g->thumbnail_url)
+                                        ? (str_starts_with($g->thumbnail_url, 'http') ? $g->thumbnail_url : asset($g->thumbnail_url)) . ($g->thumbnail_updated_at ? '?v=' . $g->thumbnail_updated_at->timestamp : '')
+                                        : '';
+                                @endphp
+                                @if($cardThumb !== '')
+                                    <img id="gameThumbImg_{{ $g->id }}" src="{{ $cardThumb }}"
                                          alt="{{ $g->name }}"
-                                         style="width:100%;height:auto;display:block;object-fit:contain;">
+                                         style="width:100%;height:170px;display:block;object-fit:cover;">
                                 @else
-                                    <div class="d-flex align-items-center justify-content-center" style="background:{{ $g->banner_gradient }};height:180px;font-size:48px;">{{ $g->icon_emoji ?: '🎮' }}</div>
+                                    <img id="gameThumbImg_{{ $g->id }}" src="" alt="{{ $g->name }}" style="width:100%;height:170px;display:none;object-fit:cover;">
+                                    <div id="gameThumbFallback_{{ $g->id }}" class="d-flex align-items-center justify-content-center" style="background:{{ $g->banner_gradient }};height:170px;font-size:48px;">{{ $g->icon_emoji ?: '🎮' }}</div>
                                 @endif
+                                <button type="button"
+                                        class="btn btn-sm btn-warning rounded-pill position-absolute bottom-0 end-0 m-2 shadow fw-bold"
+                                        style="font-size:10px;padding:3px 9px;"
+                                        title="Upload New Game Image"
+                                        onclick="triggerQuickThumbUpload({{ $g->id }})">
+                                    <i class="fa-solid fa-camera me-1"></i>Change Image
+                                </button>
+                                <input type="file"
+                                       id="quickThumbInput_{{ $g->id }}"
+                                       accept="image/png,image/jpeg,image/webp,image/gif"
+                                       class="d-none"
+                                       onchange="uploadQuickGameThumb({{ $g->id }}, this)">
                                 <div class="position-absolute top-0 start-0 m-2 d-flex gap-1">
                                     @if($g->free_play_mode)
                                         <span class="badge bg-success shadow-sm" style="font-size:9px;">FREE PLAY</span>
@@ -208,15 +229,26 @@
 <!-- Expanded Game Configuration Modal (Section 13) -->
 <div class="modal fade" id="editGameModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form id="editGameForm" method="POST" class="modal-content rounded-4 border-0">
+        <form id="editGameForm" method="POST" enctype="multipart/form-data" class="modal-content rounded-4 border-0">
             @csrf @method('PUT')
             <div class="modal-header border-bottom">
                 <h5 class="modal-title fw-bold">Configure Game Settings</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <h6 class="fw-bold text-primary small text-uppercase mb-2">1. General Settings</h6>
+                <h6 class="fw-bold text-primary small text-uppercase mb-2">1. General Settings &amp; Game Image</h6>
                 <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <div class="border rounded-3 overflow-hidden bg-dark d-flex align-items-center justify-content-center" style="height:105px;">
+                            <img id="egThumbPreview" src="" alt="Preview" style="width:100%;height:100%;object-fit:cover;display:none;">
+                            <span id="egThumbEmpty" class="text-white-50 small">No Image</span>
+                        </div>
+                    </div>
+                    <div class="col-md-8 d-flex flex-column justify-content-center">
+                        <label class="form-label small fw-semibold mb-1">Upload Game Thumbnail (PNG / JPG / WebP, max 5MB)</label>
+                        <input type="file" name="thumbnail_file" id="egThumbFile" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm" onchange="previewModalThumb(this)">
+                        <div class="form-text" style="font-size:11px;">Instantly updates the image in Admin Panel, Web Lobby &amp; Flutter Games Center.</div>
+                    </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Game Name</label>
                         <input type="text" name="name" id="egName" class="form-control form-control-sm" required>
@@ -295,6 +327,17 @@ function openEditGame(btn) {
     const g = JSON.parse(btn.getAttribute('data-game'));
     document.getElementById('egName').value = g.name || '';
     document.getElementById('egDesc').value = g.description || '';
+    document.getElementById('egThumbFile').value = '';
+    const prev = document.getElementById('egThumbPreview');
+    const empty = document.getElementById('egThumbEmpty');
+    if (g.thumbnail_preview) {
+        prev.src = g.thumbnail_preview;
+        prev.style.display = 'block';
+        empty.style.display = 'none';
+    } else {
+        prev.style.display = 'none';
+        empty.style.display = 'inline';
+    }
     document.getElementById('egSort').value = g.sort_order || 0;
     document.getElementById('egMaster').checked = !!g.is_master_active;
     document.getElementById('egFeatured').checked = !!g.is_featured;
@@ -323,6 +366,56 @@ function openEditGame(btn) {
     document.getElementById('egMax').value = g.max_bet_coins || 10000;
     document.getElementById('editGameForm').action = "{{ url('/admin/games') }}/" + g.id;
     new bootstrap.Modal(document.getElementById('editGameModal')).show();
+}
+
+function previewModalThumb(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const prev = document.getElementById('egThumbPreview');
+        const empty = document.getElementById('egThumbEmpty');
+        prev.src = e.target.result;
+        prev.style.display = 'block';
+        empty.style.display = 'none';
+    };
+    reader.readAsDataURL(input.files[0]);
+}
+
+function triggerQuickThumbUpload(gameId) {
+    const inp = document.getElementById('quickThumbInput_' + gameId);
+    if (inp) inp.click();
+}
+
+async function uploadQuickGameThumb(gameId, input) {
+    if (!input.files || !input.files[0]) return;
+    const fd = new FormData();
+    fd.append('thumbnail_file', input.files[0]);
+    fd.append('_token', "{{ csrf_token() }}");
+
+    try {
+        const res = await fetch("{{ url('/admin/games') }}/" + gameId + "/thumbnail", {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            const img = document.getElementById('gameThumbImg_' + gameId);
+            const fb = document.getElementById('gameThumbFallback_' + gameId);
+            if (img) {
+                img.src = data.thumbnail_url;
+                img.style.display = 'block';
+            }
+            if (fb) fb.style.display = 'none';
+            alert(data.message || 'Game image updated!');
+        } else {
+            alert(data.message || 'Image upload failed.');
+        }
+    } catch (e) {
+        alert('Upload error: ' + e.message);
+    } finally {
+        input.value = '';
+    }
 }
 </script>
 @endsection

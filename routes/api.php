@@ -1760,6 +1760,43 @@ Route::prefix('random-users')->middleware('throttle:90,1')->group(function () {
 Route::get('/user/availability', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'getAvailability'])->middleware('throttle:90,1');
 Route::post('/user/availability', [\App\Http\Controllers\Api\RandomDiscoveryController::class, 'updateAvailability'])->middleware('throttle:60,1');
 
+// ==========================================
+// 🎲 Ludo Multiplayer Live Streaming Integration APIs (SRS v1.0)
+// ==========================================
+Route::prefix('ludo')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/games', [\App\Http\Controllers\Api\LudoController::class, 'games']);
+    Route::get('/rules', [\App\Http\Controllers\Api\LudoController::class, 'rules']);
+    Route::get('/leaderboard', [\App\Http\Controllers\Api\LudoController::class, 'leaderboard']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        // Game Management
+        Route::post('/rooms', [\App\Http\Controllers\Api\LudoController::class, 'createRoom']);
+        Route::get('/rooms', [\App\Http\Controllers\Api\LudoController::class, 'listRooms']);
+        Route::post('/rooms/join-by-code', [\App\Http\Controllers\Api\LudoController::class, 'joinByCode']);
+        Route::get('/rooms/{id}', [\App\Http\Controllers\Api\LudoController::class, 'showRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/start', [\App\Http\Controllers\Api\LudoController::class, 'startMatch'])->whereNumber('id');
+        Route::post('/rooms/{id}/close', [\App\Http\Controllers\Api\LudoController::class, 'closeRoom'])->whereNumber('id');
+
+        // Player Management
+        Route::post('/rooms/{id}/join', [\App\Http\Controllers\Api\LudoController::class, 'joinRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/leave', [\App\Http\Controllers\Api\LudoController::class, 'leaveRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/ready', [\App\Http\Controllers\Api\LudoController::class, 'ready'])->whereNumber('id');
+        Route::post('/rooms/{id}/invite', [\App\Http\Controllers\Api\LudoController::class, 'invite'])->whereNumber('id');
+        Route::post('/rooms/{id}/reconnect', [\App\Http\Controllers\Api\LudoController::class, 'reconnect'])->whereNumber('id');
+
+        // Gameplay (Server-Authoritative Dice & Token Movement)
+        Route::get('/rooms/{id}/state', [\App\Http\Controllers\Api\LudoController::class, 'state'])->whereNumber('id');
+        Route::post('/rooms/{id}/roll-dice', [\App\Http\Controllers\Api\LudoController::class, 'rollDice'])->whereNumber('id');
+        Route::post('/rooms/{id}/move-token', [\App\Http\Controllers\Api\LudoController::class, 'moveToken'])->whereNumber('id');
+        Route::get('/rooms/{id}/result', [\App\Http\Controllers\Api\LudoController::class, 'result'])->whereNumber('id');
+        Route::post('/rooms/{id}/rematch', [\App\Http\Controllers\Api\LudoController::class, 'rematch'])->whereNumber('id');
+
+        // History
+        Route::get('/history', [\App\Http\Controllers\Api\LudoController::class, 'history']);
+        Route::get('/history/{id}', [\App\Http\Controllers\Api\LudoController::class, 'historyDetail'])->whereNumber('id');
+    });
+});
+
 
 
 

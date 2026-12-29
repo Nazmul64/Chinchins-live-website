@@ -609,11 +609,9 @@ class PartyRoomApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Room not found.'], 404);
         }
 
-        // If Host leaves, host can choose to end or keep room open
-        if ($user->id === $room->host_id && $request->boolean('end_room', false)) {
-            $room->update(['status' => 'ended', 'ended_at' => now()]);
-            $room->seats()->update(['status' => 'empty', 'user_id' => null]);
-            return response()->json(['success' => true, 'message' => 'Party room ended by host.']);
+        // If Host leaves (unless explicitly keeping room open), end the room cleanly so it disappears from Party feed
+        if ((int) $user->id === (int) $room->host_id && !$request->boolean('keep_open', false)) {
+            return $this->endRoom($request, $id);
         }
 
         // If user was on a seat (2..10), vacate seat

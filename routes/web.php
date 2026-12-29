@@ -342,7 +342,15 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::get('/', [\App\Http\Controllers\Admin\GamesAdminController::class, 'index'])->name('index');
         Route::post('/bulk-visibility', [\App\Http\Controllers\Admin\GamesAdminController::class, 'bulkVisibility'])->name('bulk-visibility');
         Route::post('/{id}/toggle-active', [\App\Http\Controllers\Admin\GamesAdminController::class, 'toggleActive'])->whereNumber('id')->name('toggle-active');
+        Route::post('/{id}/thumbnail', [\App\Http\Controllers\Admin\GamesAdminController::class, 'uploadThumbnail'])->whereNumber('id')->name('thumbnail');
         Route::put('/{id}', [\App\Http\Controllers\Admin\GamesAdminController::class, 'update'])->whereNumber('id')->name('update');
+    });
+
+    // Ludo Multiplayer Live Streaming Control Center (SRS Section 13)
+    Route::prefix('ludo')->name('ludo.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LudoAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\LudoAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/rooms/{id}/close', [\App\Http\Controllers\Admin\LudoAdminController::class, 'closeRoom'])->whereNumber('id')->name('rooms.close');
     });
 
     // Premium VIP Cards & Floating Home Banner Management

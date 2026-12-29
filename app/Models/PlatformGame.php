@@ -19,6 +19,7 @@ class PlatformGame extends Model
         'icon_emoji',
         'accent_color',
         'thumbnail_url',
+        'thumbnail_updated_at',
         'launch_url',
         'description',
         'min_bet_coins',
@@ -88,6 +89,7 @@ class PlatformGame extends Model
         'total_plays'              => 'integer',
         'total_bet_coins'          => 'integer',
         'total_win_coins'          => 'integer',
+        'thumbnail_updated_at'     => 'datetime',
     ];
 
     public function sessions(): HasMany
@@ -119,7 +121,7 @@ class PlatformGame extends Model
             'thumbnail_url'            => !empty($this->thumbnail_url)
                 ? (str_starts_with($this->thumbnail_url, 'http')
                     ? $this->thumbnail_url
-                    : url('/api/game-media/' . ltrim($this->thumbnail_url, '/')))
+                    : url('/api/game-media/' . ltrim($this->thumbnail_url, '/')) . ($this->thumbnail_updated_at ? '?v=' . $this->thumbnail_updated_at->timestamp : ''))
                 : null,
             'launch_url'               => $this->effective_launch_url,
             'is_master_active'         => (bool) ($this->is_master_active ?? true),
@@ -232,6 +234,8 @@ class PlatformGame extends Model
             'elves-kingdom'    => '/elves-kingdom',
             'treasure-climb'   => '/treasure-climb',
             'super-ace-deluxe' => '/super-ace-deluxe',
+            'ludo'             => '/ludo',
+            'ludo-classic'     => '/ludo',
         ];
 
         $slug = strtolower((string) $this->slug);
