@@ -1788,6 +1788,11 @@ Route::prefix('ludo')->middleware(['throttle:120,1'])->group(function () {
         Route::get('/rooms/{id}/state', [\App\Http\Controllers\Api\LudoController::class, 'state'])->whereNumber('id');
         Route::post('/rooms/{id}/roll-dice', [\App\Http\Controllers\Api\LudoController::class, 'rollDice'])->whereNumber('id');
         Route::post('/rooms/{id}/move-token', [\App\Http\Controllers\Api\LudoController::class, 'moveToken'])->whereNumber('id');
+        Route::post('/rooms/{id}/surrender', [\App\Http\Controllers\Api\LudoController::class, 'surrender'])->whereNumber('id');
+        Route::post('/rooms/{id}/media', [\App\Http\Controllers\Api\LudoController::class, 'updateMedia'])->whereNumber('id');
+        Route::post('/rooms/{id}/chat', [\App\Http\Controllers\Api\LudoController::class, 'sendChat'])->whereNumber('id');
+        Route::post('/rooms/{id}/gift', [\App\Http\Controllers\Api\LudoController::class, 'sendGift'])->whereNumber('id');
+        Route::post('/rooms/{id}/report', [\App\Http\Controllers\Api\LudoController::class, 'reportPlayer'])->whereNumber('id');
         Route::get('/rooms/{id}/result', [\App\Http\Controllers\Api\LudoController::class, 'result'])->whereNumber('id');
         Route::post('/rooms/{id}/rematch', [\App\Http\Controllers\Api\LudoController::class, 'rematch'])->whereNumber('id');
 
@@ -1795,6 +1800,70 @@ Route::prefix('ludo')->middleware(['throttle:120,1'])->group(function () {
         Route::get('/history', [\App\Http\Controllers\Api\LudoController::class, 'history']);
         Route::get('/history/{id}', [\App\Http\Controllers\Api\LudoController::class, 'historyDetail'])->whereNumber('id');
     });
+});
+
+// SRS v1 Alias Routes: /api/v1/ludo/*
+Route::prefix('v1/ludo')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/games', [\App\Http\Controllers\Api\LudoController::class, 'games']);
+    Route::get('/rules', [\App\Http\Controllers\Api\LudoController::class, 'rules']);
+    Route::get('/leaderboard', [\App\Http\Controllers\Api\LudoController::class, 'leaderboard']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/rooms', [\App\Http\Controllers\Api\LudoController::class, 'createRoom']);
+        Route::get('/rooms', [\App\Http\Controllers\Api\LudoController::class, 'listRooms']);
+        Route::post('/rooms/join-by-code', [\App\Http\Controllers\Api\LudoController::class, 'joinByCode']);
+        Route::get('/rooms/{id}', [\App\Http\Controllers\Api\LudoController::class, 'showRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/join', [\App\Http\Controllers\Api\LudoController::class, 'joinRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/leave', [\App\Http\Controllers\Api\LudoController::class, 'leaveRoom'])->whereNumber('id');
+        Route::post('/rooms/{id}/ready', [\App\Http\Controllers\Api\LudoController::class, 'ready'])->whereNumber('id');
+        Route::post('/rooms/{id}/invite', [\App\Http\Controllers\Api\LudoController::class, 'invite'])->whereNumber('id');
+        Route::post('/rooms/{id}/start', [\App\Http\Controllers\Api\LudoController::class, 'startMatch'])->whereNumber('id');
+        Route::post('/rooms/{id}/close', [\App\Http\Controllers\Api\LudoController::class, 'closeRoom'])->whereNumber('id');
+
+        Route::get('/games/{id}', [\App\Http\Controllers\Api\LudoController::class, 'showRoom'])->whereNumber('id');
+        Route::get('/games/{id}/state', [\App\Http\Controllers\Api\LudoController::class, 'state'])->whereNumber('id');
+        Route::post('/games/{id}/dice', [\App\Http\Controllers\Api\LudoController::class, 'rollDice'])->whereNumber('id');
+        Route::post('/games/{id}/move', [\App\Http\Controllers\Api\LudoController::class, 'moveToken'])->whereNumber('id');
+        Route::post('/games/{id}/reconnect', [\App\Http\Controllers\Api\LudoController::class, 'reconnect'])->whereNumber('id');
+        Route::post('/games/{id}/surrender', [\App\Http\Controllers\Api\LudoController::class, 'surrender'])->whereNumber('id');
+        Route::post('/games/{id}/media', [\App\Http\Controllers\Api\LudoController::class, 'updateMedia'])->whereNumber('id');
+        Route::post('/games/{id}/chat', [\App\Http\Controllers\Api\LudoController::class, 'sendChat'])->whereNumber('id');
+        Route::post('/games/{id}/gift', [\App\Http\Controllers\Api\LudoController::class, 'sendGift'])->whereNumber('id');
+        Route::post('/games/{id}/report', [\App\Http\Controllers\Api\LudoController::class, 'reportPlayer'])->whereNumber('id');
+        Route::get('/games/{id}/result', [\App\Http\Controllers\Api\LudoController::class, 'result'])->whereNumber('id');
+        Route::get('/history', [\App\Http\Controllers\Api\LudoController::class, 'history']);
+    });
+});
+
+// ==========================================
+// 🎱 8 Ball Pool 3D/2D APIs
+// ==========================================
+Route::prefix('8ball')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\EightBallController::class, 'config']);
+    Route::get('/history', [\App\Http\Controllers\Api\EightBallController::class, 'history']);
+    Route::post('/matches', [\App\Http\Controllers\Api\EightBallController::class, 'startMatch']);
+    Route::post('/matches/{code}/shot', [\App\Http\Controllers\Api\EightBallController::class, 'recordShot']);
+    Route::post('/matches/{code}/finish', [\App\Http\Controllers\Api\EightBallController::class, 'finishMatch']);
+});
+
+// ==========================================
+// 🃏 4 Colors (UNO) Card Game APIs
+// ==========================================
+Route::prefix('uno')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\UnoController::class, 'config']);
+    Route::get('/history', [\App\Http\Controllers\Api\UnoController::class, 'history']);
+    Route::post('/matches', [\App\Http\Controllers\Api\UnoController::class, 'startMatch']);
+    Route::post('/matches/{code}/finish', [\App\Http\Controllers\Api\UnoController::class, 'finishMatch']);
+});
+
+// ==========================================
+// 🁣 Domino Block Game APIs
+// ==========================================
+Route::prefix('domino')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\DominoController::class, 'config']);
+    Route::get('/history', [\App\Http\Controllers\Api\DominoController::class, 'history']);
+    Route::post('/matches', [\App\Http\Controllers\Api\DominoController::class, 'startMatch']);
+    Route::post('/matches/{code}/finish', [\App\Http\Controllers\Api\DominoController::class, 'finishMatch']);
 });
 
 // ==========================================

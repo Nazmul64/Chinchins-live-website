@@ -27,12 +27,26 @@ class LudoAdminController extends Controller
         $stats = [
             'total_games'       => LudoGame::count(),
             'total_rooms'       => LudoRoom::count(),
+            'waiting_rooms'     => LudoRoom::where('status', 'waiting')->count(),
             'active_matches'    => LudoMatch::where('match_status', 'playing')->count(),
             'completed_matches' => LudoMatch::where('match_status', 'finished')->count(),
             'total_players'     => LudoPlayer::distinct('user_id')->count('user_id'),
             'active_players'    => LudoPlayer::where('connection_status', 'online')->whereIn('player_status', ['waiting', 'joined', 'ready', 'playing'])->count(),
+            'total_spectators'  => \Illuminate\Support\Facades\Schema::hasTable('ludo_game_spectators') ? DB::table('ludo_game_spectators')->count() : 0,
+            'total_gift_coins'  => (int) LudoMatch::sum('total_gifts_coins'),
             'daily_matches'     => LudoMatch::whereDate('created_at', today())->count(),
+            'pending_reports'   => \Illuminate\Support\Facades\Schema::hasTable('ludo_game_reports') ? DB::table('ludo_game_reports')->where('status', 'pending')->count() : 0,
         ];
+
+        $reports = \Illuminate\Support\Facades\Schema::hasTable('ludo_game_reports')
+            ? DB::table('ludo_game_reports as rep')
+                ->leftJoin('users as reporter', 'reporter.id', '=', 'rep.reporter_id')
+                ->leftJoin('users as reported', 'reported.id', '=', 'rep.reported_user_id')
+                ->select('rep.*', 'reporter.name as reporter_name', 'reported.name as reported_name')
+                ->orderByDesc('rep.id')
+                ->limit(15)
+                ->get()
+            : collect();
 
         $rooms = LudoRoom::with(['host', 'players.user', 'activeMatch.winner'])
             ->latest('id')
@@ -60,7 +74,7 @@ class LudoAdminController extends Controller
             ->limit(15)
             ->get();
 
-        return view('admin.ludo.index', compact('game', 'rules', 'stats', 'rooms', 'recentMoves', 'leaderboard'));
+        return view('admin.ludo.index', compact('game', 'rules', 'stats', 'rooms', 'recentMoves', 'leaderboard', 'reports'));
     }
 
     public function updateSettings(Request $request)
@@ -91,6 +105,10 @@ class LudoAdminController extends Controller
         $rulesPayload = [
             'min_players'           => (int) $validated['min_players'],
             'max_players'           => (int) $validated['max_players'],
+            'enable_2p'             => $request->boolean('enable_2p', true),
+            'enable_3p'             => $request->boolean('enable_3p', true),
+            'enable_4p'             => $request->boolean('enable_4p', true),
+            'enable_2v2'            => $request->boolean('enable_2v2', true),
             'extra_turn_on_6'       => $request->boolean('extra_turn_on_6'),
             'extra_turn_on_capture' => $request->boolean('extra_turn_on_capture'),
             'extra_turn_on_home'    => $request->boolean('extra_turn_on_home'),
@@ -98,6 +116,10 @@ class LudoAdminController extends Controller
             'three_sixes_forfeit'   => $request->boolean('three_sixes_forfeit'),
             'safe_zones_enabled'    => $request->boolean('safe_zones_enabled'),
             'capture_enabled'       => $request->boolean('capture_enabled'),
+            'auto_skip_enabled'     => $request->boolean('auto_skip_enabled', true),
+            'reconnect_enabled'     => $request->boolean('reconnect_enabled', true),
+            'gifts_enabled'         => $request->boolean('gifts_enabled', true),
+            'chat_enabled'          => $request->boolean('chat_enabled', true),
             'turn_timeout_seconds'  => (int) $validated['turn_timeout_seconds'],
             'disconnect_timeout_s'  => (int) $validated['disconnect_timeout_s'],
             'winner_xp'             => (int) $validated['winner_xp'],

@@ -238,6 +238,14 @@ class PlatformGame extends Model
             'ludo-classic'     => '/ludo',
             'carrom'           => '/carrom',
             'carrom-board'     => '/carrom',
+            '8-ball-pool'      => '/8ball',
+            '8ball'            => '/8ball',
+            'eight-ball-pool'  => '/8ball',
+            'uno-4-colors'     => '/uno',
+            'uno'              => '/uno',
+            '4-colors'         => '/uno',
+            'domino-block'     => '/domino',
+            'domino'           => '/domino',
         ];
 
         $slug = strtolower((string) $this->slug);

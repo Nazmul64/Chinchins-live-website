@@ -68,11 +68,13 @@ class LudoController extends Controller
         }
 
         $validated = $request->validate([
-            'game_id'           => 'nullable|integer',
-            'live_room_id'      => 'nullable|string|max:64',
-            'room_type'         => 'nullable|in:public,private,live_room,standalone',
-            'max_players'       => 'nullable|integer|min:2|max:4',
-            'host_participates' => 'nullable|boolean',
+            'game_id'            => 'nullable|integer',
+            'live_room_id'       => 'nullable|string|max:64',
+            'room_type'          => 'nullable|in:public,private,live_room,standalone',
+            'game_mode'          => 'nullable|in:1v1,3p,4p,2v2',
+            'max_players'        => 'nullable|integer|min:2|max:4',
+            'turn_timer_seconds' => 'nullable|integer|min:10|max:60',
+            'host_participates'  => 'nullable|boolean',
         ]);
 
         $room = $this->ludoService->createRoom($user, $validated);
@@ -108,6 +110,7 @@ class LudoController extends Controller
                 'host_avatar'     => $r->host?->avatar_url,
                 'live_room_id'    => $r->live_room_id,
                 'room_type'       => $r->room_type,
+                'game_mode'       => $r->game_mode ?: '4p',
                 'max_players'     => $r->max_players,
                 'current_players' => $r->players->count(),
                 'status'          => $r->status,
@@ -244,14 +247,120 @@ class LudoController extends Controller
         return response()->json(['status' => true, 'data' => $state]);
     }
 
-    // GET /api/ludo/rooms/{id}/state
+    // GET /api/ludo/rooms/{id}/state (and /api/v1/ludo/games/{id}/state)
     public function state(int $id): JsonResponse
     {
         $room = LudoRoom::findOrFail($id);
+        $this->ludoService->checkAndAutoSkipExpiredTurn($room);
         return response()->json([
             'status' => true,
-            'data'   => $this->ludoService->buildRoomState($room),
+            'data'   => $this->ludoService->buildRoomState($room->fresh()),
         ]);
+    }
+
+    // POST /api/ludo/rooms/{id}/surrender (and /api/v1/ludo/games/{id}/surrender)
+    public function surrender(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+        $room = LudoRoom::findOrFail($id);
+        try {
+            $state = $this->ludoService->surrender($room, $user);
+            return response()->json(['status' => true, 'data' => $state]);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    // POST /api/ludo/rooms/{id}/media
+    public function updateMedia(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+        $room = LudoRoom::findOrFail($id);
+        $state = $this->ludoService->updateMediaState(
+            $room,
+            $user,
+            $request->has('is_muted') ? $request->boolean('is_muted') : null,
+            $request->has('is_camera_enabled') ? $request->boolean('is_camera_enabled') : null,
+        );
+        return response()->json(['status' => true, 'data' => $state]);
+    }
+
+    // POST /api/ludo/rooms/{id}/chat (and /api/v1/ludo/games/{id}/chat)
+    public function sendChat(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+        $validated = $request->validate([
+            'message' => 'required|string|max:300',
+            'type'    => 'nullable|in:chat,quick',
+        ]);
+        $room = LudoRoom::findOrFail($id);
+        try {
+            $msg = $this->ludoService->sendChatMessage($room, $user, $validated['message'], $validated['type'] ?? 'chat');
+            return response()->json(['status' => true, 'data' => $msg]);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    // POST /api/ludo/rooms/{id}/gift (and /api/v1/ludo/games/{id}/gift)
+    public function sendGift(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+        $validated = $request->validate([
+            'gift_id'     => 'required|integer',
+            'receiver_id' => 'nullable|integer',
+            'quantity'    => 'nullable|integer|min:1|max:999',
+            'send_to_all' => 'nullable|boolean',
+        ]);
+        $room = LudoRoom::findOrFail($id);
+        try {
+            $event = $this->ludoService->sendGameGift(
+                $room,
+                $user,
+                (int) $validated['gift_id'],
+                isset($validated['receiver_id']) ? (int) $validated['receiver_id'] : null,
+                (int) ($validated['quantity'] ?? 1),
+                $request->boolean('send_to_all', false),
+            );
+            return response()->json(['status' => true, 'data' => $event]);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    // POST /api/ludo/rooms/{id}/report
+    public function reportPlayer(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+        $validated = $request->validate([
+            'reported_user_id' => 'required|integer|exists:users,id',
+            'reason'           => 'required|string|max:80',
+            'details'          => 'nullable|string|max:500',
+        ]);
+        $room = LudoRoom::findOrFail($id);
+        $reportId = $this->ludoService->reportPlayer(
+            $room,
+            $user,
+            (int) $validated['reported_user_id'],
+            $validated['reason'],
+            $validated['details'] ?? null,
+        );
+        return response()->json(['status' => true, 'data' => ['report_id' => $reportId]], 201);
     }
 
     // POST /api/ludo/rooms/{id}/roll-dice

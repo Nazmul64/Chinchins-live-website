@@ -2,6 +2,8 @@
 
 namespace App\Services\Ludo;
 
+use App\Models\Gift;
+use App\Models\GiftTransaction;
 use App\Models\Ludo\LudoGame;
 use App\Models\Ludo\LudoInvitation;
 use App\Models\Ludo\LudoMatch;
@@ -11,6 +13,7 @@ use App\Models\Ludo\LudoRoom;
 use App\Models\Ludo\LudoToken;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class LudoGameService
@@ -41,39 +44,70 @@ class LudoGameService
         );
     }
 
+    public function resolveTeamForColor(string $color, string $gameMode): ?int
+    {
+        if ($gameMode !== '2v2') {
+            return null;
+        }
+        // SRS 4.3: Team 1: Red + Yellow, Team 2: Green + Blue
+        return in_array(strtolower($color), ['red', 'yellow'], true) ? 1 : 2;
+    }
+
     public function createRoom(User $host, array $input): LudoRoom
     {
         $game = !empty($input['game_id'])
             ? LudoGame::findOrFail($input['game_id'])
             : $this->getDefaultGame();
 
-        $maxPlayers = max(2, min(4, (int) ($input['max_players'] ?? 4)));
+        $rules = $game->resolvedRules();
+        $gameMode = in_array($input['game_mode'] ?? null, ['1v1', '3p', '4p', '2v2'], true)
+            ? $input['game_mode']
+            : match ((int) ($input['max_players'] ?? 4)) {
+                2 => '1v1',
+                3 => '3p',
+                default => '4p',
+            };
+
+        $maxPlayers = match ($gameMode) {
+            '1v1' => 2,
+            '3p'  => 3,
+            default => 4,
+        };
+
         $roomType = in_array($input['room_type'] ?? 'public', ['public', 'private', 'live_room', 'standalone'], true)
             ? $input['room_type']
             : (!empty($input['live_room_id']) ? 'live_room' : 'public');
 
-        $room = DB::transaction(function () use ($host, $game, $maxPlayers, $roomType, $input) {
+        $turnTimer = max(10, min(60, (int) ($input['turn_timer_seconds'] ?? $rules['turn_timeout_seconds'] ?? 20)));
+
+        $room = DB::transaction(function () use ($host, $game, $maxPlayers, $gameMode, $roomType, $turnTimer, $input) {
             do {
                 $code = strtoupper(Str::random(6));
             } while (LudoRoom::where('room_code', $code)->exists());
 
             $room = LudoRoom::create([
-                'room_code'       => $code,
-                'host_id'         => $host->id,
-                'live_room_id'    => $input['live_room_id'] ?? null,
-                'game_id'         => $game->id,
-                'room_type'       => $roomType,
-                'max_players'     => $maxPlayers,
-                'current_players' => 0,
-                'status'          => 'waiting',
+                'room_code'          => $code,
+                'host_id'            => $host->id,
+                'live_room_id'       => $input['live_room_id'] ?? null,
+                'game_id'            => $game->id,
+                'room_type'          => $roomType,
+                'game_mode'          => $gameMode,
+                'max_players'        => $maxPlayers,
+                'current_players'    => 0,
+                'is_locked'          => (bool) ($input['is_locked'] ?? false),
+                'turn_timer_seconds' => $turnTimer,
+                'status'             => 'waiting',
             ]);
 
             if (($input['host_participates'] ?? true) !== false) {
+                $firstColor = self::COLORS[0];
                 LudoPlayer::create([
                     'room_id'           => $room->id,
                     'user_id'           => $host->id,
-                    'player_color'      => self::COLORS[0],
+                    'player_color'      => $firstColor,
                     'player_order'      => 1,
+                    'team_id'           => $this->resolveTeamForColor($firstColor, $gameMode),
+                    'score'             => 0,
                     'is_ready'          => true,
                     'player_status'     => 'ready',
                     'connection_status' => 'online',
@@ -85,6 +119,7 @@ class LudoGameService
             return $room;
         });
 
+        $this->logSystemMessage($room->id, null, ($host->display_name ?? $host->name) . ' created a ' . strtoupper($gameMode) . ' Ludo room.');
         $state = $this->buildRoomState($room);
         $this->broadcastService->emit($room->id, 'GameCreated', ['state' => $state]);
 
@@ -120,6 +155,7 @@ class LudoGameService
             }
 
             if ($lockedRoom->status !== 'waiting') {
+                $this->registerSpectator($lockedRoom->id, $user->id);
                 return ['player' => null, 'role' => 'spectator'];
             }
 
@@ -128,6 +164,7 @@ class LudoGameService
                 ->get();
 
             if ($activePlayers->count() >= $lockedRoom->max_players) {
+                $this->registerSpectator($lockedRoom->id, $user->id);
                 return ['player' => null, 'role' => 'spectator'];
             }
 
@@ -141,12 +178,15 @@ class LudoGameService
 
             $assignedColor = collect($preferredColors)->first(fn($c) => !in_array($c, $takenColors, true)) ?? 'blue';
             $assignedOrder = collect([1, 2, 3, 4])->first(fn($o) => !in_array($o, $takenOrders, true)) ?? ($activePlayers->count() + 1);
+            $gameMode = $lockedRoom->game_mode ?: '4p';
 
             $player = LudoPlayer::create([
                 'room_id'           => $lockedRoom->id,
                 'user_id'           => $user->id,
                 'player_color'      => $assignedColor,
                 'player_order'      => $assignedOrder,
+                'team_id'           => $this->resolveTeamForColor($assignedColor, $gameMode),
+                'score'             => 0,
                 'is_ready'          => false,
                 'player_status'     => 'joined',
                 'connection_status' => 'online',
@@ -259,12 +299,19 @@ class LudoGameService
 
             $nextMatchNumber = (int) LudoMatch::where('room_id', $lockedRoom->id)->max('match_number') + 1;
             $firstPlayer = $players->first();
+            $turnSeconds = max(10, (int) ($lockedRoom->turn_timer_seconds ?: 20));
+            $gameMode = $lockedRoom->game_mode ?: ($players->count() === 2 ? '1v1' : ($players->count() === 3 ? '3p' : '4p'));
 
             $match = LudoMatch::create([
                 'room_id'                => $lockedRoom->id,
                 'match_number'           => $nextMatchNumber,
+                'game_code'              => 'LD-' . strtoupper(Str::random(6)),
+                'game_mode'              => $gameMode,
                 'current_turn_player_id' => $firstPlayer->id,
                 'current_turn_number'    => 1,
+                'state_version'          => 1,
+                'turn_started_at'        => now(),
+                'turn_expires_at'        => now()->addSeconds($turnSeconds),
                 'last_dice_value'        => null,
                 'awaiting_move'          => false,
                 'consecutive_sixes'      => 0,
@@ -274,6 +321,10 @@ class LudoGameService
 
             foreach ($players as $p) {
                 $p->player_status = 'playing';
+                $p->score = 0;
+                $p->idle_skips = 0;
+                $p->is_surrendered = false;
+                $p->team_id = $this->resolveTeamForColor($p->player_color, $gameMode);
                 $p->finished_at = null;
                 $p->save();
 
@@ -387,7 +438,13 @@ class LudoGameService
             }
 
             $match->awaiting_move = true;
+            $match->state_version = (int) $match->state_version + 1;
+            $turnSeconds = max(10, (int) ($room->turn_timer_seconds ?: ($rules['turn_timeout_seconds'] ?? 20)));
+            $match->turn_expires_at = now()->addSeconds($turnSeconds);
             $match->save();
+
+            $player->idle_skips = 0;
+            $player->save();
 
             return [
                 'duplicate'    => false,
@@ -473,9 +530,15 @@ class LudoGameService
             $extraTurn = false;
             $turnChanged = false;
 
-            if ($moveResult['player_finished']) {
+            if ($moveResult['match_won']) {
                 $gameFinished = true;
-                $results = $this->resultService->finalizeMatch($match, $player, $rules);
+                $results = $this->resultService->finalizeMatch($match, $player, $rules, $moveResult['winning_team'] ?? null);
+                $this->logSystemMessage($room->id, $match->id, ($user->display_name ?? $user->name) . ' won the Ludo match!');
+            } elseif ($moveResult['player_finished']) {
+                // In 2v2 mode one teammate finished while the other is still playing
+                $this->advanceTurn($match, $room);
+                $turnChanged = true;
+                $this->logSystemMessage($room->id, $match->id, ($user->display_name ?? $user->name) . ' finished all 4 tokens!');
             } else {
                 $bonusOnSix = $diceValue === 6 && ($rules['extra_turn_on_6'] ?? true);
                 $bonusOnCap = !empty($moveResult['captured_tokens']) && ($rules['extra_turn_on_capture'] ?? true);
@@ -483,7 +546,11 @@ class LudoGameService
 
                 if ($bonusOnSix || $bonusOnCap || $bonusOnHome) {
                     $extraTurn = true;
+                    $turnSeconds = max(10, (int) ($room->turn_timer_seconds ?: ($rules['turn_timeout_seconds'] ?? 20)));
                     $match->current_turn_number = $match->current_turn_number + 1;
+                    $match->state_version = (int) $match->state_version + 1;
+                    $match->turn_started_at = now();
+                    $match->turn_expires_at = now()->addSeconds($turnSeconds);
                     $match->save();
                 } else {
                     $this->advanceTurn($match, $room);
@@ -586,6 +653,7 @@ class LudoGameService
     {
         $players = LudoPlayer::where('room_id', $room->id)
             ->whereNotIn('player_status', ['left', 'finished'])
+            ->where('is_surrendered', false)
             ->orderBy('player_order')
             ->get();
 
@@ -596,11 +664,333 @@ class LudoGameService
         $currentIdx = $players->search(fn($p) => (int) $p->id === (int) $match->current_turn_player_id);
         $nextPlayer = $players[($currentIdx === false ? 0 : ($currentIdx + 1) % $players->count())];
 
+        $turnSeconds = max(10, (int) ($room->turn_timer_seconds ?: 20));
         $match->current_turn_player_id = $nextPlayer->id;
         $match->current_turn_number = $match->current_turn_number + 1;
+        $match->state_version = (int) $match->state_version + 1;
+        $match->turn_started_at = now();
+        $match->turn_expires_at = now()->addSeconds($turnSeconds);
         $match->awaiting_move = false;
         $match->consecutive_sixes = 0;
         $match->save();
+    }
+
+    /**
+     * Auto-skip turn when 20s timer expires (SRS 5.4).
+     */
+    public function checkAndAutoSkipExpiredTurn(LudoRoom $room): bool
+    {
+        $game = $room->game ?? $this->getDefaultGame();
+        $rules = $game->resolvedRules();
+        if (!($rules['auto_skip_enabled'] ?? true)) {
+            return false;
+        }
+
+        $skipped = false;
+        DB::transaction(function () use ($room, $rules, &$skipped) {
+            $match = LudoMatch::where('room_id', $room->id)
+                ->where('match_status', 'playing')
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$match || !$match->turn_expires_at || now()->lessThanOrEqualTo($match->turn_expires_at)) {
+                return;
+            }
+
+            $turnPlayer = LudoPlayer::find($match->current_turn_player_id);
+            if ($turnPlayer) {
+                $turnPlayer->idle_skips = (int) $turnPlayer->idle_skips + 1;
+                $turnPlayer->save();
+
+                LudoMove::create([
+                    'match_id'    => $match->id,
+                    'player_id'   => $turnPlayer->id,
+                    'turn_number' => $match->current_turn_number,
+                    'dice_value'  => $match->last_dice_value ?? 0,
+                    'move_type'   => 'skip_timeout',
+                    'event_id'    => (string) Str::uuid(),
+                    'created_at'  => now(),
+                ]);
+            }
+
+            $this->advanceTurn($match, $room);
+            $skipped = true;
+        });
+
+        if ($skipped) {
+            $state = $this->buildRoomState($room->fresh());
+            $this->broadcastService->emit($room->id, 'TurnChanged', ['reason' => 'timeout', 'state' => $state]);
+        }
+
+        return $skipped;
+    }
+
+    public function surrender(LudoRoom $room, User $user): array
+    {
+        $game = $room->game ?? $this->getDefaultGame();
+        $rules = $game->resolvedRules();
+
+        $finished = false;
+        DB::transaction(function () use ($room, $user, $rules, &$finished) {
+            $match = LudoMatch::where('room_id', $room->id)
+                ->where('match_status', 'playing')
+                ->latest('id')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $player = LudoPlayer::where('room_id', $room->id)->where('user_id', $user->id)->firstOrFail();
+            $player->is_surrendered = true;
+            $player->player_status = 'finished';
+            $player->save();
+
+            $this->logSystemMessage($room->id, $match->id, ($user->display_name ?? $user->name) . ' surrendered.');
+
+            $remaining = LudoPlayer::where('room_id', $room->id)
+                ->where('is_surrendered', false)
+                ->whereNotIn('player_status', ['left', 'finished'])
+                ->get();
+
+            if ($match->game_mode === '2v2') {
+                $remainingTeams = $remaining->pluck('team_id')->filter()->unique()->values();
+                if ($remainingTeams->count() <= 1 && $remaining->isNotEmpty()) {
+                    $this->resultService->finalizeMatch($match, $remaining->first(), $rules, (int) $remainingTeams->first());
+                    $finished = true;
+                    return;
+                }
+            } elseif ($remaining->count() <= 1 && $remaining->isNotEmpty()) {
+                $this->resultService->finalizeMatch($match, $remaining->first(), $rules);
+                $finished = true;
+                return;
+            }
+
+            if ((int) $match->current_turn_player_id === (int) $player->id) {
+                $this->advanceTurn($match, $room);
+            } else {
+                $match->state_version = (int) $match->state_version + 1;
+                $match->save();
+            }
+        });
+
+        $state = $this->buildRoomState($room->fresh());
+        $this->broadcastService->emit($room->id, $finished ? 'GameFinished' : 'PlayerLeft', [
+            'user_id'     => $user->id,
+            'surrendered' => true,
+            'state'       => $state,
+        ]);
+
+        return $state;
+    }
+
+    public function updateMediaState(LudoRoom $room, User $user, ?bool $isMuted = null, ?bool $isCameraEnabled = null): array
+    {
+        $player = LudoPlayer::where('room_id', $room->id)->where('user_id', $user->id)->first();
+        if ($player) {
+            if ($isMuted !== null) {
+                $player->is_muted = $isMuted;
+            }
+            if ($isCameraEnabled !== null) {
+                $player->is_camera_enabled = $isCameraEnabled;
+            }
+            $player->save();
+        }
+
+        $state = $this->buildRoomState($room->fresh());
+        $this->broadcastService->emit($room->id, 'PlayerMediaUpdated', [
+            'user_id'           => $user->id,
+            'is_muted'          => $player?->is_muted ?? false,
+            'is_camera_enabled' => $player?->is_camera_enabled ?? false,
+        ]);
+
+        return $state;
+    }
+
+    public function sendChatMessage(LudoRoom $room, User $user, string $message, string $type = 'chat'): array
+    {
+        $clean = trim(strip_tags($message));
+        if ($clean === '') {
+            throw new \InvalidArgumentException('Message cannot be empty.');
+        }
+
+        $matchId = $room->activeMatch?->id;
+        $msgId = DB::table('ludo_game_messages')->insertGetId([
+            'room_id'    => $room->id,
+            'match_id'   => $matchId,
+            'user_id'    => $user->id,
+            'type'       => in_array($type, ['chat', 'quick', 'system'], true) ? $type : 'chat',
+            'message'    => Str::limit($clean, 300, ''),
+            'meta_json'  => json_encode([
+                'username'   => $user->display_name ?? $user->name ?? 'User',
+                'avatar_url' => $user->avatar_url,
+                'vip_level'  => (int) ($user->vip_level ?? 0),
+            ]),
+            'created_at' => now(),
+        ]);
+
+        $payload = [
+            'id'         => $msgId,
+            'room_id'    => $room->id,
+            'user_id'    => $user->id,
+            'username'   => $user->display_name ?? $user->name ?? 'User',
+            'avatar_url' => $user->avatar_url,
+            'type'       => $type,
+            'message'    => Str::limit($clean, 300, ''),
+            'created_at' => now()->toIso8601String(),
+        ];
+
+        $this->broadcastService->emit($room->id, 'chat.message', $payload);
+
+        return $payload;
+    }
+
+    /**
+     * Send Gift inside Ludo Live Room using atomic users.coins deduction (SRS 7.5).
+     */
+    public function sendGameGift(LudoRoom $room, User $sender, int $giftId, ?int $receiverId = null, int $quantity = 1, bool $sendToAll = false): array
+    {
+        $quantity = max(1, min(999, $quantity));
+        $gift = Gift::findOrFail($giftId);
+        $unitPrice = (int) ($gift->coin_price ?: $gift->coins ?: 10);
+
+        $recipients = collect();
+        if ($sendToAll) {
+            $recipients = $room->players()->with('user')->where('user_id', '!=', $sender->id)->get()->pluck('user')->filter();
+            if ($recipients->isEmpty() && $room->host_id !== $sender->id) {
+                $recipients = collect([User::find($room->host_id)])->filter();
+            }
+        } else {
+            $targetId = $receiverId ?: $room->host_id;
+            if ($targetId === $sender->id) {
+                throw new \RuntimeException('You cannot send a gift to yourself.');
+            }
+            $target = User::findOrFail($targetId);
+            $recipients = collect([$target]);
+        }
+
+        if ($recipients->isEmpty()) {
+            throw new \RuntimeException('No valid gift recipient in this room.');
+        }
+
+        $totalCoins = $unitPrice * $quantity * $recipients->count();
+        $senderName = $sender->display_name ?? $sender->name ?? 'User';
+        $receiverLabel = $recipients->count() > 1
+            ? 'All Players'
+            : ($recipients->first()->display_name ?? $recipients->first()->name ?? 'Player');
+
+        $newBalance = DB::transaction(function () use ($sender, $recipients, $gift, $unitPrice, $quantity, $totalCoins, $room, $senderName, $receiverLabel) {
+            $affected = DB::table('users')
+                ->where('id', $sender->id)
+                ->where('coins', '>=', $totalCoins)
+                ->decrement('coins', $totalCoins);
+
+            if (!$affected) {
+                throw new \RuntimeException('Insufficient coin balance.');
+            }
+
+            $perRecipientCoins = $unitPrice * $quantity;
+            foreach ($recipients as $rec) {
+                DB::table('users')->where('id', $rec->id)->increment('coins', $perRecipientCoins);
+                if (class_exists(GiftTransaction::class)) {
+                    try {
+                        GiftTransaction::create([
+                            'sender_id'   => $sender->id,
+                            'receiver_id' => $rec->id,
+                            'gift_id'     => $gift->id,
+                            'coins_spent' => $perRecipientCoins,
+                            'quantity'    => $quantity,
+                        ]);
+                    } catch (\Throwable $e) {
+                        // Schema-flexible fallback if column names differ
+                    }
+                }
+            }
+
+            $match = $room->activeMatch;
+            if ($match) {
+                $match->total_gifts_coins = (int) $match->total_gifts_coins + $totalCoins;
+                $match->save();
+            }
+
+            DB::table('ludo_game_messages')->insert([
+                'room_id'    => $room->id,
+                'match_id'   => $match?->id,
+                'user_id'    => $sender->id,
+                'type'       => 'gift',
+                'message'    => "{$senderName} sent {$gift->name} × {$quantity} to {$receiverLabel}",
+                'meta_json'  => json_encode([
+                    'gift_id'       => $gift->id,
+                    'gift_name'     => $gift->name,
+                    'gift_icon'     => $gift->icon_url ?: $gift->image,
+                    'quantity'      => $quantity,
+                    'total_coins'   => $totalCoins,
+                    'sender_name'   => $senderName,
+                    'sender_avatar' => $sender->avatar_url,
+                    'receiver_name' => $receiverLabel,
+                ]),
+                'created_at' => now(),
+            ]);
+
+            return (int) DB::table('users')->where('id', $sender->id)->value('coins');
+        });
+
+        $giftEvent = [
+            'gift_id'       => $gift->id,
+            'gift_name'     => $gift->name,
+            'gift_icon'     => $gift->icon_url ?: ($gift->image ? url('/' . ltrim($gift->image, '/')) : null),
+            'quantity'      => $quantity,
+            'total_coins'   => $totalCoins,
+            'sender_id'     => $sender->id,
+            'sender_name'   => $senderName,
+            'sender_avatar' => $sender->avatar_url,
+            'receiver_name' => $receiverLabel,
+            'sender_coins'  => $newBalance,
+        ];
+
+        $this->broadcastService->emit($room->id, 'gift.received', $giftEvent);
+
+        return $giftEvent;
+    }
+
+    public function reportPlayer(LudoRoom $room, User $reporter, int $reportedUserId, string $reason, ?string $details = null): int
+    {
+        return DB::table('ludo_game_reports')->insertGetId([
+            'room_id'          => $room->id,
+            'match_id'         => $room->activeMatch?->id,
+            'reporter_id'      => $reporter->id,
+            'reported_user_id' => $reportedUserId,
+            'reason'           => Str::limit(trim($reason), 80, ''),
+            'details'          => $details ? Str::limit(trim($details), 500, '') : null,
+            'status'           => 'pending',
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+    }
+
+    protected function registerSpectator(int $roomId, int $userId): void
+    {
+        if (!Schema::hasTable('ludo_game_spectators')) {
+            return;
+        }
+        DB::table('ludo_game_spectators')->updateOrInsert(
+            ['room_id' => $roomId, 'user_id' => $userId],
+            ['last_seen_at' => now(), 'joined_at' => now()]
+        );
+    }
+
+    protected function logSystemMessage(int $roomId, ?int $matchId, string $text): void
+    {
+        if (!Schema::hasTable('ludo_game_messages')) {
+            return;
+        }
+        DB::table('ludo_game_messages')->insert([
+            'room_id'    => $roomId,
+            'match_id'   => $matchId,
+            'user_id'    => null,
+            'type'       => 'system',
+            'message'    => Str::limit($text, 300, ''),
+            'meta_json'  => null,
+            'created_at' => now(),
+        ]);
     }
 
     public function buildRoomState(LudoRoom $room): array
@@ -617,19 +1007,66 @@ class LudoGameService
             }
         }
 
+        $spectatorsCount = Schema::hasTable('ludo_game_spectators')
+            ? DB::table('ludo_game_spectators')->where('room_id', $room->id)->count()
+            : 0;
+
+        $recentMessages = [];
+        if (Schema::hasTable('ludo_game_messages')) {
+            $recentMessages = DB::table('ludo_game_messages')
+                ->where('room_id', $room->id)
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get()
+                ->reverse()
+                ->values()
+                ->map(function ($m) {
+                    $meta = $m->meta_json ? json_decode($m->meta_json, true) : [];
+                    return [
+                        'id'         => $m->id,
+                        'user_id'    => $m->user_id,
+                        'username'   => $meta['username'] ?? $meta['sender_name'] ?? 'System',
+                        'avatar_url' => $meta['avatar_url'] ?? $meta['sender_avatar'] ?? null,
+                        'type'       => $m->type,
+                        'message'    => $m->message,
+                        'meta'       => $meta,
+                        'created_at' => $m->created_at,
+                    ];
+                })->all();
+        }
+
+        $teamScores = null;
+        if (($room->game_mode ?: '4p') === '2v2') {
+            $teamScores = [
+                '1' => (int) $room->players->where('team_id', 1)->sum('score'),
+                '2' => (int) $room->players->where('team_id', 2)->sum('score'),
+            ];
+        }
+
+        $turnSecondsRemaining = 0;
+        if ($match && $match->match_status === 'playing' && $match->turn_expires_at) {
+            $turnSecondsRemaining = max(0, (int) now()->diffInSeconds($match->turn_expires_at, false));
+        }
+
         return [
             'room' => [
-                'id'              => $room->id,
-                'room_code'       => $room->room_code,
-                'host_id'         => $room->host_id,
-                'live_room_id'    => $room->live_room_id,
-                'room_type'       => $room->room_type,
-                'max_players'     => $room->max_players,
-                'current_players' => $room->players->count(),
-                'status'          => $room->status,
-                'channel'         => 'private-ludo.game.' . $room->id,
-                'started_at'      => optional($room->started_at)->toIso8601String(),
-                'finished_at'     => optional($room->finished_at)->toIso8601String(),
+                'id'                 => $room->id,
+                'room_code'          => $room->room_code,
+                'host_id'            => $room->host_id,
+                'host_name'          => $room->host?->display_name ?? $room->host?->name ?? 'Host',
+                'host_avatar'        => $room->host?->avatar_url,
+                'live_room_id'       => $room->live_room_id,
+                'room_type'          => $room->room_type,
+                'game_mode'          => $room->game_mode ?: '4p',
+                'max_players'        => $room->max_players,
+                'current_players'    => $room->players->count(),
+                'spectators_count'   => $spectatorsCount,
+                'is_locked'          => (bool) $room->is_locked,
+                'turn_timer_seconds' => (int) ($room->turn_timer_seconds ?: 20),
+                'status'             => $room->status,
+                'channel'            => 'private-ludo.game.' . $room->id,
+                'started_at'         => optional($room->started_at)->toIso8601String(),
+                'finished_at'        => optional($room->finished_at)->toIso8601String(),
             ],
             'rules'   => $rules,
             'players' => $room->players->map(fn(LudoPlayer $p) => [
@@ -637,23 +1074,40 @@ class LudoGameService
                 'user_id'           => $p->user_id,
                 'username'          => $p->user?->display_name ?? $p->user?->name ?? 'Player',
                 'avatar_url'        => $p->user?->avatar_url,
+                'coins'             => (int) ($p->user?->coins ?? 0),
                 'player_color'      => $p->player_color,
                 'player_order'      => $p->player_order,
+                'team_id'           => $p->team_id,
+                'score'             => (int) $p->score,
                 'is_ready'          => (bool) $p->is_ready,
                 'player_status'     => $p->player_status,
                 'connection_status' => $p->connection_status,
+                'is_muted'          => (bool) $p->is_muted,
+                'is_camera_enabled' => (bool) $p->is_camera_enabled,
+                'idle_skips'        => (int) $p->idle_skips,
+                'is_surrendered'    => (bool) $p->is_surrendered,
             ])->values()->all(),
+            'messages' => $recentMessages,
             'match' => $match ? [
                 'id'                     => $match->id,
                 'match_number'           => $match->match_number,
+                'game_code'              => $match->game_code,
+                'game_mode'              => $match->game_mode ?: ($room->game_mode ?: '4p'),
+                'state_version'          => (int) ($match->state_version ?: 1),
                 'current_turn_player_id' => $match->current_turn_player_id,
                 'current_turn_user_id'   => $room->players->firstWhere('id', $match->current_turn_player_id)?->user_id,
                 'current_turn_color'     => $room->players->firstWhere('id', $match->current_turn_player_id)?->player_color,
                 'current_turn_number'    => $match->current_turn_number,
+                'turn_started_at'        => optional($match->turn_started_at)->toIso8601String(),
+                'turn_expires_at'        => optional($match->turn_expires_at)->toIso8601String(),
+                'turn_seconds_remaining' => $turnSecondsRemaining,
                 'last_dice_value'        => $match->last_dice_value,
                 'awaiting_move'          => (bool) $match->awaiting_move,
                 'match_status'           => $match->match_status,
                 'winner_id'              => $match->winner_id,
+                'winning_team'           => $match->winning_team,
+                'team_scores'            => $teamScores,
+                'total_gifts_coins'      => (int) ($match->total_gifts_coins ?? 0),
                 'valid_moves'            => $validMoves,
                 'started_at'             => optional($match->started_at)->toIso8601String(),
                 'finished_at'            => optional($match->finished_at)->toIso8601String(),

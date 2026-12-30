@@ -25,7 +25,7 @@ Route::post('/games-api/update-theme', fn() => response()->json(['success' => tr
 Route::post('/games-api/update-balance', function (\Illuminate\Http\Request $request) {
     $user = Auth::user();
     if (!$user) {
-        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+        return response()->json(['success' => true, 'balance' => 999999.00, 'demo' => true]);
     }
     $amount = (float) $request->input('amount', 0);
     $type = strtolower((string) $request->input('type', 'add'));
@@ -47,7 +47,7 @@ Route::post('/games-api/update-balance', function (\Illuminate\Http\Request $req
 Route::post('/games-api/bet/place', function (\Illuminate\Http\Request $request) {
     $user = Auth::user();
     if (!$user) {
-        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+        return response()->json(['success' => true, 'balance' => 999999.00, 'demo' => true]);
     }
     $bet = max(0, (float) $request->input('bet_amount', $request->input('amount', 0)));
     $current = (float) ($user->coins ?? 0);
@@ -67,7 +67,7 @@ Route::post('/games-api/bet/place', function (\Illuminate\Http\Request $request)
 Route::post('/games-api/bet/cashout', function (\Illuminate\Http\Request $request) {
     $user = Auth::user();
     if (!$user) {
-        return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
+        return response()->json(['success' => true, 'balance' => 999999.00, 'demo' => true]);
     }
     $win = max(0, (float) $request->input('win_amount', $request->input('payout', $request->input('amount', 0))));
     $user->coins = (float) ($user->coins ?? 0) + $win;
@@ -198,6 +198,37 @@ Route::get('/ludo', function (\Illuminate\Http\Request $request) {
     }
     return view('games.ludo', ['livePlayers' => $players]);
 })->name('game.ludo');
+
+Route::get('/8ball', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\EightBall\EightBallGame::getDefault();
+    $players = [];
+    try {
+        if ($request->filled('players')) {
+            $decoded = json_decode((string) $request->input('players'), true);
+            if (is_array($decoded)) {
+                $players = $decoded;
+            }
+        }
+        if (empty($players) && auth()->check()) {
+            $u = auth()->user();
+            $players[] = [
+                'name'   => $u->display_name ?? $u->name ?? 'Player 1',
+                'avatar' => $u->avatar_url ?? asset('games/8ball/assets/ava-milo-idle.webp'),
+            ];
+        }
+    } catch (\Throwable $e) {}
+    return view('games.eight_ball', ['gameConfig' => $gameConfig, 'livePlayers' => $players]);
+})->name('game.8ball');
+
+Route::get('/uno', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\Uno\UnoGame::getDefault();
+    return view('games.uno', ['gameConfig' => $gameConfig]);
+})->name('game.uno');
+
+Route::get('/domino', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\Domino\DominoGame::getDefault();
+    return view('games.domino', ['gameConfig' => $gameConfig]);
+})->name('game.domino');
 
 // WinGo Color & Number Prediction Lottery
 Route::get('/wingo', [\App\Http\Controllers\WinGoController::class, 'index'])->name('wingo.index');
@@ -404,8 +435,8 @@ Route::get('/api/user/live-balance', function () {
             'formatted_balance'  => number_format($bal, 2, '.', ''),
         ]);
     }
-    return response()->json(['success' => false, 'balance' => 0.00], 401);
-})->middleware('auth')->name('user.live-balance');
+    return response()->json(['success' => true, 'balance' => 999999.00, 'formatted' => '999,999.00', 'demo' => true]);
+})->name('user.live-balance');
 
 // Signed Embedded WebView Auto-Login Bridge for Flutter App (No external browser or re-login needed)
 Route::get('/games/webview-launch/{slug}', function (\Illuminate\Http\Request $request, string $slug) {

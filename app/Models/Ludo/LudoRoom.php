@@ -14,17 +14,20 @@ class LudoRoom extends Model
 
     protected $fillable = [
         'room_code', 'host_id', 'live_room_id', 'game_id',
-        'room_type', 'max_players', 'current_players',
+        'room_type', 'game_mode', 'max_players', 'current_players',
+        'is_locked', 'turn_timer_seconds',
         'status', 'started_at', 'finished_at',
     ];
 
     protected $casts = [
-        'host_id'         => 'integer',
-        'game_id'         => 'integer',
-        'max_players'     => 'integer',
-        'current_players' => 'integer',
-        'started_at'      => 'datetime',
-        'finished_at'     => 'datetime',
+        'host_id'            => 'integer',
+        'game_id'            => 'integer',
+        'max_players'        => 'integer',
+        'current_players'    => 'integer',
+        'is_locked'          => 'boolean',
+        'turn_timer_seconds' => 'integer',
+        'started_at'         => 'datetime',
+        'finished_at'        => 'datetime',
     ];
 
     public function game(): BelongsTo

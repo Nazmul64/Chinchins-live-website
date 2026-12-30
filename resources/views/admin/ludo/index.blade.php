@@ -61,6 +61,30 @@
                 <div class="fs-3 fw-bold text-danger">{{ number_format($stats['daily_matches']) }}</div>
             </div>
         </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+                <div class="text-muted small">Waiting Rooms</div>
+                <div class="fs-4 fw-bold text-secondary">{{ number_format($stats['waiting_rooms'] ?? 0) }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+                <div class="text-muted small">Spectators</div>
+                <div class="fs-4 fw-bold text-info">{{ number_format($stats['total_spectators'] ?? 0) }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+                <div class="text-muted small">In-Game Gifts (Coins)</div>
+                <div class="fs-4 fw-bold text-warning">{{ number_format($stats['total_gift_coins'] ?? 0) }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+                <div class="text-muted small">Pending Reports</div>
+                <div class="fs-4 fw-bold text-danger">{{ number_format($stats['pending_reports'] ?? 0) }}</div>
+            </div>
+        </div>
     </div>
 
     <div class="row g-4">
@@ -133,6 +157,60 @@
                         <div class="col-6">
                             <label class="form-label small fw-bold">Participation XP</label>
                             <input type="number" name="participation_xp" class="form-control" min="0" max="2000" value="{{ $rules['participation_xp'] }}">
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="fw-bold small mb-2 text-dark">Game Modes &amp; Live Features</div>
+                        <div class="row g-1">
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="enable_2p" value="1" id="m2p" {{ ($rules['enable_2p'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="m2p">1 vs 1 (2P)</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="enable_3p" value="1" id="m3p" {{ ($rules['enable_3p'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="m3p">3 Players</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="enable_4p" value="1" id="m4p" {{ ($rules['enable_4p'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="m4p">4 Players FFA</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="enable_2v2" value="1" id="m2v2" {{ ($rules['enable_2v2'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small fw-bold text-primary" for="m2v2">2 vs 2 Team</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="auto_skip_enabled" value="1" id="mSkip" {{ ($rules['auto_skip_enabled'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="mSkip">Auto-Skip Timer</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="reconnect_enabled" value="1" id="mRec" {{ ($rules['reconnect_enabled'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="mRec">Reconnect</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="gifts_enabled" value="1" id="mGift" {{ ($rules['gifts_enabled'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="mGift">Live Gifts</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="chat_enabled" value="1" id="mChat" {{ ($rules['chat_enabled'] ?? true) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="mChat">Live Chat</label>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

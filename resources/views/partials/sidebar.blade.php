@@ -212,6 +212,33 @@
             <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">2v2</span>
         </a>
 
+        <!-- 8 Ball Pool 3D/2D -->
+        <a href="{{ route('admin.8ball.index') }}" class="menu-item {{ request()->routeIs('admin.8ball.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-circle-dot" style="color: #38bdf8;"></i>
+                <span>8 Ball Pool</span>
+            </div>
+            <span class="badge bg-info text-dark rounded-pill" style="font-size: 10px;">3D</span>
+        </a>
+
+        <!-- 4 Colors (UNO) -->
+        <a href="{{ route('admin.uno.index') }}" class="menu-item {{ request()->routeIs('admin.uno.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-clone" style="color: #22c55e;"></i>
+                <span>4 Colors (UNO)</span>
+            </div>
+            <span class="badge bg-success rounded-pill" style="font-size: 10px;">UNO</span>
+        </a>
+
+        <!-- Domino Block -->
+        <a href="{{ route('admin.domino.index') }}" class="menu-item {{ request()->routeIs('admin.domino.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-dice-six" style="color: #d97706;"></i>
+                <span>Domino Block</span>
+            </div>
+            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">NEW</span>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

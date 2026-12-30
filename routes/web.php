@@ -360,6 +360,27 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/rooms/{id}/close', [\App\Http\Controllers\Admin\InteractiveGamesAdminController::class, 'closeRoom'])->whereNumber('id')->name('rooms.close');
     });
 
+    // 8 Ball Pool 3D/2D Control Center
+    Route::prefix('8ball')->name('8ball.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\EightBallAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\EightBallAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\EightBallAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
+    });
+
+    // 4 Colors (UNO) Card Game Control Center
+    Route::prefix('uno')->name('uno.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\UnoAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\UnoAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\UnoAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
+    });
+
+    // Domino Block Game Control Center
+    Route::prefix('domino')->name('domino.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\DominoAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\DominoAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\DominoAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');

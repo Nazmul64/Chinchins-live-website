@@ -94,6 +94,10 @@ class LudoMovementService
                 ->get();
 
             foreach ($opponentTokens as $oppToken) {
+                // In 2v2 Team Mode, never capture a teammate's token
+                if ($player->team_id !== null && $oppToken->player && (int) $oppToken->player->team_id === (int) $player->team_id) {
+                    continue;
+                }
                 $oppColor = $oppToken->player?->player_color ?? 'red';
                 if ($this->toGlobalTrackIndex($oppColor, (int) $oppToken->current_position) === $myGlobal) {
                     $oldOppPos = (int) $oppToken->current_position;
@@ -102,12 +106,12 @@ class LudoMovementService
                     $oppToken->save();
 
                     $captured[] = [
-                        'token_id'        => $oppToken->id,
-                        'token_number'    => $oppToken->token_number,
-                        'victim_player_id'=> $oppToken->player_id,
-                        'victim_user_id'  => $oppToken->player?->user_id,
-                        'victim_color'    => $oppColor,
-                        'from_position'   => $oldOppPos,
+                        'token_id'         => $oppToken->id,
+                        'token_number'     => $oppToken->token_number,
+                        'victim_player_id' => $oppToken->player_id,
+                        'victim_user_id'   => $oppToken->player?->user_id,
+                        'victim_color'     => $oppColor,
+                        'from_position'    => $oldOppPos,
                     ];
                 }
             }
@@ -116,6 +120,10 @@ class LudoMovementService
                 $moveType = 'capture';
             }
         }
+
+        // Score update: +step moved, +20 per capture, +50 for reaching final home
+        $scoreGain = ($from === -1 ? 5 : max(1, $to - $from)) + (count($captured) * 20) + ($to === 56 ? 50 : 0);
+        $player->score = (int) $player->score + $scoreGain;
 
         $finishedCount = LudoToken::where('match_id', $match->id)
             ->where('player_id', $player->id)
@@ -126,7 +134,21 @@ class LudoMovementService
         if ($playerFinished && $player->player_status !== 'finished') {
             $player->player_status = 'finished';
             $player->finished_at = now();
-            $player->save();
+        }
+        $player->save();
+
+        // Determine if entire match is won (individual OR 2v2 team both finished)
+        $matchWon = $playerFinished;
+        $winningTeam = null;
+        if ($match->game_mode === '2v2' && $player->team_id !== null) {
+            $teamMates = LudoPlayer::where('room_id', $match->room_id)
+                ->where('team_id', $player->team_id)
+                ->get();
+            $allTeamFinished = $teamMates->isNotEmpty() && $teamMates->every(fn($tm) => $tm->player_status === 'finished');
+            $matchWon = $allTeamFinished;
+            if ($allTeamFinished) {
+                $winningTeam = (int) $player->team_id;
+            }
         }
 
         return [
@@ -134,7 +156,10 @@ class LudoMovementService
             'to_position'     => $to,
             'move_type'       => $moveType,
             'captured_tokens' => $captured,
+            'score_gain'      => $scoreGain,
             'player_finished' => $playerFinished,
+            'match_won'       => $matchWon,
+            'winning_team'    => $winningTeam,
         ];
     }
 }

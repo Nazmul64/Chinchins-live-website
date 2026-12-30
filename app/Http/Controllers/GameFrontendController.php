@@ -15,6 +15,10 @@ class GameFrontendController extends Controller
     public function play(string $gameKey)
     {
         $game = PlatformGame::where('slug', $gameKey)->firstOrFail();
+        $launchUrl = $game->effective_launch_url;
+        if (!str_contains($launchUrl, '/games/play/')) {
+            return redirect()->to($launchUrl);
+        }
         $activeGames = PlatformGame::where('is_enabled', true)->orderBy('sort_order')->get();
         return view('games.play', compact('game', 'activeGames'));
     }
