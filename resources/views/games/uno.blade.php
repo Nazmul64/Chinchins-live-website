@@ -46,12 +46,14 @@
   }
   .btn-audio.muted { background-position: 100% 0%; }
 
-  /* ===== SCREEN 1: TITLE MENU (EXACT SCREENSHOT 1) ===== */
+  /* ===== SMOOTH SCREEN TRANSITIONS ===== */
   .screen {
-    position: absolute; inset: 0; display: none;
+    position: absolute; inset: 0; display: flex;
     align-items: center; justify-content: center; flex-direction: column;
+    opacity: 0; transform: scale(0.96); pointer-events: none; visibility: hidden;
+    transition: opacity 0.35s cubic-bezier(.22,.8,.36,1), transform 0.35s cubic-bezier(.22,.8,.36,1), visibility 0.35s;
   }
-  .screen.active { display: flex; }
+  .screen.active { opacity: 1; transform: scale(1); pointer-events: auto; visibility: visible; }
 
   #screenMenu .play-wrap {
     margin-top: min(36vh, 250px);
@@ -85,9 +87,12 @@
   .btn-p3 { background-image: url('/games/uno/assets/but_p3.png'); }
   .btn-p4 { background-image: url('/games/uno/assets/but_p4.png'); }
 
-  /* ===== GAMEPLAY TABLE (EXACT SCREENSHOTS 4 & 5) ===== */
-  #screenGame { display: none; position: absolute; inset: 0; }
-  #screenGame.active { display: block; }
+  #screenGame {
+    display: block; position: absolute; inset: 0;
+    opacity: 0; pointer-events: none; visibility: hidden;
+    transition: opacity 0.38s ease, visibility 0.38s;
+  }
+  #screenGame.active { opacity: 1; pointer-events: auto; visibility: visible; }
 
   /* Card Sprite Component (Fully Responsive with vh/vw clamp) */
   .uno-card {

@@ -1867,6 +1867,46 @@ Route::prefix('domino')->middleware(['throttle:120,1'])->group(function () {
 });
 
 // ==========================================
+// ♟️ Master Chess Game APIs
+// ==========================================
+Route::prefix('chess')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\ChessController::class, 'config']);
+    Route::get('/history', [\App\Http\Controllers\Api\ChessController::class, 'history']);
+    Route::post('/matches', [\App\Http\Controllers\Api\ChessController::class, 'startMatch']);
+    Route::post('/matches/{code}/finish', [\App\Http\Controllers\Api\ChessController::class, 'finishMatch']);
+});
+
+// ==========================================
+// 🐍 Snakes & Ladders Game APIs
+// ==========================================
+Route::prefix('snakes')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\SnakesController::class, 'config']);
+    Route::get('/history', [\App\Http\Controllers\Api\SnakesController::class, 'history']);
+    Route::post('/matches', [\App\Http\Controllers\Api\SnakesController::class, 'startMatch']);
+    Route::post('/matches/{code}/finish', [\App\Http\Controllers\Api\SnakesController::class, 'finishMatch']);
+});
+
+// ==========================================
+// ❌⭕ Play Tic Tac Toe Game APIs
+// ==========================================
+Route::prefix('tictactoe')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\TicTacToeController::class, 'config']);
+    Route::get('/leaderboard', [\App\Http\Controllers\Api\TicTacToeController::class, 'leaderboard']);
+    Route::post('/matches', [\App\Http\Controllers\Api\TicTacToeController::class, 'startMatch']);
+    Route::post('/matches/{matchCode}/finish', [\App\Http\Controllers\Api\TicTacToeController::class, 'finishMatch']);
+});
+
+// ==========================================
+// 🏎️ Tail Wind 3D Racing Game APIs
+// ==========================================
+Route::prefix('racing')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/config', [\App\Http\Controllers\Api\RacingController::class, 'config']);
+    Route::get('/leaderboard', [\App\Http\Controllers\Api\RacingController::class, 'leaderboard']);
+    Route::post('/matches', [\App\Http\Controllers\Api\RacingController::class, 'startMatch']);
+    Route::post('/matches/{matchCode}/finish', [\App\Http\Controllers\Api\RacingController::class, 'finishMatch']);
+});
+
+// ==========================================
 // 🎯 BIGO-Style Interactive Multiplayer Games APIs (Carrom 1v1 / 2v2 + Video/Voice Room Sync)
 // ==========================================
 Route::prefix('interactive-games')->middleware(['throttle:120,1'])->group(function () {

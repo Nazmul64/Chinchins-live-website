@@ -50,12 +50,14 @@
   .ico-hint    { background-image: url('/games/domino/assets/but_hint.png'); background-size: 200% 100%; background-position: 0% 0%; }
   .ico-hint.lit { background-position: 100% 0%; }
 
-  /* ===== MENU & SELECTION SCREENS ===== */
+  /* ===== SMOOTH SCREEN TRANSITIONS ===== */
   .screen {
-    position: absolute; inset: 0; display: none;
+    position: absolute; inset: 0; display: flex;
     flex-direction: column; align-items: center; justify-content: center; z-index: 15;
+    opacity: 0; transform: scale(0.96); pointer-events: none; visibility: hidden;
+    transition: opacity 0.35s cubic-bezier(.22,.8,.36,1), transform 0.35s cubic-bezier(.22,.8,.36,1), visibility 0.35s;
   }
-  .screen.active { display: flex; }
+  .screen.active { opacity: 1; transform: scale(1); pointer-events: auto; visibility: visible; }
   #screenMenu { justify-content: flex-end; padding-bottom: 7vh; }
   .btn-play-wood {
     width: clamp(86px, 14vh, 118px); height: clamp(86px, 14vh, 118px);
@@ -99,13 +101,14 @@
     color: #fff; text-transform: uppercase; margin: 14px 0;
   }
 
-  /* ===== GAMEPLAY TABLE ===== */
   #screenGame {
-    position: absolute; inset: 0; display: none;
+    position: absolute; inset: 0; display: block;
     background: url('/games/domino/assets/game_frame.png') center/100% 100% no-repeat, #e3cfa8;
     z-index: 12;
+    opacity: 0; pointer-events: none; visibility: hidden;
+    transition: opacity 0.38s ease, visibility 0.38s;
   }
-  #screenGame.active { display: block; }
+  #screenGame.active { opacity: 1; pointer-events: auto; visibility: visible; }
 
   #boardWrap {
     position: absolute;

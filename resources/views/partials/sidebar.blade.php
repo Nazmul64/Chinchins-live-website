@@ -239,6 +239,42 @@
             <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">NEW</span>
         </a>
 
+        <!-- Master Chess -->
+        <a href="{{ route('admin.chess.index') }}" class="menu-item {{ request()->routeIs('admin.chess.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-chess-king" style="color: #eab308;"></i>
+                <span>Master Chess</span>
+            </div>
+            <span class="badge bg-dark text-warning border border-warning rounded-pill" style="font-size: 10px;">LIVE</span>
+        </a>
+
+        <!-- Snakes and Ladders -->
+        <a href="{{ route('admin.snakes.index') }}" class="menu-item {{ request()->routeIs('admin.snakes.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-staff-snake" style="color: #22c55e;"></i>
+                <span>Snakes &amp; Ladders</span>
+            </div>
+            <span class="badge bg-success rounded-pill" style="font-size: 10px;">6P</span>
+        </a>
+
+        <!-- Play Tic Tac Toe -->
+        <a href="{{ route('admin.tictactoe.index') }}" class="menu-item {{ request()->routeIs('admin.tictactoe.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-hashtag" style="color: #38bdf8;"></i>
+                <span>Tic Tac Toe</span>
+            </div>
+            <span class="badge bg-primary rounded-pill" style="font-size: 10px;">NEW</span>
+        </a>
+
+        <!-- Tail Wind 3D Racing -->
+        <a href="{{ route('admin.racing.index') }}" class="menu-item {{ request()->routeIs('admin.racing.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-flag-checkered" style="color: #facc15;"></i>
+                <span>Tail Wind Racing</span>
+            </div>
+            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">3D</span>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

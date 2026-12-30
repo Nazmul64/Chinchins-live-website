@@ -246,6 +246,14 @@ class PlatformGame extends Model
             '4-colors'         => '/uno',
             'domino-block'     => '/domino',
             'domino'           => '/domino',
+            'master-chess'     => '/chess',
+            'chess'            => '/chess',
+            'snakes-and-ladders' => '/snakes',
+            'snakes'           => '/snakes',
+            'tic-tac-toe'      => '/tictactoe',
+            'tictactoe'        => '/tictactoe',
+            'tailwind-racing'  => '/racing',
+            'racing'           => '/racing',
         ];
 
         $slug = strtolower((string) $this->slug);

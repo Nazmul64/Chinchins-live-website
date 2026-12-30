@@ -230,6 +230,60 @@ Route::get('/domino', function (\Illuminate\Http\Request $request) {
     return view('games.domino', ['gameConfig' => $gameConfig]);
 })->name('game.domino');
 
+Route::get('/chess', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\Chess\ChessGame::getDefault();
+    $players = [];
+    try {
+        if ($request->filled('players')) {
+            $decoded = json_decode((string) $request->input('players'), true);
+            if (is_array($decoded)) $players = $decoded;
+        }
+    } catch (\Throwable $e) {}
+    return view('games.chess', ['gameConfig' => $gameConfig, 'livePlayers' => $players]);
+})->name('game.chess');
+
+Route::get('/snakes', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\Snakes\SnakesGame::getDefault();
+    $players = [];
+    try {
+        if ($request->filled('players')) {
+            $decoded = json_decode((string) $request->input('players'), true);
+            if (is_array($decoded)) $players = $decoded;
+        }
+    } catch (\Throwable $e) {}
+    return view('games.snakes', ['gameConfig' => $gameConfig, 'livePlayers' => $players]);
+})->name('game.snakes');
+
+Route::get('/tictactoe', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\TicTacToe\TicTacToeGame::firstOrCreate(
+        ['slug' => 'tic-tac-toe'],
+        ['name' => 'Play Tic Tac Toe']
+    );
+    $players = [];
+    try {
+        if ($request->filled('players')) {
+            $decoded = json_decode((string) $request->input('players'), true);
+            if (is_array($decoded)) $players = $decoded;
+        }
+    } catch (\Throwable $e) {}
+    return view('games.tictactoe', ['gameConfig' => $gameConfig, 'livePlayers' => $players]);
+})->name('game.tictactoe');
+
+Route::get('/racing', function (\Illuminate\Http\Request $request) {
+    $gameConfig = \App\Models\Racing\RacingGame::firstOrCreate(
+        ['slug' => 'tailwind-racing'],
+        ['name' => 'Tail Wind Racing']
+    );
+    $players = [];
+    try {
+        if ($request->filled('players')) {
+            $decoded = json_decode((string) $request->input('players'), true);
+            if (is_array($decoded)) $players = $decoded;
+        }
+    } catch (\Throwable $e) {}
+    return view('games.racing', ['gameConfig' => $gameConfig, 'livePlayers' => $players]);
+})->name('game.racing');
+
 // WinGo Color & Number Prediction Lottery
 Route::get('/wingo', [\App\Http\Controllers\WinGoController::class, 'index'])->name('wingo.index');
 Route::prefix('games/wingo')->group(function () {

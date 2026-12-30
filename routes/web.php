@@ -381,6 +381,34 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\DominoAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
     });
 
+    // Master Chess Control Center
+    Route::prefix('chess')->name('chess.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\ChessAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\ChessAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\ChessAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
+    });
+
+    // Snakes and Ladders Control Center
+    Route::prefix('snakes')->name('snakes.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\SnakesAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\SnakesAdminController::class, 'updateSettings'])->name('settings');
+        Route::post('/matches/{id}/close', [\App\Http\Controllers\Admin\SnakesAdminController::class, 'closeMatch'])->whereNumber('id')->name('matches.close');
+    });
+
+    // Play Tic Tac Toe Control Center
+    Route::prefix('tictactoe')->name('tictactoe.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\TicTacToeAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\TicTacToeAdminController::class, 'updateConfig'])->name('settings');
+        Route::delete('/matches/{match}', [\App\Http\Controllers\Admin\TicTacToeAdminController::class, 'destroyMatch'])->name('matches.destroy');
+    });
+
+    // Tail Wind 3D Racing Control Center
+    Route::prefix('racing')->name('racing.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\RacingAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\RacingAdminController::class, 'updateConfig'])->name('settings');
+        Route::delete('/matches/{match}', [\App\Http\Controllers\Admin\RacingAdminController::class, 'destroyMatch'])->name('matches.destroy');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');
