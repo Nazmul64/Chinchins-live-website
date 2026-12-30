@@ -9,19 +9,16 @@
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #120804;
+    background: #0d0603;
     font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
     color: #fff;
     display: flex; align-items: center; justify-content: center;
   }
 
-  /* Centered Responsive Stage (Full height on desktop, full width/height on mobile) */
   #stage {
     position: relative;
     width: min(100vw, 100vh * 0.78);
-    height: 100vh;
-    max-width: 100vw;
-    overflow: hidden;
+    height: 100vh; max-width: 100vw; overflow: hidden;
     background: url('/games/domino/assets/bg_menu.png') center/cover no-repeat;
     box-shadow: 0 0 50px rgba(0,0,0,0.85);
   }
@@ -29,7 +26,7 @@
     #stage { width: 100vw; height: 100vh; }
   }
 
-  /* ===== TOP ICON BAR ===== */
+  /* ===== TOP BAR ===== */
   .top-bar {
     position: absolute; top: 8px; left: 10px; right: 10px;
     display: flex; justify-content: space-between; align-items: center; z-index: 30;
@@ -53,16 +50,13 @@
   .ico-hint    { background-image: url('/games/domino/assets/but_hint.png'); background-size: 200% 100%; background-position: 0% 0%; }
   .ico-hint.lit { background-position: 100% 0%; }
 
-  /* ===== MENU & SELECTION SCREENS (EXACT SCREENSHOTS 1-4) ===== */
+  /* ===== MENU & SELECTION SCREENS ===== */
   .screen {
     position: absolute; inset: 0; display: none;
     flex-direction: column; align-items: center; justify-content: center; z-index: 15;
   }
   .screen.active { display: flex; }
-
-  #screenMenu {
-    justify-content: flex-end; padding-bottom: 7vh;
-  }
+  #screenMenu { justify-content: flex-end; padding-bottom: 7vh; }
   .btn-play-wood {
     width: clamp(86px, 14vh, 118px); height: clamp(86px, 14vh, 118px);
     border: 0; background: url('/games/domino/assets/but_play.png') center/contain no-repeat;
@@ -70,21 +64,18 @@
     filter: drop-shadow(0 8px 16px rgba(0,0,0,0.65));
   }
   .btn-play-wood:hover { transform: scale(1.06); }
-  .btn-play-wood:active { transform: scale(0.93); }
+  .dark-veil { background: rgba(15, 7, 3, 0.72); }
 
-  .dark-veil {
-    background: rgba(15, 7, 3, 0.72);
-  }
   .wood-panel {
-    width: min(86%, 410px); padding: 26px 20px 28px; text-align: center;
-    background: rgba(18, 8, 3, 0.88);
+    width: min(86%, 410px); padding: 26px 20px 26px; text-align: center;
+    background: url('/games/domino/assets/bg_end_panel.png') center/cover no-repeat, rgba(18, 8, 3, 0.92);
     border: 5px solid #d4a64a;
-    box-shadow: 0 18px 46px rgba(0,0,0,0.8), inset 0 0 24px rgba(212,166,74,0.18);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.85), inset 0 0 24px rgba(212,166,74,0.18);
   }
   .panel-title {
     font-size: clamp(20px, 3.2vh, 28px); font-weight: 900; letter-spacing: 1px;
-    color: #fff; text-transform: uppercase; margin: 0 0 22px;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+    color: #fff; text-transform: uppercase; margin: 0 0 20px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
   }
   .players-row { display: flex; justify-content: center; gap: 14px; }
   .btn-p-wood {
@@ -102,16 +93,13 @@
     width: min(200px, 64%); height: 56px; border: 0; cursor: pointer;
     background: url('/games/domino/assets/but_menu_bg.png') center/100% 100% no-repeat;
     color: #3d2108; font-family: inherit; font-size: 24px; font-weight: 900;
-    transition: transform .12s;
   }
-  .btn-goal:hover { transform: scale(1.05); }
-
   .how-copy {
     font-size: clamp(14px, 2.1vh, 18px); font-weight: 800; line-height: 1.45;
     color: #fff; text-transform: uppercase; margin: 14px 0;
   }
 
-  /* ===== GAMEPLAY TABLE (PARCHMENT FRAME + MAHOGANY BOARD — EXACT SCREENSHOTS 5-7) ===== */
+  /* ===== GAMEPLAY TABLE ===== */
   #screenGame {
     position: absolute; inset: 0; display: none;
     background: url('/games/domino/assets/game_frame.png') center/100% 100% no-repeat, #e3cfa8;
@@ -119,7 +107,6 @@
   }
   #screenGame.active { display: block; }
 
-  /* Mahogany Wood Play Area */
   #boardWrap {
     position: absolute;
     left: 13.5%; right: 13.5%;
@@ -129,30 +116,92 @@
     box-shadow: inset 0 0 22px rgba(0,0,0,0.72), 0 2px 6px rgba(255,255,255,0.4);
     overflow: hidden;
   }
-  #boardChain {
-    position: absolute; inset: 0;
-    transform-origin: center center;
-  }
+  #boardChain { position: absolute; inset: 0; }
 
-  /* Dealing Wooden Box Overlay (Screenshot 5) */
+  /* ===== WOODEN DRAWER BOX + SLIDING COVER ANIMATION (EXACT IMAGES 1, 2, 10) ===== */
   #dealOverlay {
     position: absolute; inset: 0; z-index: 25;
     display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-    background: rgba(35, 10, 4, 0.35);
   }
   #dealOverlay.show { display: flex; }
-  .deal-box-img {
-    width: min(76%, 300px); height: auto;
-    filter: drop-shadow(0 12px 20px rgba(0,0,0,0.7));
+  .drawer-stage {
+    position: relative; width: min(82%, 310px); aspect-ratio: 310 / 128;
+    filter: drop-shadow(0 12px 18px rgba(0,0,0,0.75));
   }
+  .drawer-box {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    background: url('/games/domino/assets/box.png') center/100% 100% no-repeat;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 4% 4.5% 24%; gap: 1.8%;
+  }
+  .drawer-slot {
+    flex: 1; height: 100%;
+    background: url('/games/domino/assets/tiles.png') no-repeat;
+    background-size: 600% 500%; background-position: 80% 100%;
+    border-radius: 2px; box-shadow: inset 0 0 3px rgba(0,0,0,0.45);
+    transition: opacity .2s ease;
+  }
+  .drawer-slot.empty { opacity: 0.08; }
+  .drawer-cover {
+    position: absolute; left: 0; top: 0; width: 100%; height: 78%;
+    background: url('/games/domino/assets/cover.png') center/100% 100% no-repeat;
+    transition: transform 0.75s cubic-bezier(.35,.05,.25,1);
+    z-index: 4;
+  }
+  .drawer-cover.open { transform: translateX(96%); }
   .btn-fast-deal {
-    width: 66px; height: 66px; border: 0; cursor: pointer;
+    width: 64px; height: 64px; border: 0; cursor: pointer;
     background: url('/games/domino/assets/but_continue.png') center/contain no-repeat;
+    transition: transform .1s;
+  }
+  .btn-fast-deal:active { transform: scale(0.92); }
+
+  /* ===== CENTER IN-BOARD POPUPS: PLAYER X LOCKED / DOMINO / SELECT SIDE ===== */
+  #boardPopup {
+    position: absolute; inset: 0; z-index: 32;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(10, 4, 1, 0.25);
+  }
+  #boardPopup.show { display: flex; }
+  .board-msg-box {
+    width: min(74%, 250px); padding: 24px 16px 20px; text-align: center;
+    background: url('/games/domino/assets/bg_end_panel.png') center/cover no-repeat, rgba(16, 7, 2, 0.94);
+    border: 4px solid #d4a64a;
+    box-shadow: 0 16px 36px rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .board-msg-title {
+    font-size: clamp(18px, 2.8vh, 24px); font-weight: 900; color: #fff;
+    text-transform: uppercase; line-height: 1.25; text-shadow: 0 2px 6px rgba(0,0,0,0.85);
   }
 
-  /* Domino Tile Sprite (tiles.png = 504x690, 6 cols x 5 rows, each 84x138) */
+  /* EXACT "< SELECT SIDE TO ATTACH >" PANEL (IMAGE 13) */
+  #sideSelectOverlay {
+    position: absolute; inset: 0; z-index: 34;
+    display: none; align-items: center; justify-content: center;
+  }
+  #sideSelectOverlay.show { display: flex; }
+  .side-select-box {
+    width: min(82%, 270px); padding: 14px 10px;
+    background: rgba(12, 6, 3, 0.82);
+    border: 2.5px solid #d4a64a; border-radius: 6px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.75);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .side-arrow-btn {
+    width: 44px; height: 48px; border: 0; background-color: transparent;
+    background-size: contain; background-repeat: no-repeat; background-position: center;
+    cursor: pointer; transition: transform .12s;
+  }
+  .side-arrow-btn:hover { transform: scale(1.15); }
+  .side-select-text {
+    font-size: 14px; font-weight: 900; color: #fff; text-align: center; line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  /* ===== DOMINO TILE SPRITE ===== */
   .dom-tile {
-    --tw: clamp(28px, 4.4vh, 42px);
+    --tw: clamp(26px, 4.2vh, 40px);
     --th: calc(var(--tw) * 1.6428);
     width: var(--tw); height: var(--th);
     background-image: url('/games/domino/assets/tiles.png');
@@ -163,38 +212,19 @@
   }
   .dom-tile.playable {
     cursor: pointer;
-    filter: drop-shadow(0 0 6px #facc15);
     outline: 2.5px solid #facc15;
     border-radius: 4px;
-    background-color: rgba(250, 204, 21, 0.15);
+    filter: drop-shadow(0 0 6px #facc15);
   }
   .dom-tile.playable:hover { transform: translateY(-6px) scale(1.06); z-index: 10; }
   .dom-tile.hinted {
-    outline: 3.5px solid #22c55e;
+    outline: 3.5px solid #4ade80;
     filter: drop-shadow(0 0 12px #4ade80);
     transform: translateY(-8px) scale(1.08);
   }
+  .board-tile { position: absolute; transform-origin: center center; }
 
-  /* Placed Board Tiles */
-  .board-tile {
-    position: absolute;
-    transform-origin: center center;
-  }
-
-  /* End Selection Glow Buttons (When a tile fits BOTH ends of the chain) */
-  .end-pick-btn {
-    position: absolute; z-index: 28; width: 42px; height: 42px;
-    border-radius: 50%; border: 3px solid #fde047;
-    background: rgba(234, 179, 8, 0.9); color: #1c0f04;
-    font-weight: 900; font-size: 18px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 0 16px #fde047;
-    animation: pulseEnd 0.8s ease-in-out infinite;
-  }
-  @keyframes pulseEnd { 0%,100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.16); } }
-
-  /* ===== 4 PLAYER TRAYS ON PARCHMENT FRAME ===== */
+  /* ===== 4 PARCHMENT PLAYER TRAYS ===== */
   .tray {
     position: absolute; display: flex; align-items: center; justify-content: center;
     background: rgba(139, 98, 42, 0.12);
@@ -205,76 +235,52 @@
   }
   .tray.active {
     border-color: #d97706;
-    box-shadow: inset 0 0 14px rgba(245, 158, 11, 0.45), 0 0 10px rgba(245, 158, 11, 0.5);
+    box-shadow: inset 0 0 14px rgba(245, 158, 11, 0.4), 0 0 8px rgba(245, 158, 11, 0.45);
   }
   .tray-label {
-    font-size: clamp(10px, 1.5vh, 13px); line-height: 1.2; text-align: center;
-    color: rgba(74, 46, 18, 0.65); padding: 0 6px; white-space: nowrap;
+    font-size: clamp(10px, 1.45vh, 13px); line-height: 1.2; text-align: center;
+    color: rgba(74, 46, 18, 0.52); padding: 0 5px; white-space: nowrap;
   }
-  .tray.active .tray-label { color: #2a1404; }
+  .tray.active .tray-label { color: #241002; }
+
+  /* Engraved Lock -> Solid 3D Golden Padlock when LOCKED (EXACT Images 6, 7, 12, 14!) */
   .lock-ico {
-    width: clamp(18px, 3vh, 26px); height: clamp(22px, 3.6vh, 32px);
+    width: clamp(20px, 3.2vh, 28px); height: clamp(24px, 3.8vh, 34px);
     background: url('/games/domino/assets/lock.png') center/contain no-repeat;
-    opacity: 0.32; flex-shrink: 0; margin: 0 4px;
+    opacity: 0.22; filter: grayscale(1) sepia(0.5);
+    flex-shrink: 0; margin: 0 4px; transition: all .2s ease;
   }
-  .lock-ico.locked { opacity: 1; filter: drop-shadow(0 0 6px #dc2626); }
-
-  /* Bottom Tray: PLAYER 1 */
-  #trayBottom {
-    left: 13.5%; right: 13.5%; bottom: 1.6%; height: 10.6%;
-    gap: 4px; padding: 2px 6px; justify-content: space-between;
-  }
-  #handBottom {
-    display: flex; align-items: center; justify-content: center; gap: 3px;
-    flex: 1; overflow: visible;
+  .lock-ico.locked {
+    opacity: 1; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.55));
+    transform: scale(1.12);
   }
 
-  /* Top Tray: PLAYER 2 */
-  #trayTop {
-    left: 13.5%; right: 13.5%; top: 8.6%; height: 10.4%;
-    gap: 4px; padding: 2px 6px; justify-content: space-between;
-  }
+  #trayBottom { left: 13.5%; right: 13.5%; bottom: 1.6%; height: 10.6%; gap: 4px; padding: 2px 6px; justify-content: space-between; }
+  #handBottom { display: flex; align-items: center; justify-content: center; gap: 3px; flex: 1; }
+
+  #trayTop { left: 13.5%; right: 13.5%; top: 8.6%; height: 10.4%; gap: 4px; padding: 2px 6px; justify-content: space-between; }
   #handTop { display: flex; align-items: center; justify-content: center; gap: 3px; flex: 1; }
   #handTop .dom-tile { --tw: clamp(22px, 3.5vh, 34px); --th: calc(var(--tw) * 1.6428); }
 
-  /* Right Tray: PLAYER 3 (3P/4P) */
-  #trayRight {
-    right: 1.4%; top: 20.5%; bottom: 13.5%; width: 10.8%;
-    flex-direction: column; justify-content: space-between; padding: 8px 2px;
-    display: none;
-  }
+  #trayRight { right: 1.4%; top: 20.5%; bottom: 13.5%; width: 10.8%; flex-direction: column; justify-content: space-between; padding: 8px 2px; display: none; }
   #trayRight.show { display: flex; }
   #handRight { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  #handRight .dom-tile { --tw: clamp(18px, 2.8vh, 26px); --th: calc(var(--tw) * 1.6428); transform: rotate(90deg); margin: -5px 0; }
+  #handRight .dom-tile { --tw: clamp(18px, 2.7vh, 26px); --th: calc(var(--tw) * 1.6428); transform: rotate(90deg); margin: -5px 0; }
   #trayRight .tray-label { writing-mode: vertical-rl; transform: rotate(180deg); }
 
-  /* Left Tray: PLAYER 4 (4P) */
-  #trayLeft {
-    left: 1.4%; top: 20.5%; bottom: 13.5%; width: 10.8%;
-    flex-direction: column; justify-content: space-between; padding: 8px 2px;
-    display: none;
-  }
+  #trayLeft { left: 1.4%; top: 20.5%; bottom: 13.5%; width: 10.8%; flex-direction: column; justify-content: space-between; padding: 8px 2px; display: none; }
   #trayLeft.show { display: flex; }
   #handLeft { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  #handLeft .dom-tile { --tw: clamp(18px, 2.8vh, 26px); --th: calc(var(--tw) * 1.6428); transform: rotate(90deg); margin: -5px 0; }
+  #handLeft .dom-tile { --tw: clamp(18px, 2.7vh, 26px); --th: calc(var(--tw) * 1.6428); transform: rotate(90deg); margin: -5px 0; }
   #trayLeft .tray-label { writing-mode: vertical-rl; }
 
-  /* Toast Banner */
-  #toast {
-    position: absolute; left: 50%; top: 23%; transform: translateX(-50%);
-    background: rgba(24, 10, 3, 0.92); border: 2px solid #facc15; border-radius: 16px;
-    padding: 6px 16px; font-size: 13px; font-weight: 900; color: #fde68a;
-    z-index: 40; pointer-events: none; opacity: 0; transition: opacity .22s; white-space: nowrap;
-  }
-  #toast.show { opacity: 1; }
-
-  /* Modals */
+  /* ===== MATCH OVER & GAME SUMMARY MODALS (EXACT IMAGES 8, 9, 15) ===== */
   .modal-bg {
     position: fixed; inset: 0; background: rgba(10, 4, 1, 0.78);
     z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px;
   }
   .modal-bg.open { display: flex; }
-  .modal-btn-row { display: flex; justify-content: center; gap: 22px; margin-top: 18px; }
+  .modal-btn-row { display: flex; justify-content: center; gap: 22px; margin-top: 22px; }
   .wood-sq-btn {
     width: 64px; height: 64px; border: 0; background-color: transparent;
     background-size: contain; background-repeat: no-repeat; background-position: center;
@@ -287,9 +293,7 @@
 <div id="stage">
   <!-- TOP TOOLBAR -->
   <div class="top-bar">
-    <div>
-      <button class="ico ico-credits" id="btnInfo" title="Credits / Info"></button>
-    </div>
+    <div><button class="ico ico-credits" id="btnInfo" title="Info"></button></div>
     <div class="top-right">
       <button class="ico ico-hint" id="btnHint" style="display:none;" title="Hint"></button>
       <button class="ico ico-restart" id="btnRestart" style="display:none;" title="Restart"></button>
@@ -298,24 +302,24 @@
     </div>
   </div>
 
-  <!-- SCREEN 1: TITLE MENU (EXACT SCREENSHOT 1) -->
+  <!-- SCREEN 1: TITLE MENU -->
   <div class="screen active" id="screenMenu">
     <button class="btn-play-wood" id="btnPlay" title="Play"></button>
   </div>
 
-  <!-- SCREEN 2: SELECT PLAYERS (EXACT SCREENSHOT 2) -->
+  <!-- SCREEN 2: SELECT PLAYERS -->
   <div class="screen dark-veil" id="screenPlayers">
     <div class="wood-panel">
       <div class="panel-title">SELECT PLAYERS</div>
       <div class="players-row">
-        <button class="btn-p-wood btn-p2" onclick="choosePlayers(2)" title="2 Players"></button>
-        <button class="btn-p-wood btn-p3" onclick="choosePlayers(3)" title="3 Players"></button>
-        <button class="btn-p-wood btn-p4" onclick="choosePlayers(4)" title="4 Players"></button>
+        <button class="btn-p-wood btn-p2" onclick="choosePlayers(2)"></button>
+        <button class="btn-p-wood btn-p3" onclick="choosePlayers(3)"></button>
+        <button class="btn-p-wood btn-p4" onclick="choosePlayers(4)"></button>
       </div>
     </div>
   </div>
 
-  <!-- SCREEN 3: SELECT YOUR GOAL (EXACT SCREENSHOT 3) -->
+  <!-- SCREEN 3: SELECT YOUR GOAL -->
   <div class="screen dark-veil" id="screenGoal">
     <div class="wood-panel">
       <div class="panel-title">SELECT YOUR GOAL</div>
@@ -327,68 +331,85 @@
     </div>
   </div>
 
-  <!-- SCREEN 4: HOW TO PLAY (EXACT SCREENSHOT 4) -->
-  <div class="screen dark-veil" id="screenHow" onclick="beginDealing()">
+  <!-- SCREEN 4: HOW TO PLAY -->
+  <div class="screen dark-veil" id="screenHow" onclick="beginMatch()">
     <div class="wood-panel" style="cursor:pointer;">
       <div class="panel-title">HOW TO PLAY</div>
       <div class="how-copy">MATCH TILES WITH THE SAME<br>NUMBER OF DOTS</div>
       <div class="how-copy">PLAY ALL YOUR TILES BEFORE<br>THE OTHERS, WITH THE LEAST<br>POSSIBLE MOVES</div>
       <div class="how-copy" id="howGoalCopy">THE FIRST PLAYER THAT<br>REACHES 100 POINTS WINS THE<br>GAME</div>
-      <div style="font-size:12px;color:#fde68a;margin-top:14px;font-weight:800;">TAP TO START</div>
     </div>
   </div>
 
   <!-- SCREEN 5-7: GAMEPLAY BOARD -->
   <div id="screenGame">
-    <!-- Top Tray (PLAYER 2) -->
     <div class="tray" id="trayTop">
       <div class="lock-ico" id="lockTop"></div>
       <div id="handTop"></div>
       <div class="tray-label" id="labelTop">PLAYER 2<br>0 PTS</div>
     </div>
-
-    <!-- Left Tray (PLAYER 4 in 4P) -->
     <div class="tray" id="trayLeft">
       <div class="tray-label" id="labelLeft">PLAYER 4<br>0 PTS</div>
       <div id="handLeft"></div>
       <div class="lock-ico" id="lockLeft"></div>
     </div>
-
-    <!-- Right Tray (PLAYER 3 in 3P/4P) -->
     <div class="tray" id="trayRight">
       <div class="lock-ico" id="lockRight"></div>
       <div id="handRight"></div>
       <div class="tray-label" id="labelRight">PLAYER 3<br>0 PTS</div>
     </div>
 
-    <!-- Center Mahogany Board -->
     <div id="boardWrap">
       <div id="boardChain"></div>
+
+      <!-- WOODEN DRAWER + SLIDING LID + ONE-BY-ONE DEALING (EXACT IMAGES 1, 2, 10) -->
       <div id="dealOverlay">
-        <img class="deal-box-img" src="/games/domino/assets/box.png" alt="Domino Box">
-        <button class="btn-fast-deal" onclick="finishDealingNow()" title="Skip Dealing"></button>
+        <div class="drawer-stage">
+          <div class="drawer-box" id="drawerBox">
+            <div class="drawer-slot"></div><div class="drawer-slot"></div><div class="drawer-slot"></div>
+            <div class="drawer-slot"></div><div class="drawer-slot"></div><div class="drawer-slot"></div>
+            <div class="drawer-slot"></div>
+          </div>
+          <div class="drawer-cover" id="drawerCover"></div>
+        </div>
+        <button class="btn-fast-deal" onclick="skipDealing()" title="Fast Deal"></button>
+      </div>
+
+      <!-- CENTER BOARD POPUP: PLAYER X LOCKED! / PLAYER X DOMINO! (EXACT IMAGES 6, 7, 12, 14) -->
+      <div id="boardPopup">
+        <div class="board-msg-box">
+          <div class="board-msg-title" id="boardPopupTitle">PLAYER 2<br>LOCKED!</div>
+          <button class="btn-fast-deal" id="boardPopupBtn" title="Continue"></button>
+        </div>
+      </div>
+
+      <!-- EXACT "< SELECT SIDE TO ATTACH >" OVERLAY (IMAGE 13) -->
+      <div id="sideSelectOverlay">
+        <div class="side-select-box">
+          <button class="side-arrow-btn" style="background-image:url('/games/domino/assets/arrow_left.png');" onclick="confirmSide('left')"></button>
+          <div class="side-select-text">SELECT SIDE<br>TO ATTACH</div>
+          <button class="side-arrow-btn" style="background-image:url('/games/domino/assets/arrow_right.png');" onclick="confirmSide('right')"></button>
+        </div>
       </div>
     </div>
 
-    <!-- Bottom Tray (PLAYER 1) -->
     <div class="tray active" id="trayBottom">
       <div class="tray-label" id="labelBottom">PLAYER 1<br>0 PTS</div>
       <div id="handBottom"></div>
       <div class="lock-ico" id="lockBottom"></div>
     </div>
-
-    <div id="toast"></div>
   </div>
 </div>
 
-<!-- EXIT / ROUND / MATCH RESULT MODAL -->
+<!-- MATCH OVER! / GAME SUMMARY MODAL (EXACT IMAGES 8, 9, 15) -->
 <div class="modal-bg" id="resultModal">
   <div class="wood-panel">
-    <div class="panel-title" id="resTitle">ROUND OVER</div>
-    <div id="resBody" style="font-size:15px;font-weight:800;color:#fde68a;line-height:1.6;"></div>
+    <div class="panel-title" id="resTitle">MATCH OVER!</div>
+    <div id="resBody" style="font-size:17px;font-weight:900;color:#fff;line-height:1.7;"></div>
     <div class="modal-btn-row">
-      <button class="wood-sq-btn" style="background-image:url('/games/domino/assets/but_restart.png');" onclick="onResultNext()"></button>
-      <button class="wood-sq-btn" style="background-image:url('/games/domino/assets/but_home.png');" onclick="closeModal('resultModal'); goHome();"></button>
+      <button class="wood-sq-btn" style="background-image:url('/games/domino/assets/but_home.png');" onclick="closeModal('resultModal'); goHome();" title="Home"></button>
+      <button class="wood-sq-btn" style="background-image:url('/games/domino/assets/but_check.png');" onclick="toggleSummaryView()" title="Game Summary"></button>
+      <button class="wood-sq-btn" style="background-image:url('/games/domino/assets/but_continue.png');" onclick="onResultContinue()" title="Continue"></button>
     </div>
   </div>
 </div>
@@ -407,7 +428,6 @@
 <script>
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-// Exact 6x5 sprite map of tiles.png (504x690 -> 84x138 per cell)
 const TILE_GRID = [
   [[0,0],[1,2],[2,3],[2,4],[1,5],[5,5]],
   [[3,6],[0,1],[2,2],[3,3],[3,4],[2,5]],
@@ -415,101 +435,85 @@ const TILE_GRID = [
   [[3,5],[1,6],[5,6],[0,2],[1,3],[1,4]],
   [[0,5],[4,5],[2,6],[6,6],null, null]
 ];
-
 const TILE_POS = {};
-TILE_GRID.forEach((row, r) => row.forEach((pair, c) => {
-  if (pair) TILE_POS[`${pair[0]}-${pair[1]}`] = { c, r };
-}));
+TILE_GRID.forEach((row, r) => row.forEach((pair, c) => { if (pair) TILE_POS[`${pair[0]}-${pair[1]}`] = { c, r }; }));
 
 function setTileSprite(el, a, b, faceDown = false) {
-  let c = 4, r = 4; // tile back
+  let c = 4, r = 4;
   if (!faceDown) {
-    const lo = Math.min(a, b), hi = Math.max(a, b);
-    const pos = TILE_POS[`${lo}-${hi}`];
+    const pos = TILE_POS[`${Math.min(a,b)}-${Math.max(a,b)}`];
     if (pos) { c = pos.c; r = pos.r; }
   }
   el.style.backgroundPosition = `${(c / 5) * 100}% ${(r / 4) * 100}%`;
 }
 
-// ===== WEB AUDIO WOODEN CLACK =====
 let audioCtx = null, soundOn = true;
 function ensureAudio() {
-  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
+  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 }
 function playWoodClack(pitch = 420) {
   if (!soundOn) return;
   ensureAudio(); if (!audioCtx) return;
   const t = audioCtx.currentTime;
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(pitch + Math.random() * 90, t);
+  o.type = 'triangle'; o.frequency.setValueAtTime(pitch + Math.random() * 80, t);
   o.frequency.exponentialRampToValueAtTime(120, t + 0.045);
   g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-  o.connect(g).connect(audioCtx.destination);
-  o.start(t); o.stop(t + 0.06);
+  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.06);
 }
 
 // ===== GAME STATE =====
 let playerCount = 2, goalPoints = {{ (int) ($gameConfig->default_goal ?? 100) }};
-let players = []; // [{ name, hand:[], score:0, isHuman:bool, locked:false }]
-let chain = [];   // [{ a, b, x, y, rot }] — leftEnd = chain[0].leftVal, rightEnd = chain[last].rightVal
+let bestScore = parseInt(localStorage.getItem('domino_best_score') || '0', 10) || 0;
+let players = [], fullDealHands = [], chain = [];
 let leftVal = null, rightVal = null;
 let currentTurn = 0, consecutivePasses = 0, roundNum = 1, matchOver = false, busy = false;
-let matchCode = null, dealTimer = null, pendingChoiceTileIdx = null;
+let revealAllHands = false, matchCode = null, dealInterval = null;
+let pendingSideTileIdx = null, lastWinnerIdx = 0, lastGainedPts = 0, showingSummary = false;
 
 function showScreen(id) {
-  ['screenMenu','screenPlayers','screenGoal','screenHow','screenGame'].forEach(s => {
-    document.getElementById(s).classList.toggle('active', s === id);
-  });
+  ['screenMenu','screenPlayers','screenGoal','screenHow','screenGame'].forEach(s => document.getElementById(s).classList.toggle('active', s === id));
   const inGame = id === 'screenGame';
   document.getElementById('btnInfo').style.display = id === 'screenMenu' ? 'block' : 'none';
   document.getElementById('btnHint').style.display = inGame ? 'block' : 'none';
   document.getElementById('btnRestart').style.display = inGame ? 'block' : 'none';
   document.getElementById('btnExit').style.display = inGame ? 'block' : 'none';
 }
-
-function goHome() {
-  clearTimeout(dealTimer); busy = false;
-  showScreen('screenMenu');
-}
+function goHome() { clearInterval(dealInterval); busy = false; hideBoardPopups(); showScreen('screenMenu'); }
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function hideBoardPopups() {
+  document.getElementById('boardPopup').classList.remove('show');
+  document.getElementById('sideSelectOverlay').classList.remove('show');
+}
 
 document.getElementById('btnPlay').onclick = () => { ensureAudio(); playWoodClack(520); showScreen('screenPlayers'); };
 document.getElementById('btnAudio').onclick = function() { soundOn = !soundOn; this.classList.toggle('muted', !soundOn); };
 document.getElementById('btnExit').onclick = () => openModal('exitModal');
-document.getElementById('btnRestart').onclick = () => { roundNum = 1; players.forEach(p => p.score = 0); beginDealing(); };
+document.getElementById('btnRestart').onclick = () => { roundNum = 1; players.forEach(p => p.score = 0); startRound(); };
 document.getElementById('btnInfo').onclick = () => {
+  showingSummary = true;
   document.getElementById('resTitle').textContent = 'DOMINO BLOCK';
-  document.getElementById('resBody').innerHTML = 'Match tiles with the same dots.<br>Block opponents &amp; reach your goal score!';
+  document.getElementById('resBody').innerHTML = `MATCH TILES WITH THE SAME DOTS.<br>YOUR BEST SCORE: ${bestScore} PTS`;
   openModal('resultModal');
 };
 document.getElementById('btnHint').onclick = () => {
   if (currentTurn !== 0 || busy) return;
   const playable = getPlayableIndices(0);
   if (!playable.length) return;
-  // Pick highest pip value tile
   playable.sort((i, j) => (players[0].hand[j].a + players[0].hand[j].b) - (players[0].hand[i].a + players[0].hand[i].b));
   const el = document.querySelector(`#handBottom .dom-tile[data-idx="${playable[0]}"]`);
   if (el) { el.classList.add('hinted'); playWoodClack(640); }
 };
 
-function choosePlayers(cnt) {
-  playWoodClack(520);
-  playerCount = cnt;
-  showScreen('screenGoal');
-}
-
+function choosePlayers(cnt) { playWoodClack(520); playerCount = cnt; showScreen('screenGoal'); }
 function chooseGoal(pts) {
-  playWoodClack(520);
-  goalPoints = pts;
+  playWoodClack(520); goalPoints = pts;
   document.getElementById('howGoalCopy').innerHTML = `THE FIRST PLAYER THAT<br>REACHES ${pts} POINTS WINS THE<br>GAME`;
   showScreen('screenHow');
 }
 
-async function beginDealing() {
+async function beginMatch() {
   playWoodClack(480);
   roundNum = 1; matchOver = false;
   players = [];
@@ -517,7 +521,7 @@ async function beginDealing() {
     players.push({ name: `PLAYER ${i + 1}`, hand: [], score: 0, isHuman: i === 0, locked: false });
   }
   showScreen('screenGame');
-  startRound(true);
+  startRound();
 
   try {
     const res = await fetch('/api/domino/matches', {
@@ -530,7 +534,7 @@ async function beginDealing() {
   } catch (_) {}
 }
 
-function buildAllTiles() {
+function buildDeck() {
   const all = [];
   for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) all.push({ a, b });
   for (let i = all.length - 1; i > 0; i--) {
@@ -540,17 +544,67 @@ function buildAllTiles() {
   return all;
 }
 
-function startRound(showDealAnim = false) {
-  const all = buildAllTiles();
+// ===== EXACT WOODEN DRAWER LID OPENING + ONE-BY-ONE DEALING (IMAGES 1, 2, 10) =====
+function startRound() {
+  clearInterval(dealInterval);
+  hideBoardPopups();
+  const all = buildDeck();
   chain = []; leftVal = null; rightVal = null;
-  consecutivePasses = 0; pendingChoiceTileIdx = null; busy = true;
+  consecutivePasses = 0; pendingSideTileIdx = null; revealAllHands = false; busy = true;
 
+  fullDealHands = [];
   for (let p = 0; p < playerCount; p++) {
-    players[p].hand = all.splice(0, 7);
+    fullDealHands.push(all.splice(0, 7));
+    players[p].hand = [];
     players[p].locked = false;
   }
 
-  // Player with highest double (or highest pip tile) goes first
+  // Show closed wooden drawer -> slide cover open -> deal 1 tile at a time to each player!
+  const overlay = document.getElementById('dealOverlay');
+  const cover = document.getElementById('drawerCover');
+  const slots = document.querySelectorAll('#drawerBox .drawer-slot');
+  slots.forEach(s => s.classList.remove('empty'));
+  cover.classList.remove('open');
+  overlay.classList.add('show');
+  renderAll();
+
+  setTimeout(() => {
+    cover.classList.add('open');
+    playWoodClack(320);
+  }, 150);
+
+  let dealStep = 0;
+  const totalDeals = playerCount * 7;
+  setTimeout(() => {
+    dealInterval = setInterval(() => {
+      if (dealStep >= totalDeals) {
+        finishDealing();
+        return;
+      }
+      const pIdx = dealStep % playerCount;
+      const tIdx = Math.floor(dealStep / playerCount);
+      players[pIdx].hand.push(fullDealHands[pIdx][tIdx]);
+      if (pIdx === playerCount - 1 && slots[tIdx]) slots[tIdx].classList.add('empty');
+      playWoodClack(480 + tIdx * 20);
+      renderAll();
+      dealStep++;
+    }, 115);
+  }, 650);
+}
+
+function skipDealing() {
+  clearInterval(dealInterval);
+  for (let p = 0; p < playerCount; p++) {
+    players[p].hand = fullDealHands[p].slice();
+  }
+  finishDealing();
+}
+
+function finishDealing() {
+  clearInterval(dealInterval);
+  document.getElementById('dealOverlay').classList.remove('show');
+
+  // Highest double (or highest pip tile) starts
   let starter = 0, bestScore = -1;
   players.forEach((pl, pi) => {
     pl.hand.forEach(t => {
@@ -559,31 +613,12 @@ function startRound(showDealAnim = false) {
     });
   });
   currentTurn = starter;
-
-  renderAll();
-  if (showDealAnim) {
-    document.getElementById('dealOverlay').classList.add('show');
-    dealTimer = setTimeout(finishDealingNow, 1200);
-  } else {
-    finishDealingNow();
-  }
-}
-
-function finishDealingNow() {
-  clearTimeout(dealTimer);
-  document.getElementById('dealOverlay').classList.remove('show');
   busy = false;
   renderAll();
   if (!players[currentTurn].isHuman) {
     busy = true;
-    setTimeout(runAiTurn, 750);
+    setTimeout(runAiTurn, 700);
   }
-}
-
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800);
 }
 
 function canPlayTileOn(tile, end) {
@@ -591,7 +626,6 @@ function canPlayTileOn(tile, end) {
   const target = end === 'left' ? leftVal : rightVal;
   return tile.a === target || tile.b === target;
 }
-
 function getPlayableIndices(pIdx) {
   const res = [];
   players[pIdx].hand.forEach((t, i) => {
@@ -600,7 +634,17 @@ function getPlayableIndices(pIdx) {
   return res;
 }
 
-// ===== CHAIN PLACEMENT & SNAKE LAYOUT ENGINE =====
+function showBoardPopup(htmlTitle, onContinue) {
+  document.getElementById('boardPopupTitle').innerHTML = htmlTitle;
+  const btn = document.getElementById('boardPopupBtn');
+  btn.onclick = () => {
+    playWoodClack(500);
+    document.getElementById('boardPopup').classList.remove('show');
+    onContinue();
+  };
+  document.getElementById('boardPopup').classList.add('show');
+}
+
 function placeTile(pIdx, tileIdx, side) {
   const pl = players[pIdx];
   const [tile] = pl.hand.splice(tileIdx, 1);
@@ -625,8 +669,12 @@ function placeTile(pIdx, tileIdx, side) {
 
   renderAll();
 
+  // EXACT Image 14: "PLAYER X DOMINO!" + flip all opponent tiles face-up!
   if (pl.hand.length === 0) {
-    setTimeout(() => endRound(pIdx, false), 550);
+    busy = true;
+    revealAllHands = true;
+    renderAll();
+    showBoardPopup(`${pl.name}<br>DOMINO!`, () => endRound(pIdx, false));
     return;
   }
 
@@ -635,37 +683,39 @@ function placeTile(pIdx, tileIdx, side) {
 
 function nextTurn() {
   currentTurn = (currentTurn + 1) % playerCount;
-  pendingChoiceTileIdx = null;
+  pendingSideTileIdx = null;
   busy = false;
   renderAll();
 
   const playable = getPlayableIndices(currentTurn);
   if (playable.length === 0) {
+    // EXACT Images 6, 7, 12: Turn padlock gold & show "PLAYER X LOCKED!" popup with >> button!
     players[currentTurn].locked = true;
     consecutivePasses++;
-    toast(`${players[currentTurn].name} PASSES!`);
+    busy = true;
+
+    const allBlocked = consecutivePasses >= playerCount;
+    if (allBlocked) revealAllHands = true;
     renderAll();
 
-    if (consecutivePasses >= playerCount) {
-      // Blocked game: lowest pip sum wins!
-      let winIdx = 0, minPips = 9999;
-      players.forEach((p, idx) => {
-        const sum = p.hand.reduce((s, t) => s + t.a + t.b, 0);
-        if (sum < minPips) { minPips = sum; winIdx = idx; }
-      });
-      busy = true;
-      setTimeout(() => endRound(winIdx, true), 900);
-      return;
-    }
-
-    busy = true;
-    setTimeout(nextTurn, 900);
+    showBoardPopup(`${players[currentTurn].name}<br>LOCKED!`, () => {
+      if (allBlocked) {
+        let winIdx = 0, minPips = 9999;
+        players.forEach((p, idx) => {
+          const sum = p.hand.reduce((s, t) => s + t.a + t.b, 0);
+          if (sum < minPips) { minPips = sum; winIdx = idx; }
+        });
+        endRound(winIdx, true);
+      } else {
+        nextTurn();
+      }
+    });
     return;
   }
 
   if (!players[currentTurn].isHuman) {
     busy = true;
-    setTimeout(runAiTurn, 750);
+    setTimeout(runAiTurn, 720);
   }
 }
 
@@ -681,16 +731,23 @@ function onHumanTileClick(tileIdx) {
   } else if (canR && !canL) {
     placeTile(0, tileIdx, 'right');
   } else {
-    // Fits BOTH ends -> show glowing Left / Right end markers on board!
-    pendingChoiceTileIdx = tileIdx;
-    renderBoardChain();
+    // EXACT Image 13: "< SELECT SIDE TO ATTACH >"
+    pendingSideTileIdx = tileIdx;
+    document.getElementById('sideSelectOverlay').classList.add('show');
   }
+}
+
+function confirmSide(side) {
+  document.getElementById('sideSelectOverlay').classList.remove('show');
+  if (pendingSideTileIdx === null) return;
+  const idx = pendingSideTileIdx;
+  pendingSideTileIdx = null;
+  placeTile(0, idx, side);
 }
 
 function runAiTurn() {
   const playable = getPlayableIndices(currentTurn);
   if (!playable.length) { nextTurn(); return; }
-  // Play highest pip value tile
   playable.sort((i, j) => (players[currentTurn].hand[j].a + players[currentTurn].hand[j].b) - (players[currentTurn].hand[i].a + players[currentTurn].hand[i].b));
   const idx = playable[0];
   const tile = players[currentTurn].hand[idx];
@@ -698,43 +755,64 @@ function runAiTurn() {
   placeTile(currentTurn, idx, side);
 }
 
+// ===== EXACT MATCH OVER! & GAME SUMMARY (IMAGES 8, 9, 15) =====
 function endRound(winnerIdx, blocked) {
   busy = true;
   let gained = 0;
   players.forEach((p, idx) => {
-    if (idx !== winnerIdx) {
-      gained += p.hand.reduce((s, t) => s + t.a + t.b, 0);
-    }
+    if (idx !== winnerIdx) gained += p.hand.reduce((s, t) => s + t.a + t.b, 0);
   });
   players[winnerIdx].score += gained;
+  if (players[0].score > bestScore) {
+    bestScore = players[0].score;
+    localStorage.setItem('domino_best_score', String(bestScore));
+  }
+  lastWinnerIdx = winnerIdx;
+  lastGainedPts = gained;
+  matchOver = players[winnerIdx].score >= goalPoints;
+  showingSummary = false;
   renderAll();
-
-  const w = players[winnerIdx];
-  matchOver = w.score >= goalPoints;
-  document.getElementById('resTitle').textContent = matchOver ? `🏆 ${w.name} WINS!` : (blocked ? `BLOCKED! ${w.name} WINS ROUND` : `${w.name} WINS ROUND ${roundNum}`);
-  document.getElementById('resBody').innerHTML = `+${gained} PTS<br><br>` + players.map(x => `${x.name}: ${x.score} / ${goalPoints} PTS`).join('<br>');
+  renderResultModal();
   openModal('resultModal');
 
   if (matchOver && matchCode) {
     fetch(`/api/domino/matches/${matchCode}/finish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
-      body: JSON.stringify({ winner_name: w.name, winner_slot: winnerIdx + 1, final_score: w.score, rounds_played: roundNum })
+      body: JSON.stringify({
+        winner_name: players[winnerIdx].name,
+        winner_slot: winnerIdx + 1,
+        final_score: players[winnerIdx].score,
+        rounds_played: roundNum
+      })
     }).catch(() => {});
   }
 }
 
-function onResultNext() {
-  closeModal('resultModal');
-  if (matchOver) {
-    beginDealing();
+function renderResultModal() {
+  const w = players[lastWinnerIdx];
+  if (!showingSummary) {
+    document.getElementById('resTitle').textContent = 'MATCH OVER!';
+    document.getElementById('resBody').innerHTML = `${w.name} WINS<br>MATCH SCORE ${lastGainedPts} PTS`;
   } else {
-    roundNum++;
-    startRound(false);
+    document.getElementById('resTitle').textContent = 'GAME SUMMARY';
+    const lines = players.map((p, i) => `<div style="color:${i === lastWinnerIdx ? '#fde047' : '#fff'};">${p.name}: ${p.score} PTS</div>`).join('');
+    document.getElementById('resBody').innerHTML = `${lines}<div style="margin-top:16px;font-size:15px;">YOUR BEST SCORE: ${bestScore} PTS</div>`;
   }
 }
+function toggleSummaryView() {
+  playWoodClack(500);
+  showingSummary = !showingSummary;
+  renderResultModal();
+}
+function onResultContinue() {
+  playWoodClack(500);
+  closeModal('resultModal');
+  if (matchOver) { beginMatch(); }
+  else { roundNum++; startRound(); }
+}
 
-// ===== RENDER BOARD CHAIN (AUTO-FITS & SNAKES INSIDE MAHOGANY BOARD) =====
+// ===== TRUE 90-DEGREE SNAKING DOMINO CHAIN ENGINE (EXACT IMAGES 12, 13, 14!) =====
 function renderBoardChain() {
   const wrap = document.getElementById('boardWrap');
   const container = document.getElementById('boardChain');
@@ -742,60 +820,89 @@ function renderBoardChain() {
   if (chain.length === 0) return;
 
   const bw = wrap.clientWidth, bh = wrap.clientHeight;
-  const tw = Math.max(22, Math.min(bw * 0.085, 34));
+  const tw = Math.max(20, Math.min(bw * 0.068, bh * 0.068, 28));
   const th = tw * 1.6428;
+  const padX = tw * 1.25, padY = tw * 1.25;
 
-  // Lay out chain linearly then auto-scale/center to fit mahogany board cleanly
-  const coords = [];
-  let cursorX = 0;
-  chain.forEach((item, idx) => {
-    const isDouble = item.a === item.b;
-    const w = isDouble ? tw : th;
-    const cx = cursorX + w * 0.5;
-    // Determine sprite rotation so displayLeft is on left and displayRight is on right
-    // In tiles.png, top half is lo = min(a,b), bottom half is hi = max(a,b)
+  // Build placements expanding outward from the anchor tile (middle of chain)
+  // Left branch goes LEFT -> turns UP near left edge -> turns RIGHT near top edge!
+  // Right branch goes RIGHT -> turns DOWN near right edge -> turns LEFT near bottom edge!
+  const mid = Math.floor(chain.length / 2);
+  const placed = [];
+
+  function placeSegment(item, x, y, dir, isDouble) {
+    // dir: 'R' (+x), 'L' (-x), 'U' (-y), 'D' (+y)
+    // sprite default vertical: top = lo = min(a,b), bottom = hi = max(a,b)
+    // displayLeft = incoming/leading end (left when going R/L), displayRight = trailing end
+    const lo = Math.min(item.a, item.b);
     let rot = 0;
-    if (!isDouble) {
-      const lo = Math.min(item.a, item.b);
-      // If displayLeft === lo -> rotate -90deg (top->left); else +90deg (bottom->left)
-      rot = (item.displayLeft === lo) ? -90 : 90;
+    if (dir === 'R' || dir === 'L') {
+      if (isDouble) rot = 0;
+      else rot = (item.displayLeft === lo) ? -90 : 90;
+    } else if (dir === 'U') {
+      if (isDouble) rot = 90;
+      else rot = (item.displayLeft === lo) ? 0 : 180;
+    } else if (dir === 'D') {
+      if (isDouble) rot = 90;
+      else rot = (item.displayRight === lo) ? 180 : 0;
     }
-    coords.push({ item, cx, cy: 0, rot, w });
-    cursorX += w - 2;
-  });
+    placed.push({ item, x, y, rot });
+  }
 
-  const totalW = cursorX;
-  const scale = Math.min(1, (bw * 0.86) / Math.max(1, totalW));
-  const startX = bw * 0.5 - (totalW * scale) * 0.5;
-  const centerY = bh * 0.5;
+  // Anchor at board center
+  const cx0 = bw * 0.5, cy0 = bh * 0.5;
+  const anchor = chain[mid];
+  const anchorDouble = anchor.a === anchor.b;
+  placeSegment(anchor, cx0, cy0, 'R', anchorDouble);
 
-  coords.forEach(c => {
+  // Expand RIGHT branch (mid+1 .. end): R -> D -> L
+  let rx = cx0 + (anchorDouble ? tw * 0.5 : th * 0.5), ry = cy0, rDir = 'R';
+  for (let i = mid + 1; i < chain.length; i++) {
+    const it = chain[i], dbl = it.a === it.b;
+    const stepLen = dbl ? tw : th;
+    if (rDir === 'R' && rx + stepLen > bw - padX) {
+      rDir = 'D';
+      rx -= tw * 0.5;
+      ry += tw * 0.5;
+    } else if (rDir === 'D' && ry + stepLen > bh - padY) {
+      rDir = 'L';
+      ry -= tw * 0.5;
+      rx -= tw * 0.5;
+    }
+    if (rDir === 'R') { placeSegment(it, rx + stepLen * 0.5, ry, 'R', dbl); rx += stepLen - 1; }
+    else if (rDir === 'D') { placeSegment(it, rx, ry + stepLen * 0.5, 'D', dbl); ry += stepLen - 1; }
+    else { placeSegment(it, rx - stepLen * 0.5, ry, 'L', dbl); rx -= stepLen - 1; }
+  }
+
+  // Expand LEFT branch (mid-1 .. 0): L -> U -> R
+  let lx = cx0 - (anchorDouble ? tw * 0.5 : th * 0.5), ly = cy0, lDir = 'L';
+  for (let i = mid - 1; i >= 0; i--) {
+    const it = chain[i], dbl = it.a === it.b;
+    const stepLen = dbl ? tw : th;
+    if (lDir === 'L' && lx - stepLen < padX) {
+      lDir = 'U';
+      lx += tw * 0.5;
+      ly -= tw * 0.5;
+    } else if (lDir === 'U' && ly - stepLen < padY) {
+      lDir = 'R';
+      ly += tw * 0.5;
+      lx += tw * 0.5;
+    }
+    if (lDir === 'L') { placeSegment(it, lx - stepLen * 0.5, ly, 'L', dbl); lx -= stepLen - 1; }
+    else if (lDir === 'U') { placeSegment(it, lx, ly - stepLen * 0.5, 'U', dbl); ly -= stepLen - 1; }
+    else { placeSegment(it, lx + stepLen * 0.5, ly, 'R', dbl); lx += stepLen - 1; }
+  }
+
+  placed.forEach(p => {
     const div = document.createElement('div');
     div.className = 'dom-tile board-tile';
-    div.style.setProperty('--tw', (tw * scale) + 'px');
-    setTileSprite(div, c.item.a, c.item.b, false);
-    div.style.left = (startX + c.cx * scale - (tw * scale) * 0.5) + 'px';
-    div.style.top  = (centerY - (th * scale) * 0.5) + 'px';
-    div.style.transform = `rotate(${c.rot}deg)`;
+    div.style.setProperty('--tw', tw + 'px');
+    setTileSprite(div, p.item.a, p.item.b, false);
+    div.style.left = (p.x - tw * 0.5) + 'px';
+    div.style.top  = (p.y - th * 0.5) + 'px';
+    div.style.transform = `rotate(${p.rot}deg)`;
     container.appendChild(div);
   });
-
-  if (pendingChoiceTileIdx !== null) {
-    const first = coords[0], last = coords[coords.length - 1];
-    const btnL = document.createElement('button');
-    btnL.className = 'end-pick-btn'; btnL.textContent = '◀';
-    btnL.style.left = Math.max(26, startX + first.cx * scale - first.w * scale * 0.65) + 'px';
-    btnL.style.top  = centerY + 'px';
-    btnL.onclick = () => placeTile(0, pendingChoiceTileIdx, 'left');
-    container.appendChild(btnL);
-
-    const btnR = document.createElement('button');
-    btnR.className = 'end-pick-btn'; btnR.textContent = '▶';
-    btnR.style.left = Math.min(bw - 26, startX + last.cx * scale + last.w * scale * 0.65) + 'px';
-    btnR.style.top  = centerY + 'px';
-    btnR.onclick = () => placeTile(0, pendingChoiceTileIdx, 'right');
-    container.appendChild(btnR);
-  }
 }
 
 function renderAll() {
@@ -803,7 +910,7 @@ function renderAll() {
   const playableSet = (currentTurn === 0 && !busy) ? new Set(getPlayableIndices(0)) : new Set();
 
   // Bottom: PLAYER 1
-  document.getElementById('trayBottom').classList.toggle('active', currentTurn === 0);
+  document.getElementById('trayBottom').classList.toggle('active', currentTurn === 0 && !busy);
   document.getElementById('labelBottom').innerHTML = `${players[0].name}<br>${players[0].score} PTS`;
   document.getElementById('lockBottom').classList.toggle('locked', players[0].locked);
   const hb = document.getElementById('handBottom'); hb.innerHTML = '';
@@ -821,31 +928,31 @@ function renderAll() {
   document.getElementById('labelTop').innerHTML = `${players[1].name}<br>${players[1].score} PTS`;
   document.getElementById('lockTop').classList.toggle('locked', players[1].locked);
   const ht = document.getElementById('handTop'); ht.innerHTML = '';
-  players[1].hand.forEach(() => {
-    const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, 0, 0, true); ht.appendChild(d);
+  players[1].hand.forEach(t => {
+    const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, t.a, t.b, !revealAllHands); ht.appendChild(d);
   });
 
-  // Right: PLAYER 3 (3P/4P)
+  // Right: PLAYER 3
   const tr = document.getElementById('trayRight');
   if (playerCount >= 3) {
     tr.classList.add('show'); tr.classList.toggle('active', currentTurn === 2);
     document.getElementById('labelRight').innerHTML = `${players[2].name}<br>${players[2].score} PTS`;
     document.getElementById('lockRight').classList.toggle('locked', players[2].locked);
     const hr = document.getElementById('handRight'); hr.innerHTML = '';
-    players[2].hand.forEach(() => {
-      const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, 0, 0, true); hr.appendChild(d);
+    players[2].hand.forEach(t => {
+      const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, t.a, t.b, !revealAllHands); hr.appendChild(d);
     });
   } else tr.classList.remove('show');
 
-  // Left: PLAYER 4 (4P)
+  // Left: PLAYER 4
   const tl = document.getElementById('trayLeft');
   if (playerCount >= 4) {
     tl.classList.add('show'); tl.classList.toggle('active', currentTurn === 3);
     document.getElementById('labelLeft').innerHTML = `${players[3].name}<br>${players[3].score} PTS`;
     document.getElementById('lockLeft').classList.toggle('locked', players[3].locked);
     const hl = document.getElementById('handLeft'); hl.innerHTML = '';
-    players[3].hand.forEach(() => {
-      const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, 0, 0, true); hl.appendChild(d);
+    players[3].hand.forEach(t => {
+      const d = document.createElement('div'); d.className = 'dom-tile'; setTileSprite(d, t.a, t.b, !revealAllHands); hl.appendChild(d);
     });
   } else tl.classList.remove('show');
 
