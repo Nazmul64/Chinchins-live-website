@@ -353,6 +353,13 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/rooms/{id}/close', [\App\Http\Controllers\Admin\LudoAdminController::class, 'closeRoom'])->whereNumber('id')->name('rooms.close');
     });
 
+    // BIGO-Style Interactive Multiplayer Games (Carrom 1v1 / 2v2 + Video/Voice Rooms)
+    Route::prefix('interactive-games')->name('interactive-games.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\InteractiveGamesAdminController::class, 'index'])->name('index');
+        Route::post('/config', [\App\Http\Controllers\Admin\InteractiveGamesAdminController::class, 'updateConfig'])->name('config');
+        Route::post('/rooms/{id}/close', [\App\Http\Controllers\Admin\InteractiveGamesAdminController::class, 'closeRoom'])->whereNumber('id')->name('rooms.close');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');

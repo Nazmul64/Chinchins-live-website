@@ -236,6 +236,8 @@ class PlatformGame extends Model
             'super-ace-deluxe' => '/super-ace-deluxe',
             'ludo'             => '/ludo',
             'ludo-classic'     => '/ludo',
+            'carrom'           => '/carrom',
+            'carrom-board'     => '/carrom',
         ];
 
         $slug = strtolower((string) $this->slug);

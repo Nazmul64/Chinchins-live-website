@@ -203,6 +203,15 @@
             <span class="badge bg-danger rounded-pill" style="font-size: 10px;">LIVE</span>
         </a>
 
+        <!-- Carrom & Interactive Live Games -->
+        <a href="{{ route('admin.interactive-games.index') }}" class="menu-item {{ request()->routeIs('admin.interactive-games.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-bullseye" style="color: #f5b830;"></i>
+                <span>Carrom Live Games</span>
+            </div>
+            <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">2v2</span>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

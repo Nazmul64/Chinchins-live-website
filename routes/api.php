@@ -1797,6 +1797,31 @@ Route::prefix('ludo')->middleware(['throttle:120,1'])->group(function () {
     });
 });
 
+// ==========================================
+// 🎯 BIGO-Style Interactive Multiplayer Games APIs (Carrom 1v1 / 2v2 + Video/Voice Room Sync)
+// ==========================================
+Route::prefix('interactive-games')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/catalog', [\App\Http\Controllers\Api\InteractiveGameController::class, 'games']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/rooms', [\App\Http\Controllers\Api\InteractiveGameController::class, 'listRooms']);
+        Route::post('/rooms', [\App\Http\Controllers\Api\InteractiveGameController::class, 'createRoom']);
+        Route::post('/rooms/join-by-code', [\App\Http\Controllers\Api\InteractiveGameController::class, 'joinByCode']);
+        Route::get('/rooms/{id}/state', [\App\Http\Controllers\Api\InteractiveGameController::class, 'state'])->whereNumber('id');
+        Route::post('/rooms/{id}/join', [\App\Http\Controllers\Api\InteractiveGameController::class, 'join'])->whereNumber('id');
+        Route::post('/rooms/{id}/ready', [\App\Http\Controllers\Api\InteractiveGameController::class, 'ready'])->whereNumber('id');
+        Route::post('/rooms/{id}/invite', [\App\Http\Controllers\Api\InteractiveGameController::class, 'invite'])->whereNumber('id');
+        Route::post('/invitations/{inviteId}/respond', [\App\Http\Controllers\Api\InteractiveGameController::class, 'respondInvite'])->whereNumber('inviteId');
+        Route::post('/rooms/{id}/start', [\App\Http\Controllers\Api\InteractiveGameController::class, 'start'])->whereNumber('id');
+        Route::post('/rooms/{id}/shot', [\App\Http\Controllers\Api\InteractiveGameController::class, 'shot'])->whereNumber('id');
+        Route::post('/rooms/{id}/pause', [\App\Http\Controllers\Api\InteractiveGameController::class, 'pause'])->whereNumber('id');
+        Route::post('/rooms/{id}/resume', [\App\Http\Controllers\Api\InteractiveGameController::class, 'resume'])->whereNumber('id');
+        Route::post('/rooms/{id}/remove-player', [\App\Http\Controllers\Api\InteractiveGameController::class, 'removePlayer'])->whereNumber('id');
+        Route::post('/rooms/{id}/close', [\App\Http\Controllers\Api\InteractiveGameController::class, 'close'])->whereNumber('id');
+        Route::post('/rooms/{id}/rematch', [\App\Http\Controllers\Api\InteractiveGameController::class, 'rematch'])->whereNumber('id');
+    });
+});
+
 
 
 

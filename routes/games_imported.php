@@ -112,6 +112,48 @@ Route::get('/gems-mines', fn() => view('customer.gems-mines'))->name('gems-mines
 Route::get('/elves-kingdom', fn() => view('customer.elves-kingdom'))->name('elves-kingdom');
 Route::get('/treasure-climb', fn() => view('customer.treasure-climb'))->name('treasure-climb');
 Route::get('/super-ace-deluxe', fn() => view('customer.super-ace-deluxe'))->name('super-ace-deluxe');
+Route::get('/carrom', function (\Illuminate\Http\Request $request) {
+    $players = [];
+    try {
+        $sessionUid = $request->query('session_uid');
+        if ($sessionUid && \Illuminate\Support\Facades\Schema::hasTable('platform_game_sessions')) {
+            $session = \App\Models\PlatformGameSession::with(['participants.user'])
+                ->where('session_uid', $sessionUid)
+                ->first();
+            if ($session) {
+                foreach ($session->participants->take(4) as $p) {
+                    $u = $p->user;
+                    if ($u) {
+                        $avatar = $u->avatar_url ?? $u->profile_photo_url ?? $u->avatar ?? null;
+                        if ($avatar && !str_starts_with($avatar, 'http')) {
+                            $avatar = url('/' . ltrim($avatar, '/'));
+                        }
+                        $players[] = [
+                            'id'     => $u->id,
+                            'name'   => $u->display_name ?? $u->name ?? 'Player',
+                            'avatar' => $avatar,
+                            'isMe'   => Auth::check() && Auth::id() === $u->id,
+                        ];
+                    }
+                }
+            }
+        }
+        if (empty($players) && Auth::check()) {
+            $me = Auth::user();
+            $avatar = $me->avatar_url ?? $me->profile_photo_url ?? $me->avatar ?? null;
+            if ($avatar && !str_starts_with($avatar, 'http')) {
+                $avatar = url('/' . ltrim($avatar, '/'));
+            }
+            $players[] = [
+                'id'     => $me->id,
+                'name'   => $me->display_name ?? $me->name ?? 'You',
+                'avatar' => $avatar,
+                'isMe'   => true,
+            ];
+        }
+    } catch (\Throwable $e) {}
+    return view('games.carrom', ['livePlayers' => $players]);
+})->name('game.carrom');
 Route::get('/ludo', function (\Illuminate\Http\Request $request) {
     $players = [];
     try {

@@ -122,10 +122,10 @@
                                 @if($cardThumb !== '')
                                     <img id="gameThumbImg_{{ $g->id }}" src="{{ $cardThumb }}"
                                          alt="{{ $g->name }}"
-                                         style="width:100%;height:170px;display:block;object-fit:cover;">
+                                         style="width:100%;height:auto;display:block;">
                                 @else
-                                    <img id="gameThumbImg_{{ $g->id }}" src="" alt="{{ $g->name }}" style="width:100%;height:170px;display:none;object-fit:cover;">
-                                    <div id="gameThumbFallback_{{ $g->id }}" class="d-flex align-items-center justify-content-center" style="background:{{ $g->banner_gradient }};height:170px;font-size:48px;">{{ $g->icon_emoji ?: '🎮' }}</div>
+                                    <img id="gameThumbImg_{{ $g->id }}" src="" alt="{{ $g->name }}" style="width:100%;height:auto;display:none;">
+                                    <div id="gameThumbFallback_{{ $g->id }}" class="d-flex align-items-center justify-content-center" style="background:{{ $g->banner_gradient }};height:180px;font-size:48px;">{{ $g->icon_emoji ?: '🎮' }}</div>
                                 @endif
                                 <button type="button"
                                         class="btn btn-sm btn-warning rounded-pill position-absolute bottom-0 end-0 m-2 shadow fw-bold"
@@ -239,9 +239,9 @@
                 <h6 class="fw-bold text-primary small text-uppercase mb-2">1. General Settings &amp; Game Image</h6>
                 <div class="row g-2 mb-3">
                     <div class="col-md-4">
-                        <div class="border rounded-3 overflow-hidden bg-dark d-flex align-items-center justify-content-center" style="height:105px;">
-                            <img id="egThumbPreview" src="" alt="Preview" style="width:100%;height:100%;object-fit:cover;display:none;">
-                            <span id="egThumbEmpty" class="text-white-50 small">No Image</span>
+                        <div class="border rounded-3 overflow-hidden bg-dark d-flex align-items-center justify-content-center">
+                            <img id="egThumbPreview" src="" alt="Preview" style="width:100%;height:auto;display:none;">
+                            <span id="egThumbEmpty" class="text-white-50 small py-4">No Image</span>
                         </div>
                     </div>
                     <div class="col-md-8 d-flex flex-column justify-content-center">

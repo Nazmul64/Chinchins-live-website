@@ -186,3 +186,11 @@ Broadcast::channel('ludo.game.{gameId}', function ($user, $gameId) {
         ->exists();
 });
 
+// 12. BIGO-Style Interactive Multiplayer Game Private Channel (Carrom 1v1 / 2v2 & Live Games)
+Broadcast::channel('interactive-game.{roomId}', function ($user, $roomId) {
+    if (!$user) return false;
+    $room = \App\Models\MultiplayerGame\GameRoom::find($roomId);
+    if (!$room) return false;
+    return true;
+});
+

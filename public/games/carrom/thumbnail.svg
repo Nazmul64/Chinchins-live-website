@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#3a2315"/>
+      <stop offset="100%" stop-color="#190e08"/>
+    </radialGradient>
+    <linearGradient id="wood" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b542a"/>
+      <stop offset="50%" stop-color="#5a3114"/>
+      <stop offset="100%" stop-color="#3c1e0a"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f3d69c"/>
+      <stop offset="100%" stop-color="#dfb169"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" fill="url(#bg)"/>
+  <!-- Wooden Carrom Frame -->
+  <rect x="132" y="26" width="336" height="336" rx="22" fill="url(#wood)" stroke="#2b1407" stroke-width="4"/>
+  <rect x="158" y="52" width="284" height="284" rx="8" fill="url(#board)" stroke="#4a2f1a" stroke-width="2.5"/>
+  <!-- 4 Pockets -->
+  <circle cx="174" cy="68" r="15" fill="#090604" stroke="#3a2212" stroke-width="3"/>
+  <circle cx="426" cy="68" r="15" fill="#090604" stroke="#3a2212" stroke-width="3"/>
+  <circle cx="174" cy="320" r="15" fill="#090604" stroke="#3a2212" stroke-width="3"/>
+  <circle cx="426" cy="320" r="15" fill="#090604" stroke="#3a2212" stroke-width="3"/>
+  <!-- Baselines & Red End Circles -->
+  <g stroke="#5c391d" stroke-width="2" fill="none">
+    <line x1="205" y1="95" x2="395" y2="95"/><line x1="205" y1="106" x2="395" y2="106"/>
+    <line x1="205" y1="282" x2="395" y2="282"/><line x1="205" y1="293" x2="395" y2="293"/>
+    <line x1="201" y1="101" x2="201" y2="287"/><line x1="212" y1="101" x2="212" y2="287"/>
+    <line x1="388" y1="101" x2="388" y2="287"/><line x1="399" y1="101" x2="399" y2="287"/>
+    <circle cx="300" cy="194" r="42"/>
+  </g>
+  <g fill="#b7241d" stroke="#4a2f1a" stroke-width="1.5">
+    <circle cx="206" cy="100" r="7"/><circle cx="394" cy="100" r="7"/>
+    <circle cx="206" cy="288" r="7"/><circle cx="394" cy="288" r="7"/>
+  </g>
+  <!-- Center Coins Cluster (Red Queen + White & Black Coins) -->
+  <circle cx="300" cy="194" r="10" fill="#c8162f" stroke="#6c0815" stroke-width="2"/>
+  <circle cx="300" cy="173" r="9.5" fill="#f2e9d4" stroke="#a69573" stroke-width="1.8"/>
+  <circle cx="318" cy="183" r="9.5" fill="#24222a" stroke="#08070b" stroke-width="1.8"/>
+  <circle cx="318" cy="204" r="9.5" fill="#f2e9d4" stroke="#a69573" stroke-width="1.8"/>
+  <circle cx="300" cy="215" r="9.5" fill="#24222a" stroke="#08070b" stroke-width="1.8"/>
+  <circle cx="282" cy="204" r="9.5" fill="#f2e9d4" stroke="#a69573" stroke-width="1.8"/>
+  <circle cx="282" cy="183" r="9.5" fill="#24222a" stroke="#08070b" stroke-width="1.8"/>
+  <!-- Gold Striker -->
+  <circle cx="300" cy="288" r="13.5" fill="#f5c23b" stroke="#9b6e0d" stroke-width="2.5"/>
+  <circle cx="300" cy="288" r="7.5" fill="none" stroke="#9b6e0d" stroke-width="1.5"/>
+  <!-- Title Banner -->
+  <text x="300" y="396" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="28" font-weight="900" fill="#f5b830" letter-spacing="2">CARROM BOARD</text>
+</svg>
