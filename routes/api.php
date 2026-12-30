@@ -1907,6 +1907,38 @@ Route::prefix('racing')->middleware(['throttle:120,1'])->group(function () {
 });
 
 // ==========================================
+// 🎮 Live Streaming Unified Gaming Integration APIs (/api/v1/live-gaming/*)
+// ==========================================
+Route::prefix('v1/live-gaming')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/rooms/{room}/games', [\App\Modules\LiveGaming\Controllers\GamingRoomController::class, 'availableGames']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/rooms/{room}/games', [\App\Modules\LiveGaming\Controllers\GamingRoomController::class, 'selectGame']);
+        Route::post('/sessions', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'store']);
+        Route::get('/sessions/{id}', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'show'])->whereNumber('id');
+        Route::post('/sessions/{id}/start', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'start'])->whereNumber('id');
+        Route::post('/sessions/{id}/pause', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'pause'])->whereNumber('id');
+        Route::post('/sessions/{id}/resume', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'resume'])->whereNumber('id');
+        Route::post('/sessions/{id}/end', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'end'])->whereNumber('id');
+        Route::get('/sessions/{id}/result', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'result'])->whereNumber('id');
+        Route::post('/sessions/{id}/rtc-token', [\App\Modules\LiveGaming\Controllers\GamingSessionController::class, 'rtcToken'])->whereNumber('id');
+
+        Route::post('/sessions/{id}/invite', [\App\Modules\LiveGaming\Controllers\GamingInviteController::class, 'invite'])->whereNumber('id');
+        Route::post('/sessions/{id}/accept', [\App\Modules\LiveGaming\Controllers\GamingInviteController::class, 'accept'])->whereNumber('id');
+        Route::post('/sessions/{id}/reject', [\App\Modules\LiveGaming\Controllers\GamingInviteController::class, 'reject'])->whereNumber('id');
+        Route::get('/invitations/pending', [\App\Modules\LiveGaming\Controllers\GamingInviteController::class, 'pending']);
+
+        Route::get('/sessions/{id}/players', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'players'])->whereNumber('id');
+        Route::post('/sessions/{id}/join', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'join'])->whereNumber('id');
+        Route::post('/sessions/{id}/leave', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'leave'])->whereNumber('id');
+        Route::post('/sessions/{id}/ready', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'ready'])->whereNumber('id');
+        Route::post('/sessions/{id}/mute', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'mute'])->whereNumber('id');
+        Route::post('/sessions/{id}/permission', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'updatePermission'])->whereNumber('id');
+        Route::post('/sessions/{id}/reconnect', [\App\Modules\LiveGaming\Controllers\GamingPlayerController::class, 'reconnect'])->whereNumber('id');
+    });
+});
+
+// ==========================================
 // 🎯 BIGO-Style Interactive Multiplayer Games APIs (Carrom 1v1 / 2v2 + Video/Voice Room Sync)
 // ==========================================
 Route::prefix('interactive-games')->middleware(['throttle:120,1'])->group(function () {

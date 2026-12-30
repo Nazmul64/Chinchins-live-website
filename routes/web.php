@@ -409,6 +409,12 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::delete('/matches/{match}', [\App\Http\Controllers\Admin\RacingAdminController::class, 'destroyMatch'])->name('matches.destroy');
     });
 
+    // Live Streaming Unified Gaming Center (10 Games + Voice/Video RTC)
+    Route::prefix('live-gaming')->name('live-gaming.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LiveGamingAdminController::class, 'index'])->name('index');
+        Route::post('/sessions/{session}/close', [\App\Http\Controllers\Admin\LiveGamingAdminController::class, 'closeSession'])->name('sessions.close');
+    });
+
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');

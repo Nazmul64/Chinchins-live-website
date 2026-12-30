@@ -275,6 +275,15 @@
             <span class="badge bg-warning text-dark rounded-pill" style="font-size: 10px;">3D</span>
         </a>
 
+        <!-- Live Gaming Integration Center -->
+        <a href="{{ route('admin.live-gaming.index') }}" class="menu-item {{ request()->routeIs('admin.live-gaming.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-headset" style="color: #a855f7;"></i>
+                <span>Live Gaming Hub</span>
+            </div>
+            <span class="badge bg-primary rounded-pill" style="font-size: 10px;">RTC</span>
+        </a>
+
         <!-- Coin Seller List -->
         <a href="{{ route('admin.coin-sellers.index') }}" class="menu-item {{ request()->routeIs('admin.coin-sellers.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">
