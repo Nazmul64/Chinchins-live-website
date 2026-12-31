@@ -74,12 +74,14 @@ class CloseFriendApiController extends Controller
             ->orderBy('id')
             ->get()
             ->map(fn (RelationshipGoal $g) => [
-                'id'          => $g->id,
-                'title'       => $g->title,
-                'icon'        => $g->icon ?: '💖',
-                'description' => $g->description ?: "Invite to be your {$g->title}.",
-                'coin_cost'   => (int) ($g->coin_cost ?? 5000),
-                'gift_name'   => $g->gift_name ?: ($g->title . ' Gift'),
+                'id'                => $g->id,
+                'title'             => $g->title,
+                'icon'              => $g->icon ?: '💖',
+                'description'       => $g->description ?: "Invite to be your {$g->title}.",
+                'coin_cost'         => (int) ($g->coin_cost ?? 5000),
+                'gift_name'         => $g->gift_name ?: ($g->title . ' Gift'),
+                'center_media_url'  => $g->center_media_url,
+                'center_media_type' => $g->center_media_type ?: 'image',
             ])
             ->values()
             ->all();

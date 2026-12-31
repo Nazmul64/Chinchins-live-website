@@ -278,13 +278,15 @@ class HonorSocialApiController extends Controller
         }
 
         $rows = $query
-            ->groupBy('gt.sender_id', 'u.name', 'u.account_id', 'u.avatar', 'u.level')
+            ->groupBy('gt.sender_id', 'u.name', 'u.account_id', 'u.avatar', 'u.level', 'u.country', 'u.country_code')
             ->select([
                 'gt.sender_id as user_id',
                 'u.name',
                 'u.account_id',
                 'u.avatar',
                 'u.level',
+                'u.country',
+                'u.country_code',
                 DB::raw('SUM(gt.total_coins) as total_contribution'),
                 DB::raw('SUM(gt.quantity) as total_gifts'),
             ])
@@ -294,6 +296,20 @@ class HonorSocialApiController extends Controller
 
         $ranked = [];
         foreach ($rows as $idx => $r) {
+            $svipLevel = 0;
+            try {
+                if (Schema::hasTable('user_svip_memberships')) {
+                    $m = DB::table('user_svip_memberships as m')
+                        ->join('svip_levels as l', 'l.id', '=', 'm.svip_level_id')
+                        ->where('m.user_id', $r->user_id)
+                        ->where('m.current_status', 'active')
+                        ->orderByDesc('l.level_number')
+                        ->select('l.level_number')
+                        ->first();
+                    $svipLevel = (int) ($m->level_number ?? 0);
+                }
+            } catch (\Throwable $e) {}
+
             $ranked[] = [
                 'rank'               => $idx + 1,
                 'user_id'            => (int) $r->user_id,
@@ -301,17 +317,156 @@ class HonorSocialApiController extends Controller
                 'account_id'         => $r->account_id ?? (string) $r->user_id,
                 'avatar'             => $this->resolveAvatar($r->avatar),
                 'level'              => (int) ($r->level ?? 1),
+                'svip_level'         => $svipLevel,
+                'country'            => $r->country ?: 'Bangladesh',
+                'country_code'       => $r->country_code ?: 'BD',
                 'total_contribution' => (int) $r->total_contribution,
                 'total_gifts'        => (int) $r->total_gifts,
             ];
         }
 
+        // Countdown seconds until current period ends
+        $periodEndsAt = match ($period) {
+            'daily'   => now()->endOfDay(),
+            'monthly' => now()->endOfMonth(),
+            default   => now()->endOfWeek(),
+        };
+        $countdownSeconds = max(0, (int) now()->diffInSeconds($periodEndsAt, false));
+
+        return response()->json([
+            'status'            => true,
+            'success'           => true,
+            'period'            => $period,
+            'countdown_seconds' => $countdownSeconds,
+            'data'              => $ranked,
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    /**
+     * GET /api/v1/close-friends/{id}/intimate-space
+     * Returns full Intimate Space data for a Close Friend relationship:
+     * Host + Friend info, Days Together, Intimacy Index & Level, Contact stats (Messages, Video mins, Gift mins),
+     * Active Events, and Gift Wall between the two users.
+     */
+    public function intimateSpace(int $id): JsonResponse
+    {
+        $rel = CloseFriendRelationship::with(['host', 'friend', 'goal'])->find($id);
+        if (!$rel) {
+            return response()->json(['status' => false, 'message' => 'Relationship not found'], 404);
+        }
+
+        $hostId = (int) $rel->host_user_id;
+        $friendId = (int) $rel->friend_user_id;
+        $daysTogether = max(1, (int) ($rel->created_at ? $rel->created_at->diffInDays(now()) + 1 : 1));
+
+        // Real gift exchange between the pair
+        $giftRows = DB::table('gift_transactions as gt')
+            ->leftJoin('gifts as g', 'g.id', '=', 'gt.gift_id')
+            ->whereNotIn('gt.status', ['refunded', 'reversed', 'failed', 'cancelled'])
+            ->where(function ($q) use ($hostId, $friendId) {
+                $q->where(fn ($q2) => $q2->where('gt.sender_id', $friendId)->where('gt.receiver_id', $hostId))
+                  ->orWhere(fn ($q2) => $q2->where('gt.sender_id', $hostId)->where('gt.receiver_id', $friendId));
+            })
+            ->groupBy('gt.gift_id', 'g.name', 'g.icon_url', 'g.image', 'g.animation_url', 'g.coins')
+            ->select([
+                'gt.gift_id',
+                'g.name',
+                'g.icon_url',
+                'g.image',
+                'g.animation_url',
+                'g.coins as unit_coins',
+                DB::raw('SUM(gt.quantity) as total_qty'),
+                DB::raw('SUM(gt.total_coins) as total_coins'),
+            ])
+            ->orderByDesc('total_coins')
+            ->get();
+
+        $giftCoinsTotal = (int) $giftRows->sum('total_coins');
+        $giftQtyTotal = (int) $giftRows->sum('total_qty');
+
+        // Real message count between pair
+        $messageCount = 0;
+        try {
+            if (Schema::hasTable('messages')) {
+                $messageCount = (int) DB::table('messages')
+                    ->where(function ($q) use ($hostId, $friendId) {
+                        $q->where(fn ($q2) => $q2->where('sender_id', $friendId)->where('receiver_id', $hostId))
+                          ->orWhere(fn ($q2) => $q2->where('sender_id', $hostId)->where('receiver_id', $friendId));
+                    })
+                    ->count();
+            }
+        } catch (\Throwable $e) {}
+
+        // Real video call minutes between pair
+        $videoMinutes = 0;
+        try {
+            if (Schema::hasTable('call_sessions')) {
+                $secs = (int) DB::table('call_sessions')
+                    ->where(function ($q) use ($hostId, $friendId) {
+                        $q->where(fn ($q2) => $q2->where('caller_id', $friendId)->where('receiver_id', $hostId))
+                          ->orWhere(fn ($q2) => $q2->where('caller_id', $hostId)->where('receiver_id', $friendId));
+                    })
+                    ->sum('duration_seconds');
+                $videoMinutes = (int) ceil($secs / 60);
+            }
+        } catch (\Throwable $e) {}
+
+        $intimacyIndex = ((int) $rel->coins_spent) + $giftCoinsTotal + ($messageCount * 10) + ($videoMinutes * 50);
+        $intimacyLevel = max(1, (int) floor($intimacyIndex / 5000) + 1);
+
+        $giftWall = $giftRows->map(function ($g) {
+            $rawImg = $g->icon_url ?: ($g->image ?: $g->animation_url);
+            return [
+                'gift_id'     => (int) $g->gift_id,
+                'name'        => $g->name ?: 'Gift',
+                'icon_url'    => $this->resolveAvatar($rawImg),
+                'unit_coins'  => (int) ($g->unit_coins ?? 0),
+                'total_qty'   => (int) $g->total_qty,
+                'total_coins' => (int) $g->total_coins,
+            ];
+        })->values()->all();
+
+        $activeEvents = [
+            [
+                'title'      => "Became {$rel->relationship_type}",
+                'subtitle'   => $rel->gift_name ? "Presented {$rel->gift_name} (💎 " . number_format((int) $rel->coins_spent) . ")" : 'Close Friend Bond Activated',
+                'created_at' => $rel->created_at?->diffForHumans() ?? 'Recently',
+            ],
+        ];
+
         return response()->json([
             'status'  => true,
             'success' => true,
-            'period'  => $period,
-            'data'    => $ranked,
-        ]);
+            'data'    => [
+                'id'                => $rel->id,
+                'relationship_type' => $rel->relationship_type,
+                'gift_name'         => $rel->gift_name,
+                'days_together'     => $daysTogether,
+                'intimacy_index'    => $intimacyIndex,
+                'intimacy_level'    => $intimacyLevel,
+                'center_media_url'  => $rel->goal?->center_media_url,
+                'center_media_type' => $rel->goal?->center_media_type ?? 'image',
+                'host'              => [
+                    'id'         => $hostId,
+                    'name'       => $rel->host?->name ?: ('User ' . $hostId),
+                    'account_id' => $rel->host?->account_id ?? (string) $hostId,
+                    'avatar'     => $this->resolveAvatar($rel->host?->avatar),
+                ],
+                'friend'            => [
+                    'id'         => $friendId,
+                    'name'       => $rel->friend?->name ?: ('User ' . $friendId),
+                    'account_id' => $rel->friend?->account_id ?? (string) $friendId,
+                    'avatar'     => $this->resolveAvatar($rel->friend?->avatar),
+                ],
+                'contact'           => [
+                    'message_count' => $messageCount,
+                    'video_minutes' => $videoMinutes,
+                    'gift_count'    => $giftQtyTotal,
+                ],
+                'active_events'     => $activeEvents,
+                'gift_wall'         => $giftWall,
+            ],
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     // =========================================================================

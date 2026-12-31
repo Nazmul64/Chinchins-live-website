@@ -15,9 +15,26 @@ class RelationshipGoal extends Model
         'description',
         'coin_cost',
         'gift_name',
+        'center_media_path',
+        'center_media_type',
         'sort_order',
         'is_active',
     ];
+
+    protected $appends = ['center_media_url'];
+
+    public function getCenterMediaUrlAttribute(): ?string
+    {
+        if (empty($this->center_media_path)) return null;
+        $clean = str_replace('\\', '/', trim($this->center_media_path));
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            return $clean;
+        }
+        $origin = app()->runningInConsole()
+            ? rtrim((string) config('app.url'), '/')
+            : rtrim(request()->getSchemeAndHttpHost(), '/');
+        return $origin . '/' . ltrim($clean, '/');
+    }
 
     protected $casts = [
         'coin_cost'  => 'integer',

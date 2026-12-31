@@ -1566,6 +1566,7 @@ Route::get('/users/{userId}/gallery', [\App\Http\Controllers\Api\CloseFriendApiC
 Route::prefix('v1')->group(function () {
     Route::get('/users/{userId}/top-fans', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'topFans']);
     Route::get('/users/{userId}/charm-level', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'charmLevel']);
+    Route::get('/close-friends/{id}/intimate-space', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'intimateSpace'])->whereNumber('id');
     Route::get('/relationships/types', [\App\Http\Controllers\Api\CloseFriendApiController::class, 'index']);
 
     Route::middleware('auth:sanctum')->group(function () {

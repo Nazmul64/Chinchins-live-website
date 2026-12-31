@@ -84,7 +84,7 @@
                             <!-- Edit Modal -->
                             <div class="modal fade" id="editGoalModal{{ $goal->id }}" tabindex="-1" aria-hidden="true">
                                 <div class="modal-dialog modal-dialog-centered">
-                                    <form method="POST" action="{{ route('admin.relationship-goals.update', $goal->id) }}" class="modal-content rounded-4 border-0 shadow">
+                                    <form method="POST" action="{{ route('admin.relationship-goals.update', $goal->id) }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
                                         @csrf
                                         @method('PUT')
                                         <div class="modal-header border-bottom">
@@ -113,6 +113,13 @@
                                                     <label class="form-label fw-semibold small">Gift Name (Optional)</label>
                                                     <input type="text" name="gift_name" value="{{ $goal->gift_name }}" class="form-control" placeholder="e.g. Flower Girl" maxlength="120">
                                                 </div>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold small">Center Versus Image / Video (Between Avatars)</label>
+                                                <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm">
+                                                @if($goal->center_media_url)
+                                                    <div class="small text-success mt-1">✓ Current {{ strtoupper($goal->center_media_type ?? 'image') }} uploaded</div>
+                                                @endif
                                             </div>
                                             <div class="row g-2">
                                                 <div class="col-6">
@@ -158,7 +165,7 @@
 <!-- Add Modal -->
 <div class="modal fade" id="addGoalModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('admin.relationship-goals.store') }}" class="modal-content rounded-4 border-0 shadow">
+        <form method="POST" action="{{ route('admin.relationship-goals.store') }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
             @csrf
             <div class="modal-header border-bottom">
                 <h6 class="modal-title fw-bold">Add Relationship Goal</h6>
@@ -186,6 +193,10 @@
                         <label class="form-label fw-semibold small">Gift Name (Optional)</label>
                         <input type="text" name="gift_name" class="form-control" placeholder="e.g. Flower Girl" maxlength="120">
                     </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Center Versus Image / Video (Between Avatars)</label>
+                    <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm">
                 </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" name="is_active" value="1" checked>
