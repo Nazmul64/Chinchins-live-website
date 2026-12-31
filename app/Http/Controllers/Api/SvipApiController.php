@@ -220,4 +220,62 @@ class SvipApiController extends Controller
     {
         return $this->privileges($request);
     }
+
+    /**
+     * GET /api/svip/banners — Active SVIP Event Slider Banners
+     */
+    public function banners()
+    {
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'banners' => $this->svipService->getActiveBanners(),
+        ]);
+    }
+
+    /**
+     * GET /api/svip/shop — SVIP Points Shop items & available points
+     */
+    public function shop(Request $request)
+    {
+        $user = auth('sanctum')->user() ?: $request->user();
+        $category = $request->query('category');
+        return response()->json($this->svipService->getShopData($user, $category));
+    }
+
+    /**
+     * POST /api/svip/shop/redeem — Redeem an item with SVIP Points
+     */
+    public function redeemShopItem(Request $request)
+    {
+        $validated = $request->validate([
+            'item_id' => 'required|integer|exists:svip_shop_items,id',
+        ]);
+
+        $res = $this->svipService->redeemShopItem($request->user(), (int) $validated['item_id']);
+
+        return response()->json([
+            'status'           => true,
+            'success'          => true,
+            'message'          => $res['redemption']->status === 'fulfilled'
+                ? 'Redeemed and unlocked successfully!'
+                : 'Redemption submitted! Our SVIP service team will fulfill it shortly.',
+            'redemption'       => $res['redemption'],
+            'available_points' => $res['available_points'],
+        ]);
+    }
+
+    /**
+     * GET /api/svip/shop/redemptions — User's Points Shop redemption history
+     */
+    public function shopRedemptions(Request $request)
+    {
+        $data = $this->svipService->getShopData($request->user());
+        return response()->json([
+            'status'           => true,
+            'success'          => true,
+            'available_points' => $data['available_points'],
+            'redemptions'      => $data['redemptions'],
+        ]);
+    }
 }

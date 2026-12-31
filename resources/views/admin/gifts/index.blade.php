@@ -371,17 +371,28 @@
                                 </div>
 
                                 <!-- Preview Thumbnail + Play Button for Video/SVGA/GIF -->
-                                <div class="position-relative mx-auto mb-3 d-flex align-items-center justify-content-center rounded-3 bg-light" style="width: 120px; height: 120px; overflow: hidden;">
-                                    @if($isVideo && $gift->animation_full_url && (!$gift->image || str_contains($gift->image, 'gift_default')))
-                                        <video src="{{ $gift->animation_full_url }}" autoplay loop muted playsinline style="max-width: 100%; max-height: 100%; object-fit: contain;"></video>
+                                @php
+                                    $giftOrigin = request()->getSchemeAndHttpHost();
+                                    $rawAnim = (string) ($gift->animation_url ?? '');
+                                    $localAnimUrl = $rawAnim !== ''
+                                        ? (str_starts_with($rawAnim, 'http') ? $rawAnim : $giftOrigin . '/' . ltrim($rawAnim, '/'))
+                                        : $gift->animation_full_url;
+                                    $rawImg = (string) ($gift->image ?? '');
+                                    $localImgUrl = ($rawImg !== '' && !str_starts_with($rawImg, 'http'))
+                                        ? $giftOrigin . '/' . ltrim($rawImg, '/')
+                                        : $gift->image_url;
+                                @endphp
+                                <div class="position-relative mx-auto mb-3 d-flex align-items-center justify-content-center rounded-3 bg-dark" style="width: 120px; height: 120px; overflow: hidden;">
+                                    @if($isVideo && $localAnimUrl)
+                                        <video src="{{ $localAnimUrl }}" autoplay loop muted playsinline style="width: 100%; height: 100%; object-fit: contain;"></video>
                                     @else
-                                        <img src="{{ $gift->image_url }}" alt="{{ $gift->name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                        <img src="{{ $localImgUrl }}" alt="{{ $gift->name }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
                                     @endif
                                     @if($gift->badge)
                                         <span class="badge bg-danger position-absolute top-0 end-0 m-1" style="font-size: 9px;">{{ $gift->badge }}</span>
                                     @endif
                                     @if($isVideo || $isSvga || $isGif)
-                                        <div class="gift-play-overlay" onclick="openAnimationPreview(@json($gift->name), @json($fmtLabel), @json(($isVideo || $isSvga) ? $gift->animation_full_url : $gift->image_url))">
+                                        <div class="gift-play-overlay" onclick="openAnimationPreview(@json($gift->name), @json($fmtLabel), @json(($isVideo || $isSvga) ? $localAnimUrl : $localImgUrl))">
                                             <div class="gift-play-btn" title="Play {{ $fmtLabel }} Animation">
                                                 <i class="fa-solid fa-play ms-1"></i>
                                             </div>

@@ -4,17 +4,22 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SvipAsset;
+use App\Models\SvipBanner;
 use App\Models\SvipLevel;
 use App\Models\SvipLevelPrivilege;
 use App\Models\SvipMembershipLog;
+use App\Models\SvipMonthlyPoint;
+use App\Models\SvipPointRedemption;
 use App\Models\SvipPointTransaction;
 use App\Models\SvipPrivilege;
 use App\Models\SvipSetting;
+use App\Models\SvipShopItem;
 use App\Models\SvipUpgradeHistory;
 use App\Models\User;
 use App\Models\UserSvipMembership;
 use App\Services\SvipMembershipService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SvipAdminController extends Controller
 {
@@ -25,14 +30,20 @@ class SvipAdminController extends Controller
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'levels');
-        $levels = SvipLevel::with('levelPrivileges.privilege')->orderBy('level_number')->get();
+        $levels = SvipLevel::with(['levelPrivileges.privilege', 'assets'])->orderBy('level_number')->get();
         $privileges = SvipPrivilege::orderBy('category')->orderBy('sort_order')->get();
         $settings = SvipSetting::pluck('value', 'key')->toArray();
         $members = UserSvipMembership::with(['user', 'level'])->orderByDesc('updated_at')->limit(60)->get();
         $upgradeHistory = SvipUpgradeHistory::with('user')->orderByDesc('created_at')->limit(60)->get();
         $pointTx = SvipPointTransaction::orderByDesc('created_at')->limit(60)->get();
         $assets = SvipAsset::orderBy('svip_level_id')->orderByDesc('id')->get();
+        $banners = SvipBanner::orderBy('sort_order')->orderByDesc('id')->get();
+        $shopItems = SvipShopItem::orderBy('sort_order')->orderByDesc('id')->get();
+        $redemptions = SvipPointRedemption::with(['user', 'shopItem'])->orderByDesc('created_at')->limit(80)->get();
         $users = User::orderBy('name')->limit(100)->get(['id', 'name', 'display_name', 'email']);
+
+        $previewLevelNum = (int) $request->query('preview_level', $levels->where('level_number', '>', 0)->first()?->level_number ?? 1);
+        $previewLevel = $levels->firstWhere('level_number', $previewLevelNum) ?? $levels->first();
 
         return view('admin.svip.index', compact(
             'tab',
@@ -43,7 +54,11 @@ class SvipAdminController extends Controller
             'upgradeHistory',
             'pointTx',
             'assets',
-            'users'
+            'banners',
+            'shopItems',
+            'redemptions',
+            'users',
+            'previewLevel'
         ));
     }
 
@@ -76,7 +91,7 @@ class SvipAdminController extends Controller
             'level_number'    => $validated['level_number'],
             'name'            => $validated['name'],
             'tier_label'      => $validated['tier_label'],
-            'color_hex'       => $validated['color_hex'] ?: '#F59E0B',
+            'color_hex'       => ($validated['color_hex'] ?? null) ?: '#F59E0B',
             'badge_icon'      => $badgePath,
             'required_points' => $validated['required_points'],
             'monthly_target'  => $validated['monthly_target'],
@@ -86,6 +101,17 @@ class SvipAdminController extends Controller
             'display_order'   => $validated['level_number'],
             'status'          => true,
         ]);
+
+        // Auto-attach all master privileges so the new SVIP level immediately shows privileges in the app
+        foreach (SvipPrivilege::where('status', true)->get() as $priv) {
+            SvipLevelPrivilege::updateOrCreate(
+                ['svip_level_id' => $lvl->id, 'privilege_id' => $priv->id],
+                [
+                    'is_enabled'      => $lvl->level_number >= 1,
+                    'privilege_value' => $lvl->level_number >= 1 ? 'Unlocked' : null,
+                ]
+            );
+        }
 
         return back()->with('success', "Created {$lvl->name} successfully!");
     }
@@ -107,7 +133,7 @@ class SvipAdminController extends Controller
         $updates = [
             'name'            => $validated['name'],
             'tier_label'      => $validated['tier_label'],
-            'color_hex'       => $validated['color_hex'] ?: $lvl->color_hex,
+            'color_hex'       => ($validated['color_hex'] ?? null) ?: $lvl->color_hex,
             'required_points' => $validated['required_points'],
             'monthly_target'  => $validated['monthly_target'],
             'price_diamonds'  => $validated['price_diamonds'],
@@ -129,6 +155,17 @@ class SvipAdminController extends Controller
         $lvl->update($updates);
 
         return back()->with('success', "{$lvl->name} updated successfully.");
+    }
+
+    public function destroyLevel(int $id)
+    {
+        $lvl = SvipLevel::findOrFail($id);
+        if ((int) $lvl->level_number === 0) {
+            return back()->withErrors(['level' => 'Cannot delete base SVIP0 level.']);
+        }
+        $name = $lvl->name;
+        $lvl->delete();
+        return back()->with('success', "{$name} deleted successfully.");
     }
 
     public function storeAsset(Request $request)
@@ -168,6 +205,38 @@ class SvipAdminController extends Controller
         return back()->with('success', "SVIP Asset '{$validated['title']}' uploaded and synced live!");
     }
 
+    public function updateAsset(Request $request, int $id)
+    {
+        $asset = SvipAsset::findOrFail($id);
+        $validated = $request->validate([
+            'svip_level_id' => 'required|integer|exists:svip_levels,id',
+            'asset_type'    => 'required|in:badge,frame,nameplate,entry_effect,entry_banner,chat_bubble,profile_card',
+            'title'         => 'required|string|max:80',
+            'asset_file'    => 'nullable|file|max:51200',
+        ]);
+
+        $updates = [
+            'svip_level_id' => (int) $validated['svip_level_id'],
+            'asset_type'    => $validated['asset_type'],
+            'title'         => $validated['title'],
+            'status'        => $request->boolean('status', true),
+        ];
+
+        if ($request->hasFile('asset_file')) {
+            $dir = public_path('uploads/svip_assets');
+            if (!is_dir($dir)) mkdir($dir, 0775, true);
+            $file = $request->file('asset_file');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+            $fname = $validated['asset_type'] . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
+            $file->move($dir, $fname);
+            $updates['asset_url'] = "uploads/svip_assets/{$fname}";
+        }
+
+        $asset->update($updates);
+
+        return back()->with('success', "SVIP Asset '{$asset->title}' updated!");
+    }
+
     public function destroyAsset(int $id)
     {
         SvipAsset::findOrFail($id)->delete();
@@ -197,13 +266,35 @@ class SvipAdminController extends Controller
 
     public function updateSettings(Request $request)
     {
+        $request->validate([
+            'hero_card_bg_file'        => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:20480',
+            'points_shop_card_bg_file' => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:20480',
+            'page_bg_file'             => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif|max:20480',
+        ]);
+
         $keys = ['diamonds_per_point', 'eligible_activity', 'monthly_reset_day', 'default_duration_days', 'retention_mode'];
         foreach ($keys as $k) {
             if ($request->has($k)) {
                 SvipSetting::setVal($k, $request->input($k));
             }
         }
-        return back()->with('success', 'Global SVIP Points & Retention settings saved.');
+
+        $bgFields = [
+            'hero_card_bg'        => ['file' => 'hero_card_bg_file', 'remove' => 'remove_hero_card_bg'],
+            'points_shop_card_bg' => ['file' => 'points_shop_card_bg_file', 'remove' => 'remove_points_shop_card_bg'],
+            'page_bg'             => ['file' => 'page_bg_file', 'remove' => 'remove_page_bg'],
+        ];
+
+        foreach ($bgFields as $settingKey => $cfg) {
+            if ($request->boolean($cfg['remove'])) {
+                SvipSetting::setVal($settingKey, null);
+            } elseif ($request->hasFile($cfg['file'])) {
+                [$relPath] = $this->saveUploadedMedia($request->file($cfg['file']), 'uploads/svip_backgrounds', $settingKey);
+                SvipSetting::setVal($settingKey, $relPath);
+            }
+        }
+
+        return back()->with('success', 'SVIP Backgrounds & Global Settings saved!');
     }
 
     public function grantMember(Request $request)
@@ -260,5 +351,200 @@ class SvipAdminController extends Controller
         }
 
         return back()->with('success', "Granted {$lvl->name} to User #{$validated['user_id']}!");
+    }
+
+    // ─── Event Slider Banners CRUD ───────────────────────────────────────────
+
+    public function storeBanner(Request $request)
+    {
+        $validated = $request->validate([
+            'title'       => 'nullable|string|max:120',
+            'subtitle'    => 'nullable|string|max:200',
+            'button_text' => 'nullable|string|max:48',
+            'action_url'  => 'nullable|string|max:255',
+            'sort_order'  => 'nullable|integer|min:0',
+            'media_file'  => 'required|file|mimes:png,svg,webp,jpg,jpeg,gif,mp4,webm,mov,m4v|max:51200',
+        ]);
+
+        [$mediaUrl, $mediaType] = $this->saveUploadedMedia($request->file('media_file'), 'uploads/svip_banners', 'banner');
+
+        SvipBanner::create([
+            'title'       => ($validated['title'] ?? null) ?: ('Banner #' . (SvipBanner::count() + 1)),
+            'subtitle'    => $validated['subtitle'] ?? null,
+            'button_text' => ($validated['button_text'] ?? null) ?: 'Go Complete',
+            'action_url'  => ($validated['action_url'] ?? null) ?: 'svip_points_shop',
+            'media_url'   => $mediaUrl,
+            'media_type'  => $mediaType,
+            'sort_order'  => (int) ($validated['sort_order'] ?? 0),
+            'status'      => $request->boolean('status', true),
+        ]);
+
+        return back()->with('success', 'SVIP Slider Banner uploaded successfully!');
+    }
+
+    public function updateBanner(Request $request, int $id)
+    {
+        $banner = SvipBanner::findOrFail($id);
+        $validated = $request->validate([
+            'title'       => 'nullable|string|max:120',
+            'subtitle'    => 'nullable|string|max:200',
+            'button_text' => 'nullable|string|max:48',
+            'action_url'  => 'nullable|string|max:255',
+            'sort_order'  => 'nullable|integer|min:0',
+            'media_file'  => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif,mp4,webm,mov,m4v|max:51200',
+        ]);
+
+        $updates = [
+            'title'       => ($validated['title'] ?? null) ?: $banner->title,
+            'subtitle'    => $validated['subtitle'] ?? $banner->subtitle,
+            'button_text' => ($validated['button_text'] ?? null) ?: ($banner->button_text ?: 'Go Complete'),
+            'action_url'  => ($validated['action_url'] ?? null) ?: 'svip_points_shop',
+            'sort_order'  => (int) ($validated['sort_order'] ?? $banner->sort_order),
+            'status'      => $request->boolean('status'),
+        ];
+
+        if ($request->hasFile('media_file')) {
+            [$updates['media_url'], $updates['media_type']] = $this->saveUploadedMedia($request->file('media_file'), 'uploads/svip_banners', 'banner');
+        }
+
+        $banner->update($updates);
+
+        return back()->with('success', 'SVIP Slider Banner updated.');
+    }
+
+    public function destroyBanner(int $id)
+    {
+        SvipBanner::findOrFail($id)->delete();
+        return back()->with('success', 'SVIP Slider Banner deleted.');
+    }
+
+    // ─── SVIP Points Shop CRUD & Redemptions ─────────────────────────────────
+
+    public function storeShopItem(Request $request)
+    {
+        $validated = $request->validate([
+            'title'          => 'required|string|max:120',
+            'subtitle'       => 'nullable|string|max:120',
+            'category'       => 'required|in:props,gifts,privileges',
+            'points_cost'    => 'required|integer|min:1',
+            'min_svip_level' => 'nullable|integer|min:0|max:50',
+            'delivery_type'  => 'required|in:manual_service,instant_unlock',
+            'stock'          => 'nullable|integer|min:0',
+            'sort_order'     => 'nullable|integer|min:0',
+            'media_file'     => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif,mp4,webm,mov,m4v|max:51200',
+        ]);
+
+        $mediaUrl = null;
+        $mediaType = 'image';
+        if ($request->hasFile('media_file')) {
+            [$mediaUrl, $mediaType] = $this->saveUploadedMedia($request->file('media_file'), 'uploads/svip_shop', 'shop');
+        }
+
+        SvipShopItem::create([
+            'title'          => $validated['title'],
+            'subtitle'       => ($validated['subtitle'] ?? null) ?: ($validated['delivery_type'] === 'manual_service' ? 'Manual service' : 'Instant unlock'),
+            'category'       => $validated['category'],
+            'media_url'      => $mediaUrl,
+            'media_type'     => $mediaType,
+            'points_cost'    => (int) $validated['points_cost'],
+            'min_svip_level' => (int) ($validated['min_svip_level'] ?? 0),
+            'delivery_type'  => $validated['delivery_type'],
+            'stock'          => $request->filled('stock') ? (int) $validated['stock'] : null,
+            'sort_order'     => (int) ($validated['sort_order'] ?? 0),
+            'status'         => $request->boolean('status', true),
+        ]);
+
+        return back()->with('success', "Added '{$validated['title']}' to SVIP Points Shop!");
+    }
+
+    public function updateShopItem(Request $request, int $id)
+    {
+        $item = SvipShopItem::findOrFail($id);
+        $validated = $request->validate([
+            'title'          => 'required|string|max:120',
+            'subtitle'       => 'nullable|string|max:120',
+            'category'       => 'required|in:props,gifts,privileges',
+            'points_cost'    => 'required|integer|min:1',
+            'min_svip_level' => 'nullable|integer|min:0|max:50',
+            'delivery_type'  => 'required|in:manual_service,instant_unlock',
+            'stock'          => 'nullable|integer|min:0',
+            'sort_order'     => 'nullable|integer|min:0',
+            'media_file'     => 'nullable|file|mimes:png,svg,webp,jpg,jpeg,gif,mp4,webm,mov,m4v|max:51200',
+        ]);
+
+        $updates = [
+            'title'          => $validated['title'],
+            'subtitle'       => ($validated['subtitle'] ?? null) ?: ($validated['delivery_type'] === 'manual_service' ? 'Manual service' : 'Instant unlock'),
+            'category'       => $validated['category'],
+            'points_cost'    => (int) $validated['points_cost'],
+            'min_svip_level' => (int) ($validated['min_svip_level'] ?? 0),
+            'delivery_type'  => $validated['delivery_type'],
+            'stock'          => $request->filled('stock') ? (int) $validated['stock'] : null,
+            'sort_order'     => (int) ($validated['sort_order'] ?? 0),
+            'status'         => $request->boolean('status'),
+        ];
+
+        if ($request->hasFile('media_file')) {
+            [$updates['media_url'], $updates['media_type']] = $this->saveUploadedMedia($request->file('media_file'), 'uploads/svip_shop', 'shop');
+        }
+
+        $item->update($updates);
+
+        return back()->with('success', "Updated '{$item->title}' in SVIP Points Shop.");
+    }
+
+    public function destroyShopItem(int $id)
+    {
+        SvipShopItem::findOrFail($id)->delete();
+        return back()->with('success', 'SVIP Points Shop item deleted.');
+    }
+
+    public function updateRedemptionStatus(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status'     => 'required|in:fulfilled,rejected',
+            'admin_note' => 'nullable|string|max:255',
+        ]);
+
+        DB::transaction(function () use ($id, $validated) {
+            $redemption = SvipPointRedemption::lockForUpdate()->findOrFail($id);
+            if ($redemption->status !== 'pending') {
+                return;
+            }
+
+            $redemption->status = $validated['status'];
+            $redemption->admin_note = $validated['admin_note'] ?? null;
+            if ($validated['status'] === 'fulfilled') {
+                $redemption->fulfilled_at = now();
+            } else {
+                // Refund points back to user's monthly balance
+                $month = $redemption->redemption_month ?: $this->svipService->currentMonth();
+                $monthly = SvipMonthlyPoint::where('user_id', $redemption->user_id)
+                    ->where('month', $month)
+                    ->lockForUpdate()
+                    ->first();
+                if ($monthly) {
+                    $monthly->spent_points = max(0, (int) $monthly->spent_points - (int) $redemption->points_spent);
+                    $monthly->save();
+                }
+            }
+            $redemption->save();
+        });
+
+        return back()->with('success', 'Redemption status updated.');
+    }
+
+    private function saveUploadedMedia($file, string $subDir, string $prefix): array
+    {
+        $dir = public_path($subDir);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $fname = $prefix . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
+        $file->move($dir, $fname);
+        $relPath = trim($subDir, '/') . '/' . $fname;
+        $mediaType = in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true) ? 'video' : 'image';
+        return [$relPath, $mediaType];
     }
 }

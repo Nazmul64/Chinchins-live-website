@@ -423,6 +423,10 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
 
     // Premium VIP Cards & Floating Home Banner Management
     Route::get('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'index'])->name('vip-cards.index');
+    Route::post('/vip-cards/profile-banner-bg', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateProfileBannerBg'])->name('vip-cards.profile-banner-bg');
+    Route::post('/vip-cards/sliders', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'storeSlider'])->name('vip-cards.sliders.store');
+    Route::post('/vip-cards/sliders/{id}', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateSlider'])->whereNumber('id')->name('vip-cards.sliders.update');
+    Route::delete('/vip-cards/sliders/{id}', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'destroySlider'])->whereNumber('id')->name('vip-cards.sliders.destroy');
     Route::match(['GET', 'POST'], '/vip-cards/floating-banner', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'updateFloatingBanner'])->name('vip-cards.floating-banner');
     Route::get('/vip-cards/subscriptions', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'subscriptions'])->name('vip-cards.subscriptions');
     Route::post('/vip-cards', [\App\Http\Controllers\Admin\VipCardAdminController::class, 'store'])->name('vip-cards.store');
@@ -477,8 +481,11 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/category/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'updateCategory'])->name('category.update');
         Route::post('/award', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'awardScore'])->name('award');
         Route::post('/rewards', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storeReward'])->name('rewards.store');
+        Route::post('/rewards/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'updateReward'])->name('rewards.update');
         Route::delete('/rewards/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyReward'])->name('rewards.destroy');
         Route::post('/svip-packages', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storePackage'])->name('svip.store');
+        Route::post('/svip-packages/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'updatePackage'])->name('svip.update');
+        Route::delete('/svip-packages/{id}', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'destroyPackage'])->name('svip.destroy');
         Route::post('/svip-packages/{id}/toggle', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'togglePackage'])->name('svip.toggle');
         Route::post('/medals', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'storeMedal'])->name('medals.store');
         Route::post('/medals/{id}/toggle', [\App\Http\Controllers\Admin\LeaderboardAdminController::class, 'toggleMedal'])->name('medals.toggle');
@@ -491,9 +498,18 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::get('/', [\App\Http\Controllers\Admin\SvipAdminController::class, 'index'])->name('index');
         Route::post('/levels', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeLevel'])->name('levels.store');
         Route::post('/levels/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateLevel'])->name('levels.update');
+        Route::delete('/levels/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'destroyLevel'])->name('levels.destroy');
         Route::post('/privileges', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updatePrivilegeMatrix'])->name('privileges.update');
         Route::post('/assets', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeAsset'])->name('assets.store');
+        Route::post('/assets/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateAsset'])->name('assets.update');
         Route::delete('/assets/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'destroyAsset'])->name('assets.destroy');
+        Route::post('/banners', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeBanner'])->name('banners.store');
+        Route::post('/banners/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateBanner'])->name('banners.update');
+        Route::delete('/banners/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'destroyBanner'])->name('banners.destroy');
+        Route::post('/shop-items', [\App\Http\Controllers\Admin\SvipAdminController::class, 'storeShopItem'])->name('shop.store');
+        Route::post('/shop-items/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateShopItem'])->name('shop.update');
+        Route::delete('/shop-items/{id}', [\App\Http\Controllers\Admin\SvipAdminController::class, 'destroyShopItem'])->name('shop.destroy');
+        Route::post('/redemptions/{id}/status', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateRedemptionStatus'])->name('redemptions.status');
         Route::post('/settings', [\App\Http\Controllers\Admin\SvipAdminController::class, 'updateSettings'])->name('settings.update');
         Route::post('/members/grant', [\App\Http\Controllers\Admin\SvipAdminController::class, 'grantMember'])->name('members.grant');
     });
@@ -514,6 +530,7 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     // Customer Profile Icons ("Me" Screen Picture & Icons Management)
     Route::prefix('customer-profile-icons')->name('customer-profile-icons.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\CustomerProfileIconAdminController::class, 'index'])->name('index');
+        Route::post('/backgrounds', [\App\Http\Controllers\Admin\CustomerProfileIconAdminController::class, 'updateBackgrounds'])->name('backgrounds');
         Route::post('/', [\App\Http\Controllers\Admin\CustomerProfileIconAdminController::class, 'store'])->name('store');
         Route::post('/initialize', [\App\Http\Controllers\Admin\CustomerProfileIconAdminController::class, 'initializeSlots'])->name('initialize');
         Route::post('/{id}/update', [\App\Http\Controllers\Admin\CustomerProfileIconAdminController::class, 'update'])->name('update');

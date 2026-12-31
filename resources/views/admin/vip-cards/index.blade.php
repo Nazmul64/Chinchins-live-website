@@ -121,17 +121,27 @@
                 @csrf
                 <div class="row g-4 align-items-center">
                     <!-- Live Dynamic Preview Box -->
+                    @php
+                        $fbMediaUrl = $floatingBannerConfig['media_url'] ?? $floatingBannerConfig['image_url'] ?? asset('uploads/floating_action_icons/offervideo.webm');
+                        $fbMediaType = $floatingBannerConfig['media_type'] ?? (preg_match('/\.(webm|mp4|mov|m4v|ogg)(\?|$)/i', $fbMediaUrl) ? 'video' : 'image');
+                        $fbAction = $floatingBannerConfig['action_type'] ?? $floatingBannerConfig['target_action'] ?? 'OPEN_PREMIUM_VIP';
+                    @endphp
                     <div class="col-12 col-lg-3 text-center">
-                        <div class="floating-preview-card p-3 rounded-4 position-relative shadow d-inline-block text-center" style="background: radial-gradient(circle at top, #2e1065, #0f172a); border: 2px solid #f59e0b; width: 170px; min-height: 190px;">
+                        <div class="floating-preview-card p-3 rounded-4 position-relative shadow d-inline-block text-center" style="background: radial-gradient(circle at top, #2e1065, #0f172a); border: 2px solid #f59e0b; width: 185px; min-height: 205px;">
                             <div class="small fw-bold text-warning mb-2 text-uppercase" style="font-size: 10px; letter-spacing: 0.5px;">
                                 <i class="fa-solid fa-eye me-1"></i> Live App Preview
                             </div>
-                            <div class="position-relative d-inline-block my-1">
+                            <div class="position-relative d-inline-block my-1" style="width: 120px; height: 100px;">
+                                <video id="floatingWidgetPreviewVideo"
+                                       src="{{ $fbMediaType === 'video' ? $fbMediaUrl : '' }}"
+                                       autoplay loop muted playsinline
+                                       class="rounded-3 {{ $fbMediaType === 'video' ? '' : 'd-none' }}"
+                                       style="width: 120px; height: 100px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(245, 158, 11, 0.4)); transition: all 0.3s ease;"></video>
                                 <img id="floatingWidgetPreviewImg" 
-                                     src="{{ $floatingBannerConfig['image_url'] ?? asset('assets/images/vip/vip_privilege_full_motion.svg') }}" 
+                                     src="{{ $fbMediaType === 'image' ? $fbMediaUrl : '' }}" 
                                      alt="Floating Widget Icon" 
-                                     class="img-fluid rounded-3" 
-                                     style="max-height: 90px; max-width: 130px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(245, 158, 11, 0.4)); transition: all 0.3s ease;">
+                                     class="img-fluid rounded-3 {{ $fbMediaType === 'image' ? '' : 'd-none' }}" 
+                                     style="max-height: 100px; max-width: 120px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(245, 158, 11, 0.4)); transition: all 0.3s ease;">
                             </div>
                             <div class="mt-2">
                                 <div class="badge bg-warning text-dark fw-bolder rounded-pill px-2 py-1 shadow-sm" id="floatingPreviewTitle" style="font-size: 11px;">
@@ -140,9 +150,13 @@
                                 <div class="text-white-50 mt-1" id="floatingPreviewTag" style="font-size: 10px; font-weight: 500;">
                                     {{ $floatingBannerConfig['tag'] ?? 'Monthly Card' }}
                                 </div>
+                                <div class="badge {{ $fbAction === 'OPEN_GAME_CENTER' ? 'bg-info text-dark' : 'bg-primary text-white' }} rounded-pill px-2 py-1 mt-1" id="floatingPreviewActionBadge" style="font-size: 9px;">
+                                    <i class="fa-solid {{ $fbAction === 'OPEN_GAME_CENTER' ? 'fa-gamepad' : 'fa-crown' }} me-1"></i>
+                                    {{ $fbAction === 'OPEN_GAME_CENTER' ? 'Click → Game Center' : 'Click → Weekly/Monthly VIP' }}
+                                </div>
                             </div>
-                            <div id="newImageNotice" class="badge bg-info text-dark rounded-pill px-2 py-1 mt-2 d-none" style="font-size: 9px;">
-                                <i class="fa-solid fa-sparkles me-1"></i> New Image Selected
+                            <div id="newImageNotice" class="badge bg-success text-white rounded-pill px-2 py-1 mt-2 d-none" style="font-size: 9px;">
+                                <i class="fa-solid fa-sparkles me-1"></i> New Media Selected
                             </div>
                         </div>
                     </div>
@@ -159,28 +173,41 @@
                                 <input type="text" name="floating_vip_banner_tag" id="inputFloatingTag" class="form-control" value="{{ $floatingBannerConfig['tag'] ?? 'Monthly Card' }}" placeholder="e.g. Monthly Card">
                             </div>
                             <div class="col-12 col-sm-6 col-md-4">
-                                <label class="form-label fw-semibold" style="font-size: 13px;">Target Action</label>
-                                <input type="text" name="floating_vip_banner_action" class="form-control" value="{{ $floatingBannerConfig['action_type'] ?? 'OPEN_PREMIUM_VIP' }}" readonly style="background: #f8fafc; font-weight: 600; color: #475569;">
+                                <label class="form-label fw-semibold" style="font-size: 13px;">
+                                    <i class="fa-solid fa-hand-pointer text-warning me-1"></i> Click Destination
+                                </label>
+                                <select name="floating_vip_banner_action" id="inputFloatingAction" class="form-select fw-semibold" style="background: #f8fafc; color: #0f172a;">
+                                    <option value="OPEN_PREMIUM_VIP" {{ $fbAction !== 'OPEN_GAME_CENTER' ? 'selected' : '' }}>
+                                        👑 Weekly / Monthly VIP Card Page
+                                    </option>
+                                    <option value="OPEN_GAME_CENTER" {{ $fbAction === 'OPEN_GAME_CENTER' ? 'selected' : '' }}>
+                                        🎮 Game Center (Coins / Games)
+                                    </option>
+                                </select>
+                                <div class="form-text text-muted" style="font-size: 11px;">
+                                    Choose where clicking the home floating video navigates.
+                                </div>
                             </div>
 
                             <div class="col-12 col-md-8">
                                 <label class="form-label fw-semibold d-flex justify-content-between align-items-center" style="font-size: 13px;">
-                                    <span><i class="fa-solid fa-cloud-arrow-up text-primary me-1"></i> Upload Custom Floating Widget Icon (PNG / WebP / SVG)</span>
-                                    <span class="text-muted small" style="font-size: 11px;">Max: 10MB</span>
+                                    <span><i class="fa-solid fa-film text-primary me-1"></i> Upload Floating Video or Icon (WebM / MP4 / PNG / GIF / WebP / SVG)</span>
+                                    <span class="text-muted small" style="font-size: 11px;">Max: 50MB</span>
                                 </label>
                                 <div class="input-group">
-                                    <input type="file" name="floating_banner_file" id="floatingBannerFileInput" class="form-control" accept="image/*">
-                                    <button class="btn btn-outline-secondary d-none" type="button" id="btnResetPreview" title="Reset image preview">
+                                    <input type="file" name="floating_banner_file" id="floatingBannerFileInput" class="form-control" accept="video/webm,video/mp4,video/quicktime,video/ogg,image/*,.webm,.mp4">
+                                    <button class="btn btn-outline-secondary d-none" type="button" id="btnResetPreview" title="Reset media preview">
                                         <i class="fa-solid fa-rotate-left"></i>
                                     </button>
                                 </div>
                                 <div class="form-text text-muted" style="font-size: 11px;">
-                                    <i class="fa-solid fa-circle-info me-1 text-primary"></i> File is saved directly to <code>public/uploads/floating_action_icons/</code> with full domain URL.
+                                    <i class="fa-solid fa-circle-info me-1 text-primary"></i> Upload a looping video (<code>.webm</code> / <code>.mp4</code>) or image — saved to <code>public/uploads/floating_action_icons/</code> and synced live to the app.
                                 </div>
                             </div>
 
                             <div class="col-12 col-md-4 d-flex align-items-center">
                                 <div class="form-check form-switch p-3 rounded-3 w-100" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <input type="hidden" name="floating_vip_banner_enabled" value="0">
                                     <input class="form-check-input ms-0 me-2" type="checkbox" name="floating_vip_banner_enabled" id="floatingVipBannerSwitch" value="1" {{ ($floatingBannerConfig['is_enabled'] ?? true) ? 'checked' : '' }}>
                                     <label class="form-check-label fw-semibold text-dark" for="floatingVipBannerSwitch" style="font-size: 13px;">Enable Floating Widget</label>
                                 </div>
@@ -198,6 +225,148 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Profile "Spend Less, Get More Gems!" Banner Background Image -->
+    @php
+        $pbBgUrl = !empty($profileBannerBg)
+            ? (str_starts_with($profileBannerBg, 'http') ? $profileBannerBg : request()->getSchemeAndHttpHost() . '/' . ltrim($profileBannerBg, '/'))
+            : null;
+    @endphp
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: #ffffff; border: 1px solid rgba(0,0,0,0.08) !important;">
+        <div class="card-header bg-transparent py-3 px-4 border-bottom">
+            <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-image text-primary me-2"></i> Profile "Spend Less, Get More Gems!" Banner Background Image</h6>
+            <p class="text-muted mb-0" style="font-size: 12px;">Upload a background image for the "Spend Less, Get More Gems! (big discount)" card on the user's Profile (Me) screen.</p>
+        </div>
+        <div class="card-body p-4">
+            <form action="{{ route('admin.vip-cards.profile-banner-bg') }}" method="POST" enctype="multipart/form-data" class="row g-3 align-items-center">
+                @csrf
+                <div class="col-md-5">
+                    <div class="rounded-3 px-3 py-2 d-flex align-items-center justify-content-between text-white" style="height: 68px; background: {{ $pbBgUrl ? "linear-gradient(rgba(15,10,25,0.42), rgba(15,10,25,0.52)), url('{$pbBgUrl}') center/cover no-repeat" : 'linear-gradient(90deg, #2c1e26, #1d1828)' }}; border: 1px solid rgba(255,255,255,0.15);">
+                        <div>
+                            <div class="fw-bold small">Spend Less, Get More Gems!</div>
+                            <div style="font-size: 11px; opacity: 0.8;">Update to New User Weekly Card</div>
+                        </div>
+                        <span class="badge rounded-pill text-dark fw-bold" style="background: #fff176; font-size: 10px;">big discount</span>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold mb-1">Upload Background Image (PNG / JPG / WEBP / GIF)</label>
+                    <input type="file" name="profile_banner_bg_file" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg,.gif">
+                    @if($pbBgUrl)
+                        <div class="form-check mt-1">
+                            <input class="form-check-input" type="checkbox" name="remove_profile_banner_bg" value="1" id="rmProfileBannerBg">
+                            <label class="form-check-label small text-danger" for="rmProfileBannerBg">Remove current background</label>
+                        </div>
+                    @endif
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-primary btn-sm w-100 fw-bold mt-md-3"><i class="fa-solid fa-upload me-1"></i> Save BG</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Monthly & Weekly Card Top Slider Banners (Pure Image / Video — Add, Edit, Delete) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: #ffffff; border: 1px solid rgba(0,0,0,0.08) !important;">
+        <div class="card-header bg-transparent py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-panorama text-warning me-2"></i> Monthly & Weekly Card Slider Banners ({{ $sliders->count() }})</h6>
+                <p class="text-muted mb-0" style="font-size: 12px;">Upload pure Image or Video slides shown directly under the Monthly & Weekly Card tabs in the mobile app.</p>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <form action="{{ route('admin.vip-cards.sliders.store') }}" method="POST" enctype="multipart/form-data" class="row g-2 align-items-end mb-3">
+                @csrf
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Target Card Tab</label>
+                    <select name="vip_card_id" class="form-select form-select-sm">
+                        <option value="">All Cards (Global Slider)</option>
+                        @foreach($cards as $cOpt)
+                            <option value="{{ $cOpt->id }}">{{ $cOpt->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold">Slider Image or Video (PNG / JPG / WEBP / SVG / GIF / MP4 / WEBM)</label>
+                    <input type="file" name="media_file" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg,.gif,.mp4,.webm,.mov,.m4v" required>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small">Order</label>
+                    <input type="number" name="sort_order" value="{{ $sliders->count() + 1 }}" min="0" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1">
+                    <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="status" value="1" checked><label class="form-check-label small">Active</label></div>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-warning btn-sm w-100 fw-bold text-dark"><i class="fa-solid fa-upload me-1"></i> Upload Slide</button>
+                </div>
+            </form>
+
+            <div class="row g-3">
+                @forelse($sliders as $sl)
+                    @php $slUrl = request()->getSchemeAndHttpHost() . '/' . ltrim($sl->media_url, '/'); @endphp
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card border shadow-sm h-100 p-2 rounded-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge bg-primary">{{ $sl->card?->name ?? 'All Cards' }}</span>
+                                <span class="badge {{ $sl->status ? 'bg-success' : 'bg-secondary' }}">Slide #{{ $sl->sort_order }}</span>
+                            </div>
+                            <div class="rounded overflow-hidden mb-2 d-flex align-items-center justify-content-center" style="height: 110px; background: #140836;">
+                                @if($sl->media_type === 'video' || preg_match('/\.(mp4|webm|mov|m4v)(\?|$)/i', $slUrl))
+                                    <video src="{{ $slUrl }}" autoplay loop muted playsinline style="width:100%;height:100%;object-fit:cover;"></video>
+                                @else
+                                    <img src="{{ $slUrl }}" alt="Slider" style="width:100%;height:100%;object-fit:cover;">
+                                @endif
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-primary btn-sm flex-fill fw-bold" data-bs-toggle="modal" data-bs-target="#editVipSliderModal{{ $sl->id }}"><i class="fa-solid fa-pen-to-square me-1"></i> Edit</button>
+                                <form method="POST" action="{{ route('admin.vip-cards.sliders.destroy', $sl->id) }}" class="flex-fill" onsubmit="return confirm('Delete this slider?')">
+                                    @csrf @method('DELETE')
+                                    <button class="btn btn-outline-danger btn-sm w-100 fw-bold"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal fade" id="editVipSliderModal{{ $sl->id }}" tabindex="-1">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <form method="POST" action="{{ route('admin.vip-cards.sliders.update', $sl->id) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="modal-header">
+                                        <h5 class="modal-title fw-bold">Edit Slider #{{ $sl->id }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label small fw-bold">Target Card Tab</label>
+                                            <select name="vip_card_id" class="form-select form-select-sm">
+                                                <option value="" {{ !$sl->vip_card_id ? 'selected' : '' }}>All Cards (Global Slider)</option>
+                                                @foreach($cards as $cOpt)
+                                                    <option value="{{ $cOpt->id }}" {{ $sl->vip_card_id === $cOpt->id ? 'selected' : '' }}>{{ $cOpt->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-bold">Replace Image / Video</label>
+                                            <input type="file" name="media_file" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg,.gif,.mp4,.webm,.mov,.m4v">
+                                        </div>
+                                        <div class="col-6"><label class="form-label small">Order</label><input type="number" name="sort_order" value="{{ $sl->sort_order }}" class="form-control form-control-sm" min="0"></div>
+                                        <div class="col-6 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="status" value="1" {{ $sl->status ? 'checked' : '' }}><label class="form-check-label small fw-bold">Active</label></div></div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                        <button class="btn btn-primary btn-sm fw-bold">Update Slide</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="col-12 text-center text-muted small py-2">No slider banners uploaded yet. Upload your first image or video slide above!</div>
+                @endforelse
+            </div>
         </div>
     </div>
 
@@ -222,14 +391,24 @@
                     </div>
 
                     <div class="card-body p-4 text-center">
-                        <div class="mb-3">
-                            <div class="mx-auto d-flex align-items-center justify-content-center rounded-circle shadow-sm" style="width: 64px; height: 64px; background: {{ $card->card_color ?? '#FF4081' }}20; color: {{ $card->card_color ?? '#FF4081' }}; font-size: 26px;">
-                                <i class="fa-solid fa-crown"></i>
+                        @php
+                            $cOrigin = request()->getSchemeAndHttpHost();
+                            $cAnim = $card->animation_url ? (str_starts_with($card->animation_url, 'http') ? $card->animation_url : $cOrigin . '/' . ltrim($card->animation_url, '/')) : null;
+                            $cBg = $card->bg_image_url ? (str_starts_with($card->bg_image_url, 'http') ? $card->bg_image_url : $cOrigin . '/' . ltrim($card->bg_image_url, '/')) : null;
+                        @endphp
+                        <div class="mb-3 p-3 rounded-3 position-relative overflow-hidden" style="{{ $cBg ? "background: linear-gradient(rgba(15,23,42,0.45), rgba(15,23,42,0.55)), url('{$cBg}') center/cover no-repeat;" : '' }}">
+                            <div class="mx-auto d-flex align-items-center justify-content-center rounded-circle shadow-sm overflow-hidden" style="width: 68px; height: 68px; background: {{ $card->card_color ?? '#FF4081' }}20; color: {{ $card->card_color ?? '#FF4081' }}; font-size: 26px;">
+                                @if($cAnim && preg_match('/\.(mp4|webm|mov|m4v)(\?|$)/i', $cAnim))
+                                    <video src="{{ $cAnim }}" autoplay loop muted playsinline style="width: 64px; height: 64px; object-fit: contain;"></video>
+                                @elseif($cAnim)
+                                    <img src="{{ $cAnim }}" alt="{{ $card->name }}" style="width: 64px; height: 64px; object-fit: contain;">
+                                @else
+                                    <i class="fa-solid fa-crown"></i>
+                                @endif
                             </div>
+                            <h5 class="fw-bold {{ $cBg ? 'text-white' : 'text-dark' }} mt-2 mb-1">{{ $card->name }}</h5>
+                            <p class="{{ $cBg ? 'text-white-50' : 'text-muted' }} small mb-0">{{ $card->banner_tag ?? 'Spend Less, Get More Gems!' }}</p>
                         </div>
-
-                        <h5 class="fw-bold text-dark mb-1">{{ $card->name }}</h5>
-                        <p class="text-muted small mb-3">{{ $card->banner_tag ?? 'Spend Less, Get More Gems!' }}</p>
 
                         <!-- Price Box with Strikethrough (Matching Screenshot) -->
                         <div class="p-2 rounded-3 mb-3" style="background: #0f172a; color: #ffffff; border-radius: 12px;">
@@ -485,7 +664,27 @@
                             </div>
 
                             <div class="col-12">
-                                <div class="form-check form-switch">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label small fw-bold text-primary"><i class="fa-solid fa-image me-1"></i> Card Background Image (PNG/JPG/WEBP/GIF)</label>
+                                    <input type="file" name="bg_image" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg,.gif">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label small fw-bold text-warning"><i class="fa-solid fa-film me-1"></i> Card Badge / Video Animation (MP4/WEBM/SVG/PNG/GIF)</label>
+                                    <input type="file" name="animation_file" class="form-control form-control-sm" accept=".mp4,.webm,.mov,.m4v,.svga,.png,.svg,.webp,.gif,.jpg">
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-bold text-success"><i class="fa-solid fa-bolt me-1"></i> Instant Reward Video / Image</label>
+                                    <input type="file" name="instant_reward_media_file" class="form-control form-control-sm" accept=".mp4,.webm,.mov,.m4v,.png,.svg,.webp,.gif,.jpg">
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-bold text-danger"><i class="fa-solid fa-calendar-check me-1"></i> Daily Check-in Video / Image</label>
+                                    <input type="file" name="daily_checkin_media_file" class="form-control form-control-sm" accept=".mp4,.webm,.mov,.m4v,.png,.svg,.webp,.gif,.jpg">
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-bold text-info"><i class="fa-solid fa-award me-1"></i> Extra Reward / Badge Video / Image</label>
+                                    <input type="file" name="extra_reward_media_file" class="form-control form-control-sm" accept=".mp4,.webm,.mov,.m4v,.png,.svg,.webp,.gif,.jpg">
+                                </div>
+                                <div class="form-check form-switch mt-2">
                                     <input class="form-check-input" type="checkbox" name="is_active" id="cardIsActive" value="1" checked>
                                     <label class="form-check-label fw-semibold" for="cardIsActive">Active and Visible in Mobile App</label>
                                 </div>
@@ -520,10 +719,11 @@
                             <table class="table table-bordered align-middle mb-2" id="scheduleTable" style="font-size: 13px;">
                                 <thead style="background: #f8fafc;">
                                     <tr>
-                                        <th style="width: 120px;" class="text-center">Day Number</th>
-                                        <th style="width: 200px;">Check-in Coins (💎 Gems)</th>
-                                        <th>Special Perk Badge / Extra Label (Optional)</th>
-                                        <th style="width: 70px;" class="text-center">Action</th>
+                                        <th style="width: 100px;" class="text-center">Day #</th>
+                                        <th style="width: 165px;">Check-in Coins (💎)</th>
+                                        <th>Gift Box Title / Extra Label</th>
+                                        <th style="width: 220px;">Video / Image Gift Box</th>
+                                        <th style="width: 60px;" class="text-center">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody id="scheduleRowsContainer">
@@ -590,13 +790,14 @@ const PRESET_ICONS = [
 
 let perkCounter = 0;
 
-function addScheduleRow(day = null, coins = 300, extra = '') {
+function addScheduleRow(day = null, coins = 300, extra = '', existingImg = '') {
     const container = document.getElementById('scheduleRowsContainer');
     const rowCount = container.children.length;
     const currentDay = day !== null ? day : (rowCount + 1);
 
     const tr = document.createElement('tr');
     tr.id = `sched_row_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+    const mediaBadge = existingImg ? `<div class="small text-success text-truncate" style="max-width:190px;">✓ ${existingImg.split('/').pop()}</div>` : '';
     tr.innerHTML = `
         <td class="text-center fw-bold">
             <span class="badge bg-light text-dark border">Day ${currentDay}</span>
@@ -609,7 +810,12 @@ function addScheduleRow(day = null, coins = 300, extra = '') {
             </div>
         </td>
         <td>
-            <input type="text" name="schedule_extra[]" class="form-control form-control-sm" value="${extra || ''}" placeholder="e.g. Diamond Frame or null">
+            <input type="text" name="schedule_extra[]" class="form-control form-control-sm" value="${extra || ''}" placeholder="e.g. Video Gift Box / Frame">
+        </td>
+        <td>
+            <input type="file" name="schedule_files[]" class="form-control form-control-sm" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.svg,.gif">
+            <input type="hidden" name="schedule_existing_image[]" value="${existingImg || ''}">
+            ${mediaBadge}
         </td>
         <td class="text-center">
             <button type="button" class="btn btn-sm btn-outline-danger p-1" onclick="removeScheduleRow('${tr.id}')" title="Delete Row">
@@ -868,7 +1074,7 @@ function previewCardRewards(card) {
     new bootstrap.Modal(document.getElementById('framePreviewModal')).show();
 }
 
-function addPerkRow(title = '', tag = '30days', validity = '30days', icon = 'frame_diamond', image = '') {
+function addPerkRow(title = '', tag = '30days', validity = '30days', icon = 'frame_diamond', image = '', itemType = 'badge') {
     perkCounter++;
     const idx = perkCounter;
     const container = document.getElementById('perksContainer');
@@ -879,6 +1085,16 @@ function addPerkRow(title = '', tag = '30days', validity = '30days', icon = 'fra
         iconOptionsHtml += `<option value="${pi.key}" ${selected}>${pi.label}</option>`;
     });
 
+    const types = [
+        { k: 'badge', l: 'VIP Badge (Profile & Giftable)' },
+        { k: 'avatar_frame', l: 'Avatar Frame (Profile & Giftable)' },
+        { k: 'entry_effect', l: 'Entry Effect (Video/Image)' },
+        { k: 'gift_box', l: 'Gift Box (Video/Image)' },
+        { k: 'perk', l: 'VIP Privilege' },
+    ];
+    let typeOptionsHtml = types.map(t => `<option value="${t.k}" ${t.k === itemType ? 'selected' : ''}>${t.l}</option>`).join('');
+    const existingLabel = image ? `<div class="small text-success text-truncate mt-1">✓ ${image.split('/').pop()}</div>` : '';
+
     const div = document.createElement('div');
     div.className = 'p-3 rounded-3 border perk-row-box';
     div.id = `perk_box_${idx}`;
@@ -886,32 +1102,35 @@ function addPerkRow(title = '', tag = '30days', validity = '30days', icon = 'fra
     div.innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
             <span class="badge bg-warning text-dark fw-bold" style="font-size: 11px;">
-                <i class="fa-solid fa-sparkles me-1"></i> Reward Perk #${container.children.length + 1}
+                <i class="fa-solid fa-sparkles me-1"></i> VIP Privilege / Badge #${container.children.length + 1}
             </span>
             <button type="button" class="btn btn-sm btn-outline-danger p-1" onclick="document.getElementById('perk_box_${idx}').remove()" title="Remove Perk">
                 <i class="fa-solid fa-trash-can"></i> Remove
             </button>
         </div>
         <div class="row g-2">
-            <div class="col-12 col-md-4">
-                <label class="form-label small fw-semibold mb-1">Perk Title <span class="text-danger">*</span></label>
-                <input type="text" name="perk_title[]" class="form-control form-control-sm" placeholder="e.g. 30 Days Avatar Frame" value="${title}" required>
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Title <span class="text-danger">*</span></label>
+                <input type="text" name="perk_title[]" class="form-control form-control-sm" placeholder="e.g. Royal VIP Badge" value="${title}" required>
             </div>
-            <div class="col-12 col-md-2">
-                <label class="form-label small fw-semibold mb-1">Validity Tag</label>
-                <input type="text" name="perk_validity[]" class="form-control form-control-sm" placeholder="30days / 7days / x30" value="${validity || tag || '30days'}">
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Validity / Tag</label>
+                <input type="text" name="perk_validity[]" class="form-control form-control-sm" placeholder="30days" value="${validity || tag || '30days'}">
                 <input type="hidden" name="perk_tag[]" value="${tag || validity || '30days'}">
             </div>
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-semibold mb-1">Preset Icon</label>
-                <select name="perk_icon[]" class="form-select form-select-sm">
-                    ${iconOptionsHtml}
-                </select>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Item Type</label>
+                <select name="perk_item_type[]" class="form-select form-select-sm">${typeOptionsHtml}</select>
             </div>
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-semibold mb-1">Upload Custom Icon/Image</label>
-                <input type="file" name="perk_file_${idx}" class="form-control form-control-sm" accept="image/*">
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Fallback Icon</label>
+                <select name="perk_icon[]" class="form-select form-select-sm">${iconOptionsHtml}</select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1 text-primary"><i class="fa-solid fa-film me-1"></i> Upload Video / SVG / Image</label>
+                <input type="file" name="perk_files[]" class="form-control form-control-sm" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.svg,.svga,.gif">
                 <input type="hidden" name="perk_existing_image[]" value="${image || ''}">
+                ${existingLabel}
             </div>
         </div>
     `;
@@ -962,8 +1181,8 @@ function openEditCardModal(card) {
     // Populate Schedule Rows
     document.getElementById('scheduleRowsContainer').innerHTML = '';
     if (Array.isArray(card.daily_schedule) && card.daily_schedule.length > 0) {
-        card.daily_schedule.forEach(item => {
-            addScheduleRow(item.day, item.coins, item.extra || '');
+        card.daily_schedule.forEach((item, idx) => {
+            addScheduleRow(item.day || (idx + 1), item.coins || 0, item.extra || item.gift_title || '', item.image || '');
         });
     } else {
         autoGenerateSchedule();
@@ -974,7 +1193,7 @@ function openEditCardModal(card) {
     document.getElementById('perksContainer').innerHTML = '';
     if (Array.isArray(card.extra_rewards) && card.extra_rewards.length > 0) {
         card.extra_rewards.forEach(p => {
-            addPerkRow(p.title || '', p.tag || '30days', p.validity || p.tag || '30days', p.icon || 'frame_diamond', p.image || '');
+            addPerkRow(p.title || '', p.tag || '30days', p.validity || p.tag || '30days', p.icon || 'frame_diamond', p.image || '', p.item_type || 'badge');
         });
     } else {
         addPerkRow('30 Days Avatar Frame', '30days', '30days', 'frame_diamond');
@@ -987,43 +1206,83 @@ function openEditCardModal(card) {
 }
 
 // ----------------------------------------------------
-// Home Floating VIP Widget Live Preview & Form Binding
+// Home Floating VIP Widget Live Preview & Form Binding (Video & Image + Action Destination)
 // ----------------------------------------------------
 document.addEventListener('DOMContentLoaded', function () {
     const fileInput = document.getElementById('floatingBannerFileInput');
     const previewImg = document.getElementById('floatingWidgetPreviewImg');
+    const previewVideo = document.getElementById('floatingWidgetPreviewVideo');
     const resetBtn = document.getElementById('btnResetPreview');
     const newNotice = document.getElementById('newImageNotice');
-    const originalSrc = previewImg ? previewImg.src : '';
+    const originalImgSrc = previewImg ? previewImg.getAttribute('src') : '';
+    const originalVideoSrc = previewVideo ? previewVideo.getAttribute('src') : '';
+    const originalWasVideo = previewVideo && !previewVideo.classList.contains('d-none');
+    let previewObjectUrl = null;
 
     const inputTitle = document.getElementById('inputFloatingTitle');
     const previewTitle = document.getElementById('floatingPreviewTitle');
     const inputTag = document.getElementById('inputFloatingTag');
     const previewTag = document.getElementById('floatingPreviewTag');
+    const inputAction = document.getElementById('inputFloatingAction');
+    const previewActionBadge = document.getElementById('floatingPreviewActionBadge');
     const switchToggle = document.getElementById('floatingVipBannerSwitch');
     const badgeStatus = document.getElementById('floatingWidgetBadgeStatus');
 
-    if (fileInput && previewImg) {
+    if (fileInput && (previewImg || previewVideo)) {
         fileInput.addEventListener('change', function (e) {
             const file = e.target.files && e.target.files[0];
-            if (file) {
+            if (!file) return;
+
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+
+            const isVideo = (file.type && file.type.startsWith('video/')) || /\.(webm|mp4|mov|m4v|ogg)$/i.test(file.name);
+            if (isVideo && previewVideo) {
+                previewObjectUrl = URL.createObjectURL(file);
+                previewVideo.src = previewObjectUrl;
+                previewVideo.classList.remove('d-none');
+                previewVideo.play().catch(() => {});
+                if (previewImg) previewImg.classList.add('d-none');
+            } else if (previewImg) {
                 const reader = new FileReader();
                 reader.onload = function (evt) {
                     previewImg.src = evt.target.result;
-                    previewImg.style.transform = 'scale(1.08)';
-                    setTimeout(() => { previewImg.style.transform = 'scale(1)'; }, 300);
-                    if (resetBtn) resetBtn.classList.remove('d-none');
-                    if (newNotice) newNotice.classList.remove('d-none');
+                    previewImg.classList.remove('d-none');
+                    if (previewVideo) {
+                        previewVideo.pause();
+                        previewVideo.classList.add('d-none');
+                    }
                 };
                 reader.readAsDataURL(file);
             }
+
+            if (resetBtn) resetBtn.classList.remove('d-none');
+            if (newNotice) newNotice.classList.remove('d-none');
         });
     }
 
-    if (resetBtn && fileInput && previewImg) {
+    if (resetBtn && fileInput) {
         resetBtn.addEventListener('click', function () {
             fileInput.value = '';
-            previewImg.src = originalSrc;
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            if (originalWasVideo && previewVideo) {
+                previewVideo.src = originalVideoSrc;
+                previewVideo.classList.remove('d-none');
+                previewVideo.play().catch(() => {});
+                if (previewImg) previewImg.classList.add('d-none');
+            } else if (previewImg) {
+                previewImg.src = originalImgSrc;
+                previewImg.classList.remove('d-none');
+                if (previewVideo) {
+                    previewVideo.pause();
+                    previewVideo.classList.add('d-none');
+                }
+            }
             resetBtn.classList.add('d-none');
             if (newNotice) newNotice.classList.add('d-none');
         });
@@ -1038,6 +1297,18 @@ document.addEventListener('DOMContentLoaded', function () {
     if (inputTag && previewTag) {
         inputTag.addEventListener('input', function () {
             previewTag.textContent = this.value.trim() || 'Monthly Card';
+        });
+    }
+
+    if (inputAction && previewActionBadge) {
+        inputAction.addEventListener('change', function () {
+            if (this.value === 'OPEN_GAME_CENTER') {
+                previewActionBadge.className = 'badge bg-info text-dark rounded-pill px-2 py-1 mt-1';
+                previewActionBadge.innerHTML = '<i class="fa-solid fa-gamepad me-1"></i> Click → Game Center';
+            } else {
+                previewActionBadge.className = 'badge bg-primary text-white rounded-pill px-2 py-1 mt-1';
+                previewActionBadge.innerHTML = '<i class="fa-solid fa-crown me-1"></i> Click → Weekly/Monthly VIP';
+            }
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\CustomerProfileIcon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,13 +23,76 @@ class CustomerProfileIconAdminController extends Controller
         $defaultIconsCount = $totalIcons - $customUploadedCount;
         $activeIconsCount = $icons->where('is_active', true)->count();
 
+        $allSettings = AppSetting::getAllCached();
+        $bgKeys = [
+            'profile_page_bg'             => 'Profile ("Me") Full Page Background (1080×2340)',
+            'profile_my_gems_bg'          => 'My Gems Card',
+            'profile_beans_center_bg'     => 'Beans Center Card',
+            'profile_spend_less_banner_bg'=> 'Spend Less, Get More Gems! Banner',
+            'profile_menu_grid_bg'        => 'Action Menu Grid (SVIP / Bag / etc.)',
+            'profile_settings_bg'         => 'Settings Card',
+            'profile_report_bg'           => 'Report a Problem / Safety Feedback',
+            'profile_gifts_received_bg'   => 'Gifts Received Card',
+        ];
+        $profileBgs = [];
+        foreach ($bgKeys as $k => $label) {
+            $profileBgs[$k] = [
+                'label' => $label,
+                'path'  => $allSettings[$k] ?? null,
+            ];
+        }
+
         return view('admin.customer-profile-icons.index', compact(
             'icons',
+            'profileBgs',
             'totalIcons',
             'customUploadedCount',
             'defaultIconsCount',
             'activeIconsCount'
         ));
+    }
+
+    /**
+     * Save or remove background images for all Profile ("Me") screen cards.
+     */
+    public function updateBackgrounds(Request $request)
+    {
+        $bgKeys = [
+            'profile_page_bg',
+            'profile_my_gems_bg',
+            'profile_beans_center_bg',
+            'profile_spend_less_banner_bg',
+            'profile_menu_grid_bg',
+            'profile_settings_bg',
+            'profile_report_bg',
+            'profile_gifts_received_bg',
+        ];
+
+        $rules = [];
+        foreach ($bgKeys as $k) {
+            $rules["bg_file_{$k}"] = 'nullable|file|mimes:png,jpg,jpeg,webp,svg,gif|max:20480';
+        }
+        $request->validate($rules);
+
+        $dest = public_path('uploads/profile_backgrounds');
+        if (!File::exists($dest)) {
+            File::makeDirectory($dest, 0777, true, true);
+        }
+
+        foreach ($bgKeys as $k) {
+            if ($request->boolean("remove_{$k}")) {
+                AppSetting::updateOrCreate(['key' => $k], ['value' => null]);
+            } elseif ($request->hasFile("bg_file_{$k}")) {
+                $file = $request->file("bg_file_{$k}");
+                $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+                $filename = $k . '_' . time() . '_' . Str::random(5) . '.' . $ext;
+                $file->move($dest, $filename);
+                AppSetting::updateOrCreate(['key' => $k], ['value' => 'uploads/profile_backgrounds/' . $filename]);
+            }
+        }
+
+        AppSetting::clearCache();
+        return back()->with('success', 'Profile ("Me") Screen Card Backgrounds updated successfully!');
     }
 
     /**

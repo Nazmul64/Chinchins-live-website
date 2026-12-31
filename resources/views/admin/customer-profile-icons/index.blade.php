@@ -48,6 +48,86 @@
         </div>
     @endif
 
+    <!-- Profile ("Me") Screen Card Background Images -->
+    @php $bgOrigin = request()->getSchemeAndHttpHost(); @endphp
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden bg-white">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-images text-warning me-2"></i> Profile ("Me") Screen Card Background Images</h5>
+                <p class="text-muted small mb-0">Upload custom background images for every card on the user's Profile ("Me") screen (My Gems, Beans Center, Spend Less, Menu Grid, Settings, Safety Report, Gifts Received).</p>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-3">
+                @foreach($profileBgs ?? [] as $bgKey => $bgInfo)
+                    @php
+                        $rawPath = $bgInfo['path'] ?? null;
+                        $bgPreview = $rawPath ? (str_starts_with($rawPath, 'http') ? $rawPath : $bgOrigin . '/' . ltrim($rawPath, '/')) : null;
+                    @endphp
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <div class="p-3 rounded-3 border h-100 d-flex flex-column" style="background: #f8fafc;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold small text-dark">{{ $bgInfo['label'] }}</span>
+                                <span class="badge {{ $bgPreview ? 'bg-success' : 'bg-secondary' }}" style="font-size: 10px;">
+                                    {{ $bgPreview ? 'Active' : 'Default' }}
+                                </span>
+                            </div>
+                            <div class="rounded-3 mb-3 d-flex align-items-center justify-content-center overflow-hidden" style="height: 105px; background: #161128; border: 1px solid rgba(0,0,0,0.1);">
+                                @if($bgPreview)
+                                    <img src="{{ $bgPreview }}?v={{ time() }}" alt="{{ $bgInfo['label'] }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                @else
+                                    <span class="small text-white-50"><i class="fa-solid fa-image me-1"></i> No Image Uploaded</span>
+                                @endif
+                            </div>
+                            <div class="d-flex gap-2 mt-auto">
+                                <button type="button" class="btn btn-primary btn-sm flex-fill fw-bold" data-bs-toggle="modal" data-bs-target="#editProfileBgModal_{{ $bgKey }}">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i> {{ $bgPreview ? 'Edit' : 'Upload' }}
+                                </button>
+                                @if($bgPreview)
+                                    <form action="{{ route('admin.customer-profile-icons.backgrounds') }}" method="POST" class="flex-fill" onsubmit="return confirm('Delete background for {{ $bgInfo['label'] }}?')">
+                                        @csrf
+                                        <input type="hidden" name="remove_{{ $bgKey }}" value="1">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 fw-bold">
+                                            <i class="fa-solid fa-trash me-1"></i> Delete
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Edit / Upload Modal for this Card Background --}}
+                    <div class="modal fade" id="editProfileBgModal_{{ $bgKey }}" tabindex="-1">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <form action="{{ route('admin.customer-profile-icons.backgrounds') }}" method="POST" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="modal-header">
+                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-image text-warning me-2"></i> {{ $bgInfo['label'] }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        @if($bgPreview)
+                                            <div class="mb-3 rounded-3 overflow-hidden" style="height: 130px; background: #161128;">
+                                                <img src="{{ $bgPreview }}?v={{ time() }}" alt="{{ $bgInfo['label'] }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                            </div>
+                                        @endif
+                                        <label class="form-label small fw-bold">Upload New Background Image (PNG / JPG / WEBP / SVG / GIF)</label>
+                                        <input type="file" name="bg_file_{{ $bgKey }}" class="form-control" accept=".png,.jpg,.jpeg,.webp,.svg,.gif" required>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-cloud-arrow-up me-1"></i> Update Background</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
     <!-- Metric Counter Cards -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">

@@ -1121,6 +1121,9 @@ Route::prefix('vip-cards')->group(function () {
     Route::post('/purchase', [\App\Http\Controllers\Api\VipCardApiController::class, 'purchase']);
     Route::post('/buy', [\App\Http\Controllers\Api\VipCardApiController::class, 'purchase']);
     Route::post('/claim-daily', [\App\Http\Controllers\Api\VipCardApiController::class, 'claimDaily']);
+    Route::get('/my-items', [\App\Http\Controllers\Api\VipCardApiController::class, 'myItems']);
+    Route::post('/items/{id}/equip', [\App\Http\Controllers\Api\VipCardApiController::class, 'equipItem'])->whereNumber('id');
+    Route::post('/items/{id}/gift', [\App\Http\Controllers\Api\VipCardApiController::class, 'giftItem'])->whereNumber('id');
     Route::post('/claim', [\App\Http\Controllers\Api\VipCardApiController::class, 'claimDaily']);
 });
 
@@ -1135,6 +1138,9 @@ Route::prefix('premium-vip')->group(function () {
     Route::post('/purchase', [\App\Http\Controllers\Api\VipCardApiController::class, 'purchase']);
     Route::post('/buy', [\App\Http\Controllers\Api\VipCardApiController::class, 'purchase']);
     Route::post('/claim-daily', [\App\Http\Controllers\Api\VipCardApiController::class, 'claimDaily']);
+    Route::get('/my-items', [\App\Http\Controllers\Api\VipCardApiController::class, 'myItems']);
+    Route::post('/items/{id}/equip', [\App\Http\Controllers\Api\VipCardApiController::class, 'equipItem'])->whereNumber('id');
+    Route::post('/items/{id}/gift', [\App\Http\Controllers\Api\VipCardApiController::class, 'giftItem'])->whereNumber('id');
     Route::post('/claim', [\App\Http\Controllers\Api\VipCardApiController::class, 'claimDaily']);
 });
 
@@ -1524,6 +1530,8 @@ Route::get('/leaderboard/history', [\App\Http\Controllers\Api\LeaderboardApiCont
 Route::get('/svip/packages', [\App\Http\Controllers\Api\SvipApiController::class, 'packages']);
 Route::get('/svip/levels', [\App\Http\Controllers\Api\SvipApiController::class, 'levels']);
 Route::get('/svip/levels/{id}', [\App\Http\Controllers\Api\SvipApiController::class, 'levelDetails'])->whereNumber('id');
+Route::get('/svip/banners', [\App\Http\Controllers\Api\SvipApiController::class, 'banners']);
+Route::get('/svip/shop', [\App\Http\Controllers\Api\SvipApiController::class, 'shop']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/leaderboard/me', [\App\Http\Controllers\Api\LeaderboardApiController::class, 'myRank']);
@@ -1537,6 +1545,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/svip/purchase', [\App\Http\Controllers\Api\SvipApiController::class, 'purchase']);
     Route::get('/svip/my-membership', [\App\Http\Controllers\Api\SvipApiController::class, 'myMembership']);
     Route::get('/svip/benefits', [\App\Http\Controllers\Api\SvipApiController::class, 'benefits']);
+    Route::post('/svip/shop/redeem', [\App\Http\Controllers\Api\SvipApiController::class, 'redeemShopItem']);
+    Route::get('/svip/shop/redemptions', [\App\Http\Controllers\Api\SvipApiController::class, 'shopRedemptions']);
 });
 
 // ✨ Admin-Controlled TikTok Camera Filters & User Feature Permissions APIs

@@ -36,7 +36,7 @@ class AppSetting extends Model
             'floating_vip_banner_enabled' => '1',
             'floating_vip_banner_title'   => 'Extra Gems',
             'floating_vip_banner_tag'     => 'Monthly Card',
-            'floating_vip_banner_image'   => 'assets/images/vip/vip_privilege_full_motion.svg',
+            'floating_vip_banner_image'   => 'uploads/floating_action_icons/offervideo.webm',
             'floating_vip_banner_action'  => 'OPEN_PREMIUM_VIP',
             'company_name'                => 'Chinchins Live Network Inc.',
             'official_website'            => 'https://chinchins.live',
@@ -160,11 +160,15 @@ class AppSetting extends Model
         $appTagline = $all['app_tagline'] ?? 'Meet, Chat & Video Call Live';
         $logoUrl = static::getBrandLogoUrl();
 
-        $floatingBannerImage = $all['floating_vip_banner_image'] ?? 'assets/images/vip/vip_privilege_full_motion.svg';
+        $floatingBannerImage = $all['floating_vip_banner_image'] ?? 'uploads/floating_action_icons/offervideo.webm';
         $floatingBannerImageUrl = url(ltrim($floatingBannerImage, '/'));
         if (str_starts_with($floatingBannerImage, 'http://') || str_starts_with($floatingBannerImage, 'https://')) {
             $floatingBannerImageUrl = $floatingBannerImage;
         }
+        $floatingExt = strtolower(pathinfo(parse_url($floatingBannerImage, PHP_URL_PATH) ?: $floatingBannerImage, PATHINFO_EXTENSION));
+        $floatingMediaType = in_array($floatingExt, ['webm', 'mp4', 'mov', 'm4v', 'ogg'], true) ? 'video' : 'image';
+        $floatingAction = $all['floating_vip_banner_action'] ?? 'OPEN_PREMIUM_VIP';
+        $floatingTargetScreen = $floatingAction === 'OPEN_GAME_CENTER' ? '/games-center' : '/premium-vip';
 
         return [
             'app_name'                    => $appName,
@@ -180,8 +184,12 @@ class AppSetting extends Model
                 'title'         => $all['floating_vip_banner_title'] ?? 'Extra Gems',
                 'tag'           => $all['floating_vip_banner_tag'] ?? 'Monthly Card',
                 'image_url'     => $floatingBannerImageUrl,
-                'action_type'   => $all['floating_vip_banner_action'] ?? 'OPEN_PREMIUM_VIP',
-                'target_screen' => '/premium-vip',
+                'media_url'     => $floatingBannerImageUrl,
+                'video_url'     => $floatingMediaType === 'video' ? $floatingBannerImageUrl : null,
+                'media_type'    => $floatingMediaType,
+                'action_type'   => $floatingAction,
+                'target_action' => $floatingAction,
+                'target_screen' => $floatingTargetScreen,
             ],
         ];
     }

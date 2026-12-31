@@ -11,6 +11,7 @@ class SvipMonthlyPoint extends Model
         'month',
         'total_eligible_diamonds',
         'total_points',
+        'spent_points',
         'current_level',
         'next_level',
     ];

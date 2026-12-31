@@ -16,21 +16,7 @@ class SpendLessCardAdminController extends Controller
      */
     public function index()
     {
-        $cards = SpendLessCard::orderBy('sort_order', 'asc')->get();
-        $totalCards = $cards->count();
-        $activeCards = $cards->where('is_active', true)->count();
-        $totalSubscriptions = UserSpendLessSubscription::count();
-        $activeSubscriptions = UserSpendLessSubscription::where('status', 'active')
-            ->where('expires_at', '>', now())
-            ->count();
-
-        return view('admin.spend-less-cards.index', compact(
-            'cards',
-            'totalCards',
-            'activeCards',
-            'totalSubscriptions',
-            'activeSubscriptions'
-        ));
+        return redirect()->route('admin.vip-cards.index');
     }
 
     /**

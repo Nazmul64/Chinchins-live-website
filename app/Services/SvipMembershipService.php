@@ -2,13 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\SvipAsset;
+use App\Models\SvipBanner;
 use App\Models\SvipLevel;
 use App\Models\SvipLevelPrivilege;
 use App\Models\SvipMembershipLog;
 use App\Models\SvipMonthlyPoint;
+use App\Models\SvipPointRedemption;
 use App\Models\SvipPointTransaction;
 use App\Models\SvipPrivilege;
 use App\Models\SvipSetting;
+use App\Models\SvipShopItem;
 use App\Models\SvipUpgradeHistory;
 use App\Models\User;
 use App\Models\UserSvipMembership;
@@ -169,6 +173,8 @@ class SvipMembershipService
 
         $monthly = SvipMonthlyPoint::where('user_id', $user->id)->where('month', $month)->first();
         $monthlyPoints = (int) ($monthly?->total_points ?? 0);
+        $spentPoints = (int) ($monthly?->spent_points ?? 0);
+        $availablePoints = max(0, $monthlyPoints - $spentPoints);
         $targetPoints = (int) ($nextLevel?->required_points ?? $currentLevel?->monthly_target ?? 400);
         $remaining = max(0, $targetPoints - $monthlyPoints);
         $progress = $targetPoints > 0 ? min(1.0, $monthlyPoints / $targetPoints) : 1.0;
@@ -179,26 +185,46 @@ class SvipMembershipService
 
         $formattedLevels = $levels->map(fn (SvipLevel $lvl) => $this->formatLevel($lvl, $currentLevelNum, $monthlyPoints))->values()->all();
 
-        $defaultFramePath = \App\Models\SvipAsset::where('asset_type', 'frame')->where('status', true)->value('asset_url');
+        $defaultFramePath = SvipAsset::where('asset_type', 'frame')->where('status', true)->value('asset_url');
         $currentFramePath = $currentLevel?->assets?->firstWhere('asset_type', 'frame')?->asset_url ?: $defaultFramePath;
+        $activeAssets = $isActive && $currentLevel
+            ? $currentLevel->assets->where('status', true)->map(fn ($a) => [
+                'id'         => $a->id,
+                'asset_type' => $a->asset_type,
+                'title'      => $a->title,
+                'asset_url'  => $this->resolveAssetUrl($a->asset_url),
+                'media_type' => $this->detectMediaType($a->asset_url),
+            ])->values()->all()
+            : [];
 
         return [
-            'status'                 => true,
-            'success'                => true,
-            'current_level_number'   => $currentLevelNum,
-            'current_level_name'     => $currentLevel?->name ?? 'SVIP0',
-            'current_tier_label'     => $currentLevel?->tier_label ?? 'Free Member',
-            'current_color_hex'      => $currentLevel?->color_hex ?? '#64748B',
-            'current_badge_icon_url' => $this->resolveAssetUrl($currentLevel?->badge_icon),
-            'current_frame_url'      => $this->resolveAssetUrl($currentFramePath),
-            'is_active'              => (bool) $isActive,
-            'membership_status'    => $isActive ? 'active' : ($membership ? 'expired' : 'free'),
-            'activated_at'         => $membership?->activated_at?->toIso8601String(),
-            'expires_at'           => $membership?->expires_at?->toIso8601String(),
-            'days_remaining'       => $daysRemaining,
-            'monthly_progress'     => [
+            'status'                   => true,
+            'success'                  => true,
+            'current_level_number'     => $currentLevelNum,
+            'current_level_name'       => $currentLevel?->name ?? 'SVIP0',
+            'current_tier_label'       => $currentLevel?->tier_label ?? 'Free Member',
+            'current_color_hex'        => $currentLevel?->color_hex ?? '#64748B',
+            'current_badge_icon_url'   => $this->resolveAssetUrl($currentLevel?->badge_icon),
+            'current_badge_media_type' => $this->detectMediaType($currentLevel?->badge_icon),
+            'current_frame_url'        => $this->resolveAssetUrl($currentFramePath),
+            'is_active'                => (bool) $isActive,
+            'membership_status'        => $isActive ? 'active' : ($membership ? 'expired' : 'free'),
+            'activated_at'             => $membership?->activated_at?->toIso8601String(),
+            'expires_at'               => $membership?->expires_at?->toIso8601String(),
+            'days_remaining'           => $daysRemaining,
+            'available_points'         => $availablePoints,
+            'banners'                  => $this->getActiveBanners(),
+            'backgrounds'              => [
+                'hero_card_bg_url'        => $this->resolveAssetUrl(SvipSetting::getVal('hero_card_bg')),
+                'points_shop_card_bg_url' => $this->resolveAssetUrl(SvipSetting::getVal('points_shop_card_bg')),
+                'page_bg_url'             => $this->resolveAssetUrl(SvipSetting::getVal('page_bg')),
+            ],
+            'active_assets'            => $activeAssets,
+            'monthly_progress'         => [
                 'month'                   => $month,
                 'current_points'          => $monthlyPoints,
+                'spent_points'            => $spentPoints,
+                'available_points'        => $availablePoints,
                 'target_points'           => $targetPoints,
                 'remaining_points'        => $remaining,
                 'progress_ratio'          => round($progress, 4),
@@ -212,22 +238,93 @@ class SvipMembershipService
         ];
     }
 
+    private ?array $minPrivilegeLevelMap = null;
+
+    private function getMinPrivilegeLevelMap(): array
+    {
+        if ($this->minPrivilegeLevelMap !== null) {
+            return $this->minPrivilegeLevelMap;
+        }
+        $rows = DB::table('svip_level_privileges as lp')
+            ->join('svip_levels as l', 'l.id', '=', 'lp.svip_level_id')
+            ->where('lp.is_enabled', true)
+            ->where('l.level_number', '>', 0)
+            ->groupBy('lp.privilege_id')
+            ->selectRaw('lp.privilege_id, MIN(l.level_number) as min_lvl')
+            ->pluck('min_lvl', 'privilege_id')
+            ->toArray();
+        $this->minPrivilegeLevelMap = $rows;
+        return $rows;
+    }
+
+    public function detectMediaType(?string $path): string
+    {
+        if (empty($path)) {
+            return 'image';
+        }
+        $clean = strtolower((string) parse_url($path, PHP_URL_PATH));
+        if (preg_match('/\.(mp4|webm|mov|m4v)$/', $clean)) {
+            return 'video';
+        }
+        return 'image';
+    }
+
+    public function getActiveBanners(): array
+    {
+        return SvipBanner::where('status', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (SvipBanner $b) => [
+                'id'          => $b->id,
+                'title'       => $b->title,
+                'subtitle'    => $b->subtitle,
+                'button_text' => $b->button_text ?: 'Go Complete',
+                'media_url'   => $this->resolveAssetUrl($b->media_url),
+                'media_type'  => $b->media_type ?: $this->detectMediaType($b->media_url),
+                'action_url'  => $b->action_url,
+            ])
+            ->values()
+            ->all();
+    }
+
     public function formatLevel(SvipLevel $lvl, int $userActiveLevel = 0, int $userMonthlyPoints = 0): array
     {
+        $codeToAssetType = [
+            'avatar_frame'      => 'frame',
+            'vip_nameplate'     => 'nameplate',
+            'profile_card'      => 'profile_card',
+            'entry_banner'      => 'entry_banner',
+            'entry_effect'      => 'entry_effect',
+            'vip_chat_identity' => 'chat_bubble',
+        ];
+        $minLevelMap = $this->getMinPrivilegeLevelMap();
+        $activeAssetsByType = $lvl->assets->where('status', true)->keyBy('asset_type');
+
         $privileges = $lvl->levelPrivileges
             ->filter(fn ($lp) => $lp->privilege && $lp->privilege->status)
             ->sortBy(fn ($lp) => $lp->privilege->sort_order)
-            ->map(fn ($lp) => [
-                'id'              => $lp->privilege->id,
-                'code'            => $lp->privilege->code,
-                'name'            => $lp->privilege->name,
-                'subtitle'        => $lp->privilege->subtitle,
-                'category'        => $lp->privilege->category,
-                'icon'            => $lp->privilege->icon,
-                'is_enabled'      => (bool) $lp->is_enabled,
-                'is_unlocked'     => (bool) $lp->is_enabled && ($userActiveLevel >= $lvl->level_number || $lvl->level_number > 0),
-                'privilege_value' => $lp->privilege_value,
-            ])
+            ->map(function ($lp) use ($codeToAssetType, $activeAssetsByType, $minLevelMap, $userActiveLevel, $lvl) {
+                $code = $lp->privilege->code;
+                $assetType = $codeToAssetType[$code] ?? null;
+                $asset = $assetType ? $activeAssetsByType->get($assetType) : null;
+                $rawMedia = $asset?->asset_url ?: $lp->privilege->icon_url;
+
+                return [
+                    'id'                => $lp->privilege->id,
+                    'code'              => $code,
+                    'name'              => $lp->privilege->name,
+                    'subtitle'          => $lp->privilege->subtitle,
+                    'category'          => $lp->privilege->category,
+                    'icon'              => $lp->privilege->icon,
+                    'media_url'         => $this->resolveAssetUrl($rawMedia),
+                    'media_type'        => $this->detectMediaType($rawMedia),
+                    'required_level'    => (int) ($minLevelMap[$lp->privilege->id] ?? 1),
+                    'is_enabled'        => (bool) $lp->is_enabled,
+                    'is_unlocked'       => (bool) $lp->is_enabled && ($userActiveLevel >= $lvl->level_number && $lvl->level_number > 0),
+                    'privilege_value'   => $lp->privilege_value,
+                ];
+            })
             ->values()
             ->all();
 
@@ -241,6 +338,7 @@ class SvipMembershipService
             'color_hex'          => $lvl->color_hex,
             'badge_icon'         => $lvl->badge_icon,
             'badge_icon_url'     => $this->resolveAssetUrl($lvl->badge_icon),
+            'badge_media_type'   => $this->detectMediaType($lvl->badge_icon),
             'frame_url'          => $this->resolveAssetUrl($lvl->assets->firstWhere('asset_type', 'frame')?->asset_url),
             'required_points'    => $lvl->required_points,
             'monthly_target'     => $lvl->monthly_target,
@@ -256,6 +354,7 @@ class SvipMembershipService
                 'asset_type' => $a->asset_type,
                 'title'      => $a->title,
                 'asset_url'  => $this->resolveAssetUrl($a->asset_url),
+                'media_type' => $this->detectMediaType($a->asset_url),
             ])->values()->all(),
             'unlocked_count'     => collect($privileges)->where('is_enabled', true)->count(),
         ];
@@ -401,5 +500,174 @@ class SvipMembershipService
         }
 
         return $this->upgradeMembership($user, (int) $membership->svip_level_id, 'auto');
+    }
+
+    /**
+     * Get SVIP Points Shop items, user's available points & recent redemptions.
+     */
+    public function getShopData(?User $user, ?string $category = null): array
+    {
+        $month = $this->currentMonth();
+        $activeLevel = $user ? $this->getUserActiveLevelNumber($user->id) : 0;
+        $monthly = $user
+            ? SvipMonthlyPoint::where('user_id', $user->id)->where('month', $month)->first()
+            : null;
+        $totalPoints = (int) ($monthly?->total_points ?? 0);
+        $spentPoints = (int) ($monthly?->spent_points ?? 0);
+        $availablePoints = max(0, $totalPoints - $spentPoints);
+
+        $query = SvipShopItem::where('status', true)
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        if ($category && $category !== 'all') {
+            $query->where('category', strtolower($category));
+        }
+
+        $userRedemptionMap = $user
+            ? SvipPointRedemption::where('user_id', $user->id)
+                ->whereIn('status', ['fulfilled', 'pending'])
+                ->get()
+                ->groupBy('shop_item_id')
+            : collect();
+
+        $items = $query->get()->map(function (SvipShopItem $item) use ($activeLevel, $availablePoints, $userRedemptionMap) {
+            $lockedByLevel = $item->min_svip_level > 0 && $activeLevel < $item->min_svip_level;
+            $outOfStock = $item->stock !== null && $item->stock <= 0;
+            $itemOrders = $userRedemptionMap->get($item->id, collect());
+            $isOwned = $itemOrders->contains('status', 'fulfilled');
+            $hasPending = $itemOrders->contains('status', 'pending');
+
+            return [
+                'id'                 => $item->id,
+                'title'              => $item->title,
+                'subtitle'           => $item->subtitle ?: ($item->delivery_type === 'manual_service' ? 'Manual service' : 'Instant unlock'),
+                'category'           => $item->category,
+                'media_url'          => $this->resolveAssetUrl($item->media_url),
+                'media_type'         => $item->media_type ?: $this->detectMediaType($item->media_url),
+                'points_cost'        => (int) $item->points_cost,
+                'min_svip_level'     => (int) $item->min_svip_level,
+                'delivery_type'      => $item->delivery_type,
+                'stock'              => $item->stock,
+                'is_out_of_stock'    => $outOfStock,
+                'is_locked_by_level' => $lockedByLevel,
+                'is_owned'           => $isOwned,
+                'has_pending_order'  => $hasPending,
+                'can_afford'         => $availablePoints >= $item->points_cost,
+            ];
+        })->values()->all();
+
+        $redemptions = $user
+            ? SvipPointRedemption::where('user_id', $user->id)
+                ->orderByDesc('created_at')
+                ->limit(30)
+                ->get()
+                ->map(fn (SvipPointRedemption $r) => [
+                    'id'           => $r->id,
+                    'shop_item_id' => $r->shop_item_id,
+                    'item_title'   => $r->item_title,
+                    'category'     => $r->category,
+                    'points_spent' => $r->points_spent,
+                    'status'       => $r->status,
+                    'admin_note'   => $r->admin_note,
+                    'created_at'   => $r->created_at?->toIso8601String(),
+                    'fulfilled_at' => $r->fulfilled_at?->toIso8601String(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
+        return [
+            'status'               => true,
+            'success'              => true,
+            'available_points'     => $availablePoints,
+            'total_points'         => $totalPoints,
+            'spent_points'         => $spentPoints,
+            'current_level_number' => $activeLevel,
+            'month'                => $month,
+            'items'                => $items,
+            'redemptions'          => $redemptions,
+        ];
+    }
+
+    /**
+     * Atomically redeem an SVIP Points Shop item using user's available SVIP points.
+     */
+    public function redeemShopItem(User $user, int $itemId): array
+    {
+        $month = $this->currentMonth();
+
+        return DB::transaction(function () use ($user, $itemId, $month) {
+            $item = SvipShopItem::where('status', true)->lockForUpdate()->findOrFail($itemId);
+
+            $activeLevel = $this->getUserActiveLevelNumber($user->id);
+            if ($item->min_svip_level > 0 && $activeLevel < $item->min_svip_level) {
+                throw ValidationException::withMessages([
+                    'svip_level' => ["Requires SVIP{$item->min_svip_level} or higher to redeem this item."],
+                ]);
+            }
+
+            if ($item->stock !== null && $item->stock <= 0) {
+                throw ValidationException::withMessages([
+                    'stock' => ['This item is currently out of stock.'],
+                ]);
+            }
+
+            $monthly = SvipMonthlyPoint::where('user_id', $user->id)
+                ->where('month', $month)
+                ->lockForUpdate()
+                ->first();
+
+            $totalPoints = (int) ($monthly?->total_points ?? 0);
+            $spentPoints = (int) ($monthly?->spent_points ?? 0);
+            $availablePoints = max(0, $totalPoints - $spentPoints);
+
+            if ($availablePoints < $item->points_cost) {
+                throw ValidationException::withMessages([
+                    'points' => ["Insufficient SVIP Points. Need " . number_format($item->points_cost) . ", available " . number_format($availablePoints) . "."],
+                ]);
+            }
+
+            if ($monthly) {
+                $monthly->spent_points = $spentPoints + $item->points_cost;
+                $monthly->save();
+            }
+
+            if ($item->stock !== null) {
+                $item->decrement('stock');
+            }
+
+            $isInstant = $item->delivery_type === 'instant_unlock';
+            $now = now();
+
+            $redemption = SvipPointRedemption::create([
+                'user_id'          => $user->id,
+                'shop_item_id'     => $item->id,
+                'item_title'       => $item->title,
+                'category'         => $item->category,
+                'points_spent'     => $item->points_cost,
+                'redemption_month' => $month,
+                'status'           => $isInstant ? 'fulfilled' : 'pending',
+                'fulfilled_at'     => $isInstant ? $now : null,
+            ]);
+
+            SvipMembershipLog::create([
+                'user_id'    => $user->id,
+                'actor_id'   => $user->id,
+                'event'      => 'svip_shop_redeemed',
+                'details'    => [
+                    'shop_item_id' => $item->id,
+                    'item_title'   => $item->title,
+                    'points_spent' => $item->points_cost,
+                    'status'       => $redemption->status,
+                ],
+                'created_at' => $now,
+            ]);
+
+            return [
+                'redemption'       => $redemption,
+                'available_points' => max(0, $availablePoints - $item->points_cost),
+            ];
+        });
     }
 }

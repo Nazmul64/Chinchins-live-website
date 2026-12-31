@@ -343,12 +343,61 @@
                                 <td class="fw-bold">{{ number_format($rw->reward_value) }} {{ $rw->reward_type }}</td>
                                 <td>{{ $rw->badge_name ?? '—' }}</td>
                                 <td class="text-end">
-                                    <form method="POST" action="{{ route('admin.leaderboard.rewards.destroy', $rw->id) }}" class="d-inline">
+                                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editRewardModal{{ $rw->id }}"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                                    <form method="POST" action="{{ route('admin.leaderboard.rewards.destroy', $rw->id) }}" class="d-inline" onsubmit="return confirm('Delete this reward tier?')">
                                         @csrf @method('DELETE')
-                                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                                        <button class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i> Delete</button>
                                     </form>
                                 </td>
                             </tr>
+                            <div class="modal fade" id="editRewardModal{{ $rw->id }}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <form method="POST" action="{{ route('admin.leaderboard.rewards.update', $rw->id) }}">
+                                            @csrf
+                                            <div class="modal-header">
+                                                <h5 class="modal-title fw-bold">Edit Reward Tier #{{ $rw->id }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body row g-2">
+                                                <div class="col-6">
+                                                    <label class="form-label small">Category</label>
+                                                    <select name="category" class="form-select form-select-sm">
+                                                        @foreach(['svip','rich','charm'] as $c)
+                                                            <option value="{{ $c }}" {{ $rw->category === $c ? 'selected' : '' }}>{{ strtoupper($c) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label small">Period</label>
+                                                    <select name="period_type" class="form-select form-select-sm">
+                                                        @foreach(['daily','weekly','monthly'] as $pt)
+                                                            <option value="{{ $pt }}" {{ $rw->period_type === $pt ? 'selected' : '' }}>{{ ucfirst($pt) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="col-4"><label class="form-label small">Rank From</label><input type="number" name="rank_from" value="{{ $rw->rank_from }}" class="form-control form-control-sm" min="1" required></div>
+                                                <div class="col-4"><label class="form-label small">Rank To</label><input type="number" name="rank_to" value="{{ $rw->rank_to }}" class="form-control form-control-sm" min="1" required></div>
+                                                <div class="col-4">
+                                                    <label class="form-label small">Type</label>
+                                                    <select name="reward_type" class="form-select form-select-sm">
+                                                        @foreach(['diamonds','svip_points','badge','frame'] as $rt)
+                                                            <option value="{{ $rt }}" {{ $rw->reward_type === $rt ? 'selected' : '' }}>{{ $rt }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="col-6"><label class="form-label small">Reward Value</label><input type="number" name="reward_value" value="{{ $rw->reward_value }}" class="form-control form-control-sm" min="0" required></div>
+                                                <div class="col-6"><label class="form-label small">Badge Name</label><input type="text" name="badge_name" value="{{ $rw->badge_name }}" class="form-control form-control-sm"></div>
+                                                <div class="col-12"><label class="form-label small">Title</label><input type="text" name="title" value="{{ $rw->title }}" class="form-control form-control-sm"></div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                <button class="btn btn-primary btn-sm fw-bold">Update Reward</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
                         @endforeach
                     </tbody>
                 </table>
@@ -410,12 +459,44 @@
                                 <td>+{{ number_format($p->svip_points) }} pts</td>
                                 <td><span class="badge {{ $p->status ? 'bg-success' : 'bg-secondary' }}">{{ $p->status ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editPkgModal{{ $p->id }}"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
                                     <form method="POST" action="{{ route('admin.leaderboard.svip.toggle', $p->id) }}" class="d-inline">
                                         @csrf
-                                        <button class="btn btn-sm btn-outline-primary">{{ $p->status ? 'Disable' : 'Enable' }}</button>
+                                        <button class="btn btn-sm btn-outline-secondary">{{ $p->status ? 'Disable' : 'Enable' }}</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.leaderboard.svip.destroy', $p->id) }}" class="d-inline" onsubmit="return confirm('Delete {{ $p->name }}?')">
+                                        @csrf @method('DELETE')
+                                        <button class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i> Delete</button>
                                     </form>
                                 </td>
                             </tr>
+                            <div class="modal fade" id="editPkgModal{{ $p->id }}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <form method="POST" action="{{ route('admin.leaderboard.svip.update', $p->id) }}">
+                                            @csrf
+                                            <div class="modal-header">
+                                                <h5 class="modal-title fw-bold">Edit SVIP Package: {{ $p->name }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body row g-2">
+                                                <div class="col-6"><label class="form-label small">Name</label><input type="text" name="name" value="{{ $p->name }}" class="form-control form-control-sm" required></div>
+                                                <div class="col-6"><label class="form-label small">SVIP Level</label><input type="number" name="svip_level" value="{{ $p->svip_level }}" class="form-control form-control-sm" min="1" required></div>
+                                                <div class="col-4"><label class="form-label small">Price (💎)</label><input type="number" name="price" value="{{ $p->price }}" class="form-control form-control-sm" min="0" required></div>
+                                                <div class="col-4"><label class="form-label small">Days</label><input type="number" name="duration_days" value="{{ $p->duration_days }}" class="form-control form-control-sm" min="1" required></div>
+                                                <div class="col-4"><label class="form-label small">SVIP Points</label><input type="number" name="svip_points" value="{{ $p->svip_points }}" class="form-control form-control-sm" min="0" required></div>
+                                                <div class="col-6"><label class="form-label small">Nickname Color</label><input type="color" name="nickname_color" value="{{ $p->nickname_color ?: '#FFD700' }}" class="form-control form-control-color form-control-sm"></div>
+                                                <div class="col-6 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="status" value="1" {{ $p->status ? 'checked' : '' }}><label class="form-check-label small fw-bold">Active</label></div></div>
+                                                <div class="col-12"><label class="form-label small">Benefits (one per line)</label><textarea name="benefits_text" rows="3" class="form-control form-control-sm">{{ is_array($p->benefits) ? implode("\n", $p->benefits) : '' }}</textarea></div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                <button class="btn btn-primary btn-sm fw-bold">Update Package</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
                         @endforeach
                     </tbody>
                 </table>

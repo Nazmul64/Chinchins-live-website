@@ -154,6 +154,26 @@ class LeaderboardAdminController extends Controller
         return back()->with('success', 'Leaderboard reward tier saved.');
     }
 
+    public function updateReward(Request $request, int $id)
+    {
+        $reward = LeaderboardReward::findOrFail($id);
+        $validated = $request->validate([
+            'category'     => 'required|in:svip,rich,charm',
+            'period_type'  => 'required|in:daily,weekly,monthly',
+            'rank_from'    => 'required|integer|min:1',
+            'rank_to'      => 'required|integer|gte:rank_from',
+            'reward_type'  => 'required|in:diamonds,svip_points,badge,frame',
+            'reward_value' => 'required|numeric|min:0',
+            'badge_name'   => 'nullable|string|max:120',
+            'title'        => 'nullable|string|max:120',
+        ]);
+
+        $reward->update($validated + ['status' => $request->boolean('status', true)]);
+        $this->leaderboardService->logAudit(auth()->id(), 'reward_updated', null, $reward->category, $reward->toArray());
+
+        return back()->with('success', 'Leaderboard reward tier updated.');
+    }
+
     public function destroyReward(int $id)
     {
         $reward = LeaderboardReward::findOrFail($id);
@@ -195,6 +215,47 @@ class LeaderboardAdminController extends Controller
         return back()->with('success', "SVIP Package '{$pkg->name}' created.");
     }
 
+    public function updatePackage(Request $request, int $id)
+    {
+        $pkg = SvipPackage::findOrFail($id);
+        $validated = $request->validate([
+            'name'           => 'required|string|max:80',
+            'price'          => 'required|numeric|min:0',
+            'duration_days'  => 'required|integer|min:1',
+            'svip_level'     => 'required|integer|min:1|max:50',
+            'svip_points'    => 'required|integer|min:0',
+            'nickname_color' => 'nullable|string|max:32',
+            'benefits_text'  => 'nullable|string',
+        ]);
+
+        $benefits = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($validated['benefits_text'] ?? '')))));
+
+        $pkg->update([
+            'name'           => $validated['name'],
+            'price'          => $validated['price'],
+            'duration_days'  => $validated['duration_days'],
+            'svip_level'     => $validated['svip_level'],
+            'svip_points'    => $validated['svip_points'],
+            'nickname_color' => ($validated['nickname_color'] ?? null) ?: '#FFD700',
+            'benefits'       => $benefits,
+            'status'         => $request->boolean('status', true),
+            'sort_order'     => $validated['svip_level'],
+        ]);
+
+        $this->leaderboardService->logAudit(auth()->id(), 'svip_package_updated', null, 'svip', $pkg->toArray());
+
+        return back()->with('success', "SVIP Package '{$pkg->name}' updated.");
+    }
+
+    public function destroyPackage(int $id)
+    {
+        $pkg = SvipPackage::findOrFail($id);
+        $name = $pkg->name;
+        $this->leaderboardService->logAudit(auth()->id(), 'svip_package_deleted', null, 'svip', $pkg->toArray());
+        $pkg->delete();
+        return back()->with('success', "SVIP Package '{$name}' deleted.");
+    }
+
     public function togglePackage(int $id)
     {
         $pkg = SvipPackage::findOrFail($id);
@@ -212,7 +273,7 @@ class LeaderboardAdminController extends Controller
         $validated = $request->validate([
             'rank_position' => 'required|integer|min:1|max:100',
             'title'         => 'nullable|string|max:80',
-            'image'         => 'required|file|mimes:png,jpg,jpeg,webp,svg,gif|max:4096',
+            'image'         => 'required|file|mimes:png,jpg,jpeg,webp,svg,gif,mp4,webm,mov|max:20480',
         ]);
 
         $pos = (int) $validated['rank_position'];

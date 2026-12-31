@@ -111,6 +111,12 @@
                 $pkIsImage = $pkMediaUrl && preg_match('/\.(png|jpe?g|webp|gif)(\?|$)/i', $pkMediaUrl);
                 $pkLeftColor = $settings->pk_left_color ?: '#E11D48';
                 $pkRightColor = $settings->pk_right_color ?: '#2563EB';
+                $bannerWidthPct = (int) ($settings->banner_width_percent ?: 96);
+                $bannerHeightPx = (int) ($settings->banner_height ?: 44);
+                $tickerAvatarPx = (int) ($settings->ticker_avatar_size ?: 24);
+                $pkEmblemWidthPct = (int) ($settings->pk_emblem_width_percent ?: 92);
+                $pkEmblemHeightPx = (int) ($settings->pk_emblem_height ?: 210);
+                $pkAvatarPx = (int) ($settings->pk_avatar_size ?: 48);
                 $senderAvatar = auth()->user()?->avatar_url ?? 'https://ui-avatars.com/api/?name=Nazmul&background=f59e0b&color=fff&bold=true';
             @endphp
 
@@ -144,64 +150,42 @@
                                 </div>
                             </div>
 
-                            <!-- 2. Split Video Area + Hanging PK Timer + Dynamic PK Emblem Video -->
+                            <!-- 2. Split Video Area + Hanging PK Timer + Dynamic PK Emblem Intro (2s) -->
                             <div style="position:absolute; top:116px; left:0; right:0; height:230px; overflow:hidden; background:#090612;">
-                                <!-- Background Split Video Feeds (Left & Right Joined Users) -->
-                                <div style="position:absolute; inset:0; display:flex;">
-                                    <div style="flex:1; background:linear-gradient(155deg, {{ $pkLeftColor }}cc, #2a0a18 75%, #120610); position:relative;"></div>
-                                    <div style="flex:1; background:linear-gradient(205deg, {{ $pkRightColor }}cc, #0a1638 75%, #070b1a); position:relative;"></div>
-                                </div>
-
-                                <!-- Uploaded PK Battle Wings Emblem Video / Image -->
-                                @if($settings->pk_show_emblem && $pkIsVideo)
-                                    <video src="{{ $pkMediaUrl }}" autoplay loop muted playsinline
-                                           style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:2; pointer-events:none;"></video>
-                                @elseif($settings->pk_show_emblem && $pkIsImage)
-                                    <img src="{{ $pkMediaUrl }}" alt="PK Battle Emblem"
-                                         style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:2; pointer-events:none;">
-                                @endif
-
-                                <!-- Left & Right Joined Live Users (Profile Picture + Name directly on Left & Right Battle Panels) -->
-                                <div style="position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:space-between; padding:18px 14px 26px;">
-                                    <!-- Left Live User -->
-                                    <div style="width:42%; display:flex; flex-direction:column; align-items:center; text-align:center;">
-                                        <div style="position:relative;">
-                                            <img src="https://ui-avatars.com/api/?name=Misty+Roy&size=140&background=ec4899&color=fff&bold=true"
-                                                 alt="Misty Roy"
-                                                 style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2.5px solid #ffe47a; box-shadow:0 0 18px rgba(244,63,94,.75);">
-                                            <span style="position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); background:#e11d48; color:#fff; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:999px; border:1px solid #fff;">Lv.7</span>
-                                        </div>
-                                        <div style="margin-top:8px; font-size:12px; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">
-                                            Misty Roy
-                                        </div>
+                                <!-- Background: 2 Live Streaming Users Split-Screen Video Feeds -->
+                                <div style="position:absolute; inset:0; display:flex; gap:1px; background:#000;">
+                                    <!-- Left Live Video Feed -->
+                                    <div style="flex:1; position:relative; background:linear-gradient(155deg, #2d1b4e, #1a1030 65%, #0c0718); overflow:hidden;">
+                                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=360&h=480&fit=crop&crop=faces"
+                                             alt="Host 1 Live"
+                                             style="width:100%; height:100%; object-fit:cover; opacity:0.92;">
+                                        <span style="position:absolute; top:6px; left:6px; background:rgba(0,0,0,.55); color:#fff; font-size:9px; font-weight:700; padding:2px 6px; border-radius:999px;">
+                                            <span style="color:#22c55e;">●</span> LIVE
+                                        </span>
                                     </div>
-
-                                    <!-- Right Live User -->
-                                    <div style="width:42%; display:flex; flex-direction:column; align-items:center; text-align:center;">
-                                        <div style="position:relative;">
-                                            <img src="https://ui-avatars.com/api/?name=Riya+Khan&size=140&background=0ea5e9&color=fff&bold=true"
-                                                 alt="Riya Khan"
-                                                 style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2.5px solid #38bdf8; box-shadow:0 0 18px rgba(56,189,248,.75);">
-                                            <span style="position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); background:#2563eb; color:#fff; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:999px; border:1px solid #fff;">Lv.9</span>
-                                        </div>
-                                        <div style="margin-top:8px; font-size:12px; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">
-                                            Riya Khan
-                                        </div>
+                                    <!-- Right Live Video Feed -->
+                                    <div style="flex:1; position:relative; background:linear-gradient(205deg, #102a4e, #0c1933 65%, #070b1a); overflow:hidden;">
+                                        <img src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=360&h=480&fit=crop&crop=faces"
+                                             alt="Host 2 Live"
+                                             style="width:100%; height:100%; object-fit:cover; opacity:0.92;">
+                                        <span style="position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); color:#fff; font-size:9px; font-weight:700; padding:2px 6px; border-radius:999px;">
+                                            <span style="color:#38bdf8;">●</span> LIVE
+                                        </span>
                                     </div>
                                 </div>
 
                                 <!-- Hanging Centered "PK 04:32" Countdown Pill (Same as Flutter) -->
-                                <div style="position:absolute; top:0; left:50%; transform:translateX(-50%); z-index:6; background:rgba(26,21,43,.88); padding:2px 12px; border-radius:0 0 12px 12px; border:1px solid rgba(255,255,255,.22); border-top:none; font-size:10px; font-weight:800;">
+                                <div style="position:absolute; top:0; left:50%; transform:translateX(-50%); z-index:8; background:rgba(26,21,43,.88); padding:2px 12px; border-radius:0 0 12px 12px; border:1px solid rgba(255,255,255,.22); border-top:none; font-size:10px; font-weight:800;">
                                     PK 04:32
                                 </div>
 
-                                <!-- Bottom-Left & Bottom-Right Host Pills (Same as Flutter _buildPkBattleSplitScreen) -->
-                                <div style="position:absolute; left:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.55); padding:2px 8px 2px 3px; border-radius:999px;">
-                                    <img src="https://ui-avatars.com/api/?name=Misty+Roy&size=48&background=ec4899&color=fff&bold=true" style="width:18px; height:18px; border-radius:50%;">
+                                <!-- Bottom-Left & Bottom-Right Host Pills (Visible throughout Live PK Battle, Same as Flutter) -->
+                                <div style="position:absolute; left:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.6); padding:2px 8px 2px 3px; border-radius:999px;">
+                                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&h=60&fit=crop&crop=faces" style="width:18px; height:18px; border-radius:50%; object-fit:cover;">
                                     <span style="font-size:10px; font-weight:700;">Misty Roy</span>
                                 </div>
-                                <div style="position:absolute; right:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.55); padding:2px 8px 2px 3px; border-radius:999px;">
-                                    <img src="https://ui-avatars.com/api/?name=Riya+Khan&size=48&background=0ea5e9&color=fff&bold=true" style="width:18px; height:18px; border-radius:50%;">
+                                <div style="position:absolute; right:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.6); padding:2px 8px 2px 3px; border-radius:999px;">
+                                    <img src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=60&h=60&fit=crop&crop=faces" style="width:18px; height:18px; border-radius:50%; object-fit:cover;">
                                     <span style="font-size:10px; font-weight:700;">Riya Khan</span>
                                 </div>
                             </div>
@@ -213,6 +197,45 @@
                                         +
                                     </div>
                                 @endfor
+                            </div>
+                        </div>
+
+                        <!-- FULL-SCREEN PK BATTLE INTRO OVERLAY (Shows Full-Screen for 2 Seconds when 2 Users Join, then reveals Live Streaming PK!) -->
+                        <div id="pkEmblemOverlay"
+                             style="position:absolute; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
+                                    background:radial-gradient(circle at 50% 45%, rgba(30,14,56,0.94), rgba(10,6,20,0.98));
+                                    transition:opacity .4s ease, transform .4s ease; pointer-events:none; overflow:hidden;">
+                            <div id="pkEmblemBox" style="position:relative; width:{{ $pkEmblemWidthPct }}%; height:{{ $pkEmblemHeightPx }}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
+                                @if($settings->pk_show_emblem && $pkIsVideo)
+                                    <video id="pkEmblemVideo" src="{{ $pkMediaUrl }}" autoplay loop muted playsinline
+                                           style="position:absolute; left:50%; top:50%; width:155%; height:auto; transform:translate(-50%,-50%);"></video>
+                                @elseif($settings->pk_show_emblem && $pkIsImage)
+                                    <img src="{{ $pkMediaUrl }}" alt="PK Battle Emblem"
+                                         style="position:absolute; left:50%; top:50%; width:155%; height:auto; transform:translate(-50%,-50%);">
+                                @endif
+
+                                <!-- Both Joined Users' Profile Pictures & Names INSIDE the Red & Blue Panels Right Next to VS -->
+                                <div style="position:relative; z-index:9; width:76%; display:flex; align-items:center; justify-content:space-between; margin-top:26px;">
+                                    <!-- Left Joined User (Inside Red Panel, next to VS) -->
+                                    <div style="width:38%; display:flex; flex-direction:column; align-items:center; text-align:center;">
+                                        <img class="pk-preview-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&h=120&fit=crop&crop=faces"
+                                             alt="Misty Roy"
+                                             style="width:{{ $pkAvatarPx }}px; height:{{ $pkAvatarPx }}px; border-radius:50%; object-fit:cover; border:2.5px solid #ffe47a; box-shadow:0 2px 12px rgba(0,0,0,.8);">
+                                        <div style="margin-top:4px; font-size:10.5px; font-weight:800; color:#fff; background:rgba(0,0,0,.62); padding:2px 8px; border-radius:999px; white-space:nowrap;">
+                                            Misty Roy
+                                        </div>
+                                    </div>
+
+                                    <!-- Right Joined User (Inside Blue Panel, next to VS) -->
+                                    <div style="width:38%; display:flex; flex-direction:column; align-items:center; text-align:center;">
+                                        <img class="pk-preview-avatar" src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=120&h=120&fit=crop&crop=faces"
+                                             alt="Riya Khan"
+                                             style="width:{{ $pkAvatarPx }}px; height:{{ $pkAvatarPx }}px; border-radius:50%; object-fit:cover; border:2.5px solid #38bdf8; box-shadow:0 2px 12px rgba(0,0,0,.8);">
+                                        <div style="margin-top:4px; font-size:10.5px; font-weight:800; color:#fff; background:rgba(0,0,0,.62); padding:2px 8px; border-radius:999px; white-space:nowrap;">
+                                            Riya Khan
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -233,27 +256,27 @@
                             </div>
                         </div>
 
-                        <!-- LIVE GIFT TICKER DIRECTLY BELOW HEADER -->
+                        <!-- LIVE GIFT TICKER DIRECTLY BELOW HEADER & ABOVE PK BAR (Auto-hides after 2s) -->
                         <div id="previewTickerSlot"
-                             style="position:absolute; top:52px; left:4px; right:4px; z-index:20; transition:all .38s cubic-bezier(.22,1,.36,1);">
+                             style="position:absolute; top:48px; left:0; right:0; margin:0 auto; width:{{ $bannerWidthPct }}%; height:{{ $bannerHeightPx }}px; z-index:25; transition:all .35s cubic-bezier(.22,1,.36,1); overflow:hidden;">
                             @if($useVideoCanvas)
-                                <div style="position:relative; width:100%; line-height:0;">
+                                <div id="previewTickerInner" style="position:relative; width:100%; height:{{ $bannerHeightPx }}px; overflow:hidden;">
                                     <video src="{{ $mediaUrl }}" autoplay loop muted playsinline
-                                           style="width:100%; height:auto; display:block; pointer-events:none;"></video>
-                                    <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 11%; line-height:normal;">
-                                        <div style="display:flex; align-items:center; gap:5px; width:100%;">
-                                            <img src="{{ $senderAvatar }}" alt="Sender"
-                                                 style="width:24px; height:24px; border-radius:50%; object-fit:cover; border:1.5px solid #ffe47a; flex-shrink:0;">
-                                            <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10.5px; text-shadow:0 1px 4px rgba(0,0,0,.95);">
-                                                <span style="color: {{ $settings->username_color }}; font-weight:800;">Nazmul</span>
+                                           style="position:absolute; left:50%; top:50%; width:136%; height:auto; transform:translate(-50%, -50%); pointer-events:none;"></video>
+                                    <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 17%;">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; width:100%; overflow:hidden;">
+                                            <img class="ticker-preview-avatar" src="{{ $senderAvatar }}" alt="Sender"
+                                                 style="width:{{ $tickerAvatarPx }}px; height:{{ $tickerAvatarPx }}px; border-radius:50%; object-fit:cover; border:1.5px solid #ffe47a; flex-shrink:0;">
+                                            <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:9.5px; line-height:1.1; text-shadow:0 1px 4px rgba(0,0,0,.95);">
+                                                <span style="color: {{ $settings->username_color }}; font-weight:800;">N</span>
                                                 <span style="color: {{ $settings->text_color }};"> Sent </span>
                                                 <span style="color: {{ $settings->gift_name_color }}; font-weight:700;">Rose</span>
                                             </div>
-                                            <span style="font-size:14px; flex-shrink:0;">🌹</span>
-                                            <span style="color:#FFE47A; font-weight:900; font-style:italic; font-size:12.5px; text-shadow:0 1px 5px rgba(0,0,0,.95); flex-shrink:0;">x5</span>
+                                            <span style="font-size:12px; flex-shrink:0;">🌹</span>
+                                            <span style="color:#FFE47A; font-weight:900; font-style:italic; font-size:11px; text-shadow:0 1px 4px rgba(0,0,0,.95); flex-shrink:0;">x5</span>
                                             @if($settings->show_go_button)
                                                 <button type="button" onclick="handlePreviewGoClick()"
-                                                        style="border:1px solid rgba(255,255,255,.7); background:linear-gradient(135deg,#00d4ff,#007bff); color:#fff; font-weight:800; font-size:9.5px; padding:2px 8px; border-radius:999px; cursor:pointer; flex-shrink:0;">
+                                                        style="border:1px solid rgba(255,255,255,.85); background:linear-gradient(135deg,#00d4ff,#007bff); color:#fff; font-weight:900; font-size:10.5px; padding:3px 10px; border-radius:999px; cursor:pointer; flex-shrink:0; line-height:1.2; box-shadow:0 2px 6px rgba(0,123,255,.55);">
                                                     Go
                                                 </button>
                                             @endif
@@ -261,28 +284,28 @@
                                     </div>
                                 </div>
                             @else
-                                <div style="position:relative; width:100%; height:{{ max(40, min(56, $settings->banner_height)) }}px;
+                                <div style="position:relative; width:100%; height:40px;
                                             border-radius:{{ $settings->border_radius }}px;
                                             border:{{ $settings->border_width }}px solid {{ $settings->border_color }};
                                             background:{{ $settings->background_value ?: 'linear-gradient(90deg,#7c0a1e,#c21833,#5c0716)' }};
-                                            overflow:hidden; display:flex; align-items:center; padding:0 8px; gap:6px;">
+                                            overflow:hidden; display:flex; align-items:center; padding:0 8px; gap:5px;">
                                     @if($settings->background_type === 'image' && $isImage)
                                         <img src="{{ $mediaUrl }}" alt="Ticker Banner"
                                              style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0;">
                                     @endif
                                     <div style="position:relative; z-index:2; display:flex; align-items:center; gap:5px; width:100%;">
                                         <img src="{{ $senderAvatar }}" alt="Sender"
-                                             style="width:24px; height:24px; border-radius:50%; object-fit:cover; border:1.5px solid #ffe47a; flex-shrink:0;">
-                                        <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10.5px; text-shadow:0 1px 4px rgba(0,0,0,.95);">
-                                            <span style="color: {{ $settings->username_color }}; font-weight:800;">Nazmul</span>
+                                             style="width:20px; height:20px; border-radius:50%; object-fit:cover; border:1.5px solid #ffe47a; flex-shrink:0;">
+                                        <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:9.5px; text-shadow:0 1px 4px rgba(0,0,0,.95);">
+                                            <span style="color: {{ $settings->username_color }}; font-weight:800;">N</span>
                                             <span style="color: {{ $settings->text_color }};"> Sent </span>
                                             <span style="color: {{ $settings->gift_name_color }}; font-weight:700;">Rose</span>
                                         </div>
-                                        <span style="font-size:14px; flex-shrink:0;">🌹</span>
-                                        <span style="color:#FFE47A; font-weight:900; font-style:italic; font-size:12.5px; flex-shrink:0;">x5</span>
+                                        <span style="font-size:12px; flex-shrink:0;">🌹</span>
+                                        <span style="color:#FFE47A; font-weight:900; font-style:italic; font-size:11px; flex-shrink:0;">x5</span>
                                         @if($settings->show_go_button)
                                             <button type="button" onclick="handlePreviewGoClick()"
-                                                    style="border:1px solid rgba(255,255,255,.7); background:linear-gradient(135deg,#00d4ff,#007bff); color:#fff; font-weight:800; font-size:9.5px; padding:2px 8px; border-radius:999px; cursor:pointer; flex-shrink:0;">
+                                                    style="border:1px solid rgba(255,255,255,.75); background:linear-gradient(135deg,#00d4ff,#007bff); color:#fff; font-weight:800; font-size:8.5px; padding:1px 6px; border-radius:999px; cursor:pointer; flex-shrink:0;">
                                                 Go
                                             </button>
                                         @endif
@@ -356,8 +379,29 @@
     <script>
         (function () {
             let pkLeft = 1250, pkRight = 980;
-            const durationMs = {{ (int) $settings->display_duration_ms }};
             let hideTimer = null;
+            let pkEmblemTimer = null;
+
+            window.playPkEmblemIntro = function () {
+                const emblem = document.getElementById('pkEmblemOverlay');
+                const vid = document.getElementById('pkEmblemVideo');
+                if (!emblem) return;
+                clearTimeout(pkEmblemTimer);
+                emblem.style.display = 'flex';
+                emblem.style.opacity = '1';
+                emblem.style.transform = 'scale(1)';
+                if (vid) {
+                    try { vid.currentTime = 0; vid.play(); } catch (_) {}
+                }
+                // Full-screen PK intro auto-hides after 2 seconds -> reveals live streaming PK
+                pkEmblemTimer = setTimeout(function () {
+                    emblem.style.opacity = '0';
+                    emblem.style.transform = 'scale(1.06)';
+                    setTimeout(function () {
+                        if (emblem.style.opacity === '0') emblem.style.display = 'none';
+                    }, 400);
+                }, 2000);
+            };
 
             window.switchPreviewMode = function (mode) {
                 const solo = document.getElementById('previewSoloStage');
@@ -371,6 +415,7 @@
                     pkChat.style.display = 'block';
                     btnPk.className = 'btn btn-danger fw-semibold';
                     btnSolo.className = 'btn btn-outline-light fw-semibold';
+                    playPkEmblemIntro();
                 } else {
                     solo.style.display = 'block';
                     pk.style.display = 'none';
@@ -390,11 +435,11 @@
                 if (!slot) return;
                 clearTimeout(hideTimer);
                 slot.style.opacity = '0';
-                slot.style.transform = 'translateX(40px) scale(0.96)';
+                slot.style.transform = 'translateX(32px) scale(0.96)';
                 setTimeout(function () {
                     slot.style.opacity = '1';
                     slot.style.transform = 'translateX(0) scale(1)';
-                }, 60);
+                }, 50);
 
                 // Update PK Battle score live when in PK mode
                 if (document.getElementById('previewPkStage').style.display === 'block') {
@@ -406,11 +451,38 @@
                     document.getElementById('pkBarRight').style.width = (100 - leftPct) + '%';
                 }
 
+                // Auto-hide gift ticker after 2 seconds
                 hideTimer = setTimeout(function () {
                     slot.style.opacity = '0';
-                    slot.style.transform = 'translateX(-30px) scale(0.96)';
-                }, Math.max(2500, durationMs));
+                    slot.style.transform = 'translateX(-28px) scale(0.96)';
+                }, 2000);
             };
+
+            window.applyLiveSizingPreview = function () {
+                const bw = Math.max(50, Math.min(100, parseInt(document.getElementById('inputBannerWidth')?.value || 96, 10)));
+                const bh = Math.max(32, Math.min(120, parseInt(document.getElementById('inputBannerHeight')?.value || 44, 10)));
+                const ta = Math.max(16, Math.min(48, parseInt(document.getElementById('inputTickerAvatar')?.value || 24, 10)));
+                const pw = Math.max(50, Math.min(100, parseInt(document.getElementById('inputPkWidth')?.value || 92, 10)));
+                const ph = Math.max(120, Math.min(420, parseInt(document.getElementById('inputPkHeight')?.value || 210, 10)));
+                const pa = Math.max(28, Math.min(96, parseInt(document.getElementById('inputPkAvatar')?.value || 48, 10)));
+
+                const slot = document.getElementById('previewTickerSlot');
+                const inner = document.getElementById('previewTickerInner');
+                if (slot) { slot.style.width = bw + '%'; slot.style.height = bh + 'px'; }
+                if (inner) { inner.style.height = bh + 'px'; }
+                document.querySelectorAll('.ticker-preview-avatar').forEach(el => {
+                    el.style.width = ta + 'px'; el.style.height = ta + 'px';
+                });
+
+                const pkBox = document.getElementById('pkEmblemBox');
+                if (pkBox) { pkBox.style.width = pw + '%'; pkBox.style.height = ph + 'px'; }
+                document.querySelectorAll('.pk-preview-avatar').forEach(el => {
+                    el.style.width = pa + 'px'; el.style.height = pa + 'px';
+                });
+            };
+
+            // Initial auto-hide demo after 2 seconds
+            setTimeout(function () { replayPreviewTicker(); }, 350);
         })();
     </script>
 
@@ -468,6 +540,18 @@
                                         <div class="form-text mb-2">Current PK Battle file: <code>{{ $settings->pk_battle_media_path }}</code> (Auto-syncs to Flutter App)</div>
                                     @endif
                                     <div class="row g-2">
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label small fw-semibold mb-1">PK Video Width (%)</label>
+                                            <input type="number" id="inputPkWidth" name="pk_emblem_width_percent" class="form-control form-control-sm" min="50" max="100" value="{{ $pkEmblemWidthPct }}" oninput="applyLiveSizingPreview()">
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label class="form-label small fw-semibold mb-1">PK Video Height (px)</label>
+                                            <input type="number" id="inputPkHeight" name="pk_emblem_height" class="form-control form-control-sm" min="120" max="420" value="{{ $pkEmblemHeightPx }}" oninput="applyLiveSizingPreview()">
+                                        </div>
+                                        <div class="col-12 col-md-4">
+                                            <label class="form-label small fw-semibold mb-1">PK User Avatar Size (px)</label>
+                                            <input type="number" id="inputPkAvatar" name="pk_avatar_size" class="form-control form-control-sm" min="28" max="96" value="{{ $pkAvatarPx }}" oninput="applyLiveSizingPreview()">
+                                        </div>
                                         <div class="col-6">
                                             <label class="form-label small fw-semibold mb-1">PK Left Side Color</label>
                                             <input type="color" name="pk_left_color" class="form-control form-control-color w-100" value="{{ $pkLeftColor }}">
@@ -531,14 +615,22 @@
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Banner Height (px)</label>
-                                <input type="number" name="banner_height" class="form-control" min="32" max="120" value="{{ $settings->banner_height }}">
+                                <label class="form-label small fw-semibold">Gift Ticker Height (px)</label>
+                                <input type="number" id="inputBannerHeight" name="banner_height" class="form-control" min="32" max="120" value="{{ $bannerHeightPx }}" oninput="applyLiveSizingPreview()">
                             </div>
                             <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Gift Ticker Width (%)</label>
+                                <input type="number" id="inputBannerWidth" name="banner_width_percent" class="form-control" min="50" max="100" value="{{ $bannerWidthPct }}" oninput="applyLiveSizingPreview()">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Ticker Avatar Size (px)</label>
+                                <input type="number" id="inputTickerAvatar" name="ticker_avatar_size" class="form-control" min="16" max="48" value="{{ $tickerAvatarPx }}" oninput="applyLiveSizingPreview()">
+                            </div>
+                            <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Border Width (px)</label>
                                 <input type="number" name="border_width" class="form-control" min="0" max="10" value="{{ $settings->border_width }}">
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label small fw-semibold">Border Radius (px)</label>
                                 <input type="number" name="border_radius" class="form-control" min="0" max="60" value="{{ $settings->border_radius }}">
                             </div>

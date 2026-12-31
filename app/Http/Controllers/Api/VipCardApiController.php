@@ -7,8 +7,10 @@ use App\Models\AppSetting;
 use App\Models\CoinPackage;
 use App\Models\CoinTransaction;
 use App\Models\User;
+use App\Models\UserVipCardItem;
 use App\Models\UserVipCardSubscription;
 use App\Models\VipCard;
+use App\Models\VipCardBanner;
 use App\Models\VipPrivilegeCard;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -77,8 +79,30 @@ class VipCardApiController extends Controller
         return null;
     }
 
+    public static function resolveMediaUrl(?string $raw): ?string
+    {
+        if (empty($raw)) return null;
+        $clean = str_replace('\\', '/', trim($raw));
+        $origin = app()->runningInConsole() ? rtrim((string) config('app.url'), '/') : rtrim(request()->getSchemeAndHttpHost(), '/');
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            $path = ltrim((string) (parse_url($clean, PHP_URL_PATH) ?: ''), '/');
+            if ($path !== '' && is_file(public_path($path))) {
+                return $origin . '/' . $path;
+            }
+            return $clean;
+        }
+        return $origin . '/' . ltrim($clean, '/');
+    }
+
+    public static function detectMediaType(?string $url): string
+    {
+        if (empty($url)) return 'image';
+        $clean = strtolower((string) parse_url($url, PHP_URL_PATH));
+        return preg_match('/\.(mp4|webm|mov|m4v)$/', $clean) ? 'video' : 'image';
+    }
+
     /**
-     * Format Extra Perks array with absolute image/icon URLs.
+     * Format Extra Perks array with absolute image/video URLs.
      */
     public static function formatExtraRewards(?array $rewards): array
     {
@@ -86,22 +110,26 @@ class VipCardApiController extends Controller
 
         $formatted = [];
         foreach ($rewards as $reward) {
+            if (!is_array($reward)) continue;
             $title = $reward['title'] ?? 'VIP Privilege';
             $tag = $reward['tag'] ?? 'Perk';
             $icon = $reward['icon'] ?? 'frame_avatar';
+            $itemType = $reward['item_type'] ?? 'badge';
             $image = $reward['image'] ?? null;
 
             $imageUrl = null;
             if (!empty($image)) {
-                $imageUrl = str_starts_with($image, 'http') ? $image : url($image);
+                $imageUrl = str_starts_with($image, 'http') ? $image : asset(ltrim($image, '/'));
             }
 
             $formatted[] = [
-                'title'     => $title,
-                'tag'       => $tag,
-                'icon'      => $icon,
-                'image'     => $image,
-                'image_url' => $imageUrl,
+                'title'      => $title,
+                'tag'        => $tag,
+                'icon'       => $icon,
+                'item_type'  => $itemType,
+                'image'      => $image,
+                'image_url'  => $imageUrl,
+                'media_type' => static::detectMediaType($imageUrl),
             ];
         }
 
@@ -109,32 +137,40 @@ class VipCardApiController extends Controller
     }
 
     /**
-     * Format Daily Schedule array.
+     * Format Daily Schedule array (auto-fixes duplicate/missing day numbers + supports Video/Image Gift Boxes).
      */
     public static function formatDailySchedule(?array $schedule): array
     {
         if (empty($schedule)) return [];
 
         $formatted = [];
-        foreach ($schedule as $item) {
-            $day = (int) ($item['day'] ?? 1);
+        $usedDays = [];
+        foreach (array_values($schedule) as $idx => $item) {
+            if (!is_array($item)) continue;
+            $rawDay = (int) ($item['day'] ?? 0);
+            $day = ($rawDay > 0 && !in_array($rawDay, $usedDays, true)) ? $rawDay : ($idx + 1);
+            $usedDays[] = $day;
             $coins = (int) ($item['coins'] ?? 0);
             $extra = $item['extra'] ?? null;
+            $giftTitle = $item['gift_title'] ?? $extra;
             $icon = $item['icon'] ?? null;
             $image = $item['image'] ?? null;
 
             $imageUrl = null;
             if (!empty($image)) {
-                $imageUrl = str_starts_with($image, 'http') ? $image : url($image);
+                $imageUrl = str_starts_with($image, 'http') ? $image : asset(ltrim($image, '/'));
             }
 
             $formatted[] = [
-                'day'       => $day,
-                'day_label' => static::getDayLabel($day),
-                'coins'     => $coins,
-                'extra'     => $extra,
-                'icon'      => $icon,
-                'image_url' => $imageUrl,
+                'day'        => $day,
+                'day_label'  => static::getDayLabel($day),
+                'coins'      => $coins,
+                'extra'      => $extra,
+                'gift_title' => $giftTitle,
+                'icon'       => $icon,
+                'image'      => $image,
+                'image_url'  => $imageUrl,
+                'media_type' => static::detectMediaType($imageUrl),
             ];
         }
 
@@ -203,7 +239,23 @@ class VipCardApiController extends Controller
 
         $now = Carbon::now();
 
-        $formattedCards = $cards->map(function ($card) use ($userSubscriptions, $now) {
+        $allSliders = VipCardBanner::where('status', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(function (VipCardBanner $b) {
+                $url = static::resolveMediaUrl($b->media_url);
+                return [
+                    'id'          => $b->id,
+                    'vip_card_id' => $b->vip_card_id,
+                    'media_url'   => $url,
+                    'media_type'  => $b->media_type ?: static::detectMediaType($url),
+                    'sort_order'  => $b->sort_order,
+                ];
+            })
+            ->values();
+
+        $formattedCards = $cards->map(function ($card) use ($userSubscriptions, $now, $allSliders) {
             $sub = $userSubscriptions[$card->id] ?? null;
 
             $isSubscribed = $sub !== null;
@@ -235,9 +287,12 @@ class VipCardApiController extends Controller
             $instantText = $card->instant_reward_text ?: ('Gems in total ' . number_format($instantCoins));
             $dailyText = $card->daily_checkin_text ?: ('Gems in total ' . number_format($dailyCoins));
 
-            $iconFullUrl = $card->icon_full_url ?? (empty($card->icon_url) ? asset('assets/images/vip/vip_card_badge.png') : (str_starts_with($card->icon_url, 'http') ? $card->icon_url : asset(ltrim($card->icon_url, '/'))));
-            $animFullUrl = $card->animation_full_url ?? (empty($card->animation_url) ? null : (str_starts_with($card->animation_url, 'http') ? $card->animation_url : asset(ltrim($card->animation_url, '/'))));
-            $bgFullUrl = $card->bg_image_full_url ?? (empty($card->bg_image_url) ? null : (str_starts_with($card->bg_image_url, 'http') ? $card->bg_image_url : asset(ltrim($card->bg_image_url, '/'))));
+            $iconFullUrl = static::resolveMediaUrl($card->icon_url) ?: static::resolveMediaUrl('assets/images/vip/vip_card_badge.png');
+            $animFullUrl = static::resolveMediaUrl($card->animation_url);
+            $bgFullUrl = static::resolveMediaUrl($card->bg_image_url);
+            $instantMediaUrl = static::resolveMediaUrl($card->instant_reward_media ?? null);
+            $dailyMediaUrl = static::resolveMediaUrl($card->daily_checkin_media ?? null);
+            $extraMediaUrl = static::resolveMediaUrl($card->extra_reward_media ?? null);
 
             return [
                 'id'                            => $card->id,
@@ -260,8 +315,11 @@ class VipCardApiController extends Controller
                 'duration_days'                 => $durationDays,
                 'instant_reward_coins'          => $instantCoins,
                 'instant_reward_text'           => $instantText,
+                'instant_reward_media_url'      => $instantMediaUrl,
                 'daily_checkin_total_coins'     => $dailyCoins,
                 'daily_checkin_text'            => $dailyText,
+                'daily_checkin_media_url'       => $dailyMediaUrl,
+                'extra_reward_media_url'        => $extraMediaUrl,
                 'total_return_coins'            => $totalCoins,
                 'card_color'                    => $card->card_color ?? '#FF4081',
                 'banner_tag'                    => $card->banner_tag ?? 'Spend Less, Get More Gems!',
@@ -277,6 +335,7 @@ class VipCardApiController extends Controller
                 'countdown_timer'               => $countdownFormatted,
                 'daily_schedule'                => $formattedSchedule,
                 'extra_rewards'                 => $formattedRewards,
+                'sliders'                       => $allSliders->filter(fn($s) => $s['vip_card_id'] === null || (int) $s['vip_card_id'] === (int) $card->id)->values()->all(),
                 'user_subscription'             => [
                     'is_subscribed'     => $isSubscribed,
                     'subscription_id'   => $sub?->id,
@@ -292,6 +351,19 @@ class VipCardApiController extends Controller
         });
 
         $appConfig = \App\Models\AppSetting::getAppConfig();
+        $sliders = $allSliders->all();
+
+        $myItems = $user
+            ? UserVipCardItem::with('sender:id,name,display_name,account_id')
+                ->where('user_id', $user->id)
+                ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->orderByDesc('is_equipped')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn(UserVipCardItem $it) => static::formatInventoryItem($it))
+                ->values()
+                ->all()
+            : [];
 
         // Support direct list format if requested
         if ($request->query('mode') === 'flat' || $request->query('format') === 'list') {
@@ -301,37 +373,47 @@ class VipCardApiController extends Controller
             ]);
         }
 
+        $allSettings = \App\Models\AppSetting::getAllCached();
+        $profileBannerBgUrl = static::resolveMediaUrl($allSettings['profile_spend_less_banner_bg'] ?? null);
+        $profileBackgrounds = [
+            'page_bg'              => static::resolveMediaUrl($allSettings['profile_page_bg'] ?? null),
+            'my_gems_bg'           => static::resolveMediaUrl($allSettings['profile_my_gems_bg'] ?? null),
+            'beans_center_bg'      => static::resolveMediaUrl($allSettings['profile_beans_center_bg'] ?? null),
+            'spend_less_banner_bg' => $profileBannerBgUrl,
+            'menu_grid_bg'         => static::resolveMediaUrl($allSettings['profile_menu_grid_bg'] ?? null),
+            'settings_bg'          => static::resolveMediaUrl($allSettings['profile_settings_bg'] ?? null),
+            'report_bg'            => static::resolveMediaUrl($allSettings['profile_report_bg'] ?? null),
+            'gifts_received_bg'    => static::resolveMediaUrl($allSettings['profile_gifts_received_bg'] ?? null),
+        ];
+
         $responsePayload = [
             'status'  => true,
             'message' => 'Premium VIP cards and privileges retrieved successfully.',
             'data'    => [
                 'banner' => [
-                    'title'       => 'Spend Less, Get More Gems!',
-                    'subtitle'    => 'Update to New User Weekly Card',
-                    'action_type' => 'OPEN_PREMIUM_VIP',
+                    'title'        => 'Spend Less, Get More Gems!',
+                    'subtitle'     => 'Update to New User Weekly Card',
+                    'action_type'  => 'OPEN_PREMIUM_VIP',
+                    'bg_image_url' => $profileBannerBgUrl,
                 ],
-                'floating_banner' => $appConfig['floating_vip_banner'] ?? null,
-                'cards'           => $formattedCards,
+                'profile_backgrounds' => $profileBackgrounds,
+                'floating_banner'     => $appConfig['floating_vip_banner'] ?? null,
+                'sliders'             => $sliders,
+                'my_items'            => $myItems,
+                'cards'               => $formattedCards,
             ],
+            'sliders' => $sliders,
+            'my_items'=> $myItems,
             'cards'   => $formattedCards,
         ];
 
-        $etag = '"' . md5(json_encode($responsePayload)) . '"';
-        if ($request->header('If-None-Match') === $etag) {
-            return response()->json(null, 304)->withHeaders([
-                'ETag'          => $etag,
-                'Cache-Control' => 'public, max-age=600, stale-while-revalidate=3600',
-            ]);
-        }
-
         return response()->json($responsePayload, 200)->withHeaders([
-            'ETag'          => $etag,
-            'Cache-Control' => 'public, max-age=600, stale-while-revalidate=3600',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
 
     /**
-     * Get Floating Home Screen VIP Widget / Action Icon settings.
+     * Get Floating Home Screen VIP Widget / Action Icon settings (supports Video & Image + Game Center / VIP Card destination).
      * GET /api/floating-banner, GET /api/floating-action-icon, GET /api/floating-widget, GET /api/vip-cards/banner
      */
     public function getFloatingBanner(Request $request = null): JsonResponse
@@ -341,33 +423,44 @@ class VipCardApiController extends Controller
         $title = $all['floating_vip_banner_title'] ?? 'Extra Gems';
         $subtitle = $all['floating_vip_banner_tag'] ?? 'Monthly Card';
         $targetAction = $all['floating_vip_banner_action'] ?? 'OPEN_PREMIUM_VIP';
-        $imagePath = $all['floating_vip_banner_image'] ?? 'assets/images/vip/vip_privilege_full_motion.svg';
+        $imagePath = $all['floating_vip_banner_image'] ?? 'uploads/floating_action_icons/offervideo.webm';
 
-        $imageUrl = null;
+        $mediaUrl = null;
         if (!empty($imagePath)) {
-            $imageUrl = (str_starts_with($imagePath, 'http://') || str_starts_with($imagePath, 'https://'))
+            $mediaUrl = (str_starts_with($imagePath, 'http://') || str_starts_with($imagePath, 'https://'))
                 ? $imagePath
                 : asset(ltrim($imagePath, '/'));
         } else {
-            $imageUrl = asset('assets/images/vip/vip_privilege_full_motion.svg');
+            $mediaUrl = asset('uploads/floating_action_icons/offervideo.webm');
         }
+
+        $ext = strtolower(pathinfo(parse_url($mediaUrl, PHP_URL_PATH) ?: $mediaUrl, PATHINFO_EXTENSION));
+        $mediaType = in_array($ext, ['webm', 'mp4', 'mov', 'm4v', 'ogg'], true) ? 'video' : 'image';
+        $targetScreen = $targetAction === 'OPEN_GAME_CENTER' ? '/games-center' : '/premium-vip';
 
         $payload = [
             'is_enabled'    => $isEnabled,
             'title'         => $title,
             'subtitle'      => $subtitle,
             'tag'           => $subtitle,
-            'image_url'     => $imageUrl,
+            'image_url'     => $mediaUrl,
+            'media_url'     => $mediaUrl,
+            'video_url'     => $mediaType === 'video' ? $mediaUrl : null,
+            'media_type'    => $mediaType,
             'target_action' => $targetAction,
             'action_type'   => $targetAction,
-            'target_screen' => '/premium-vip',
+            'target_screen' => $targetScreen,
         ];
 
         return response()->json([
             'success' => true,
             'status'  => true,
             'data'    => $payload,
-        ], 200);
+        ], 200)->withHeaders([
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'Pragma'        => 'no-cache',
+            'Expires'       => '0',
+        ]);
     }
 
     /**
@@ -510,9 +603,45 @@ class VipCardApiController extends Controller
                 'status'          => 'active',
             ]);
 
+            // Grant Card Badge/Video + Extra Outfits/VIP Privileges into buyer's stock (can Equip or Gift!)
+            $grantedItems = [];
+            $primaryMedia = $card->animation_url ?: $card->icon_url;
+            if (!empty($primaryMedia)) {
+                $grantedItems[] = UserVipCardItem::create([
+                    'user_id'     => $user->id,
+                    'vip_card_id' => $card->id,
+                    'item_type'   => 'badge',
+                    'title'       => $card->name . ' Badge',
+                    'tag'         => $card->badge_text ?: ($durationDays . 'd'),
+                    'media_url'   => $primaryMedia,
+                    'media_type'  => static::detectMediaType($primaryMedia),
+                    'is_equipped' => false,
+                    'expires_at'  => $expiresAt,
+                ]);
+            }
+
+            $extraRewards = is_string($card->extra_rewards) ? json_decode($card->extra_rewards, true) : ($card->extra_rewards ?? []);
+            if (is_array($extraRewards)) {
+                foreach ($extraRewards as $perk) {
+                    if (!is_array($perk)) continue;
+                    $pImg = $perk['image'] ?? null;
+                    $grantedItems[] = UserVipCardItem::create([
+                        'user_id'     => $user->id,
+                        'vip_card_id' => $card->id,
+                        'item_type'   => $perk['item_type'] ?? 'badge',
+                        'title'       => $perk['title'] ?? 'VIP Privilege',
+                        'tag'         => $perk['tag'] ?? ($durationDays . 'd'),
+                        'media_url'   => $pImg,
+                        'media_type'  => static::detectMediaType($pImg),
+                        'is_equipped' => false,
+                        'expires_at'  => $expiresAt,
+                    ]);
+                }
+            }
+
             return response()->json([
                 'status'  => true,
-                'message' => "Congratulations! {$card->name} activated successfully! Instant {$instantReward} Gems credited to your wallet.",
+                'message' => "Congratulations! {$card->name} activated successfully! Instant {$instantReward} Gems & VIP items added to your stock.",
                 'data'    => [
                     'subscription_id'      => $subscription->id,
                     'card_name'            => $card->name,
@@ -520,6 +649,7 @@ class VipCardApiController extends Controller
                     'new_coins_balance'    => (int) $user->fresh()->coins,
                     'expires_at'           => $expiresAt->toIso8601String(),
                     'duration_days'        => $durationDays,
+                    'granted_items_count'  => count($grantedItems),
                 ],
             ], 200);
         });
@@ -569,22 +699,42 @@ class VipCardApiController extends Controller
             ], 200);
         }
 
-        // Find coins for today from daily_schedule
+        // Find coins & gift box for today from daily_schedule
         $dailySchedule = is_string($subscription->card->daily_schedule) ? json_decode($subscription->card->daily_schedule, true) : ($subscription->card->daily_schedule ?? []);
-        $todayCoins = 500; // default fallback
+        $todayCoins = 500;
         $extraReward = null;
+        $dayGiftMedia = null;
 
-        foreach ($dailySchedule as $item) {
-            if ((int) ($item['day'] ?? 0) === $currentDay) {
+        foreach (array_values($dailySchedule) as $idx => $item) {
+            $d = (int) ($item['day'] ?? ($idx + 1));
+            if ($d === $currentDay) {
                 $todayCoins = (int) ($item['coins'] ?? 500);
-                $extraReward = $item['extra'] ?? null;
+                $extraReward = $item['gift_title'] ?? ($item['extra'] ?? null);
+                $dayGiftMedia = $item['image'] ?? null;
                 break;
             }
         }
 
-        return DB::transaction(function () use ($user, $subscription, $currentDay, $claimedDays, $todayCoins, $extraReward) {
+        return DB::transaction(function () use ($user, $subscription, $currentDay, $claimedDays, $todayCoins, $extraReward, $dayGiftMedia) {
             // Credit today's reward
-            $user->increment('coins', $todayCoins);
+            if ($todayCoins > 0) {
+                $user->increment('coins', $todayCoins);
+            }
+
+            // Grant Day Gift Box (Video/Image) into user's stock if present
+            if (!empty($dayGiftMedia) || !empty($extraReward)) {
+                UserVipCardItem::create([
+                    'user_id'     => $user->id,
+                    'vip_card_id' => $subscription->vip_card_id,
+                    'item_type'   => 'gift_box',
+                    'title'       => $extraReward ?: ("Day {$currentDay} Gift Box"),
+                    'tag'         => "Day {$currentDay}",
+                    'media_url'   => $dayGiftMedia,
+                    'media_type'  => static::detectMediaType($dayGiftMedia),
+                    'is_equipped' => false,
+                    'expires_at'  => $subscription->expires_at,
+                ]);
+            }
 
             // Append today to claimed_days
             $claimedDays[] = $currentDay;
@@ -685,5 +835,132 @@ class VipCardApiController extends Controller
             'status'  => true,
             'message' => 'VIP Card deleted successfully.',
         ], 200);
+    }
+
+    public static function formatInventoryItem(UserVipCardItem $it): array
+    {
+        $url = !empty($it->media_url)
+            ? (str_starts_with($it->media_url, 'http') ? $it->media_url : asset(ltrim($it->media_url, '/')))
+            : null;
+        return [
+            'id'           => $it->id,
+            'vip_card_id'  => $it->vip_card_id,
+            'item_type'    => $it->item_type,
+            'title'        => $it->title,
+            'tag'          => $it->tag,
+            'media_url'    => $url,
+            'media_type'   => $it->media_type ?: static::detectMediaType($url),
+            'is_equipped'  => (bool) $it->is_equipped,
+            'from_user_id' => $it->from_user_id,
+            'from_name'    => $it->sender?->display_name ?? $it->sender?->name,
+            'expires_at'   => $it->expires_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * GET /api/vip-cards/my-items — User's owned & gifted VIP Badges, Frames, Videos & Gift Boxes
+     */
+    public function myItems(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $items = UserVipCardItem::with('sender:id,name,display_name,account_id')
+            ->where('user_id', $user->id)
+            ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->orderByDesc('is_equipped')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn(UserVipCardItem $it) => static::formatInventoryItem($it))
+            ->values();
+
+        return response()->json([
+            'status' => true,
+            'items'  => $items,
+        ]);
+    }
+
+    /**
+     * POST /api/vip-cards/items/{id}/equip — Equip a VIP Badge / Frame / Video on User Profile
+     */
+    public function equipItem(Request $request, int $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $item = UserVipCardItem::where('id', $id)->where('user_id', $user->id)->first();
+        if (!$item) {
+            return response()->json(['status' => false, 'message' => 'Item not found in your stock.'], 404);
+        }
+
+        DB::transaction(function () use ($user, $item) {
+            $newState = !$item->is_equipped;
+            if ($newState) {
+                UserVipCardItem::where('user_id', $user->id)
+                    ->where('item_type', $item->item_type)
+                    ->where('id', '!=', $item->id)
+                    ->update(['is_equipped' => false]);
+            }
+            $item->is_equipped = $newState;
+            $item->save();
+
+            // Sync equipped avatar frame / badge onto user profile if column exists
+            if (in_array($item->item_type, ['avatar_frame', 'badge', 'outfit'], true) && !empty($item->media_url)) {
+                if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'avatar_frame')) {
+                    $user->avatar_frame = $newState ? $item->media_url : null;
+                    $user->save();
+                }
+            }
+        });
+
+        return response()->json([
+            'status'  => true,
+            'message' => $item->is_equipped ? "Equipped '{$item->title}' on your profile!" : "Unequipped '{$item->title}'.",
+            'item'    => static::formatInventoryItem($item->fresh()),
+        ]);
+    }
+
+    /**
+     * POST /api/vip-cards/items/{id}/gift — Gift an owned VIP Badge / Video / Gift Box to another user
+     */
+    public function giftItem(Request $request, int $id): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $recipientKey = trim((string) ($request->input('recipient_account_id') ?? $request->input('recipient_user_id') ?? ''));
+        if ($recipientKey === '') {
+            return response()->json(['status' => false, 'message' => 'Please enter recipient User ID / Account ID.'], 422);
+        }
+
+        $recipient = User::where('account_id', $recipientKey)->orWhere('id', $recipientKey)->first();
+        if (!$recipient) {
+            return response()->json(['status' => false, 'message' => "User '{$recipientKey}' not found."], 404);
+        }
+        if ($recipient->id === $user->id) {
+            return response()->json(['status' => false, 'message' => 'You cannot gift an item to yourself.'], 422);
+        }
+
+        $item = UserVipCardItem::where('id', $id)->where('user_id', $user->id)->first();
+        if (!$item) {
+            return response()->json(['status' => false, 'message' => 'Item not found in your stock.'], 404);
+        }
+
+        $item->update([
+            'user_id'      => $recipient->id,
+            'from_user_id' => $user->id,
+            'is_equipped'  => false,
+        ]);
+
+        return response()->json([
+            'status'  => true,
+            'message' => "Gifted '{$item->title}' to " . ($recipient->display_name ?? $recipient->name) . "! They can now use it on their profile.",
+        ]);
     }
 }

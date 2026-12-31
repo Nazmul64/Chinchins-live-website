@@ -63,8 +63,8 @@
         </a>
 
         <!-- 👑 SVIP, Rich & Charm Leaderboard + Rank Medals (1-25) -->
-        <div class="menu-item-group {{ request()->routeIs('admin.leaderboard.*') ? 'active open' : '' }}">
-            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.leaderboard.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+        <div class="menu-item-group {{ (request()->routeIs('admin.leaderboard.*') || request()->routeIs('admin.svip.*')) ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ (request()->routeIs('admin.leaderboard.*') || request()->routeIs('admin.svip.*')) ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
                 <div class="menu-item-left">
                     <i class="fa-solid fa-crown" style="color: #fbbf24;"></i>
                     <span>SVIP & Leaderboard</span>
@@ -74,7 +74,7 @@
                     <i class="fa-solid fa-chevron-right menu-arrow"></i>
                 </div>
             </button>
-            <div class="submenu" style="{{ request()->routeIs('admin.leaderboard.*') ? 'display: block;' : '' }}">
+            <div class="submenu" style="{{ (request()->routeIs('admin.leaderboard.*') || request()->routeIs('admin.svip.*')) ? 'display: block;' : '' }}">
                 <a href="{{ route('admin.leaderboard.index', ['tab' => 'rankings']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab', 'rankings') === 'rankings' ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>Live Rankings & Settings</span>
@@ -87,9 +87,25 @@
                     <span class="submenu-bullet"></span>
                     <span>SVIP Packages & Members</span>
                 </a>
-                <a href="{{ route('admin.svip.index') }}" class="submenu-item {{ request()->routeIs('admin.svip.*') ? 'active' : '' }}">
+                <a href="{{ route('admin.svip.index', ['tab' => 'levels']) }}" class="submenu-item {{ request()->routeIs('admin.svip.*') && request('tab', 'levels') === 'levels' ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>SVIP0–8 Levels & Privileges</span>
+                </a>
+                <a href="{{ route('admin.svip.index', ['tab' => 'banners']) }}" class="submenu-item {{ request()->routeIs('admin.svip.*') && request('tab') === 'banners' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP Slider Banners</span>
+                </a>
+                <a href="{{ route('admin.svip.index', ['tab' => 'shop']) }}" class="submenu-item {{ request()->routeIs('admin.svip.*') && request('tab') === 'shop' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP Points Shop (Redeem)</span>
+                </a>
+                <a href="{{ route('admin.svip.index', ['tab' => 'assets']) }}" class="submenu-item {{ request()->routeIs('admin.svip.*') && request('tab') === 'assets' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP Badges, Frames & Videos</span>
+                </a>
+                <a href="{{ route('admin.svip.index', ['tab' => 'preview']) }}" class="submenu-item {{ request()->routeIs('admin.svip.*') && request('tab') === 'preview' ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>SVIP Live Customer Preview</span>
                 </a>
                 <a href="{{ route('admin.leaderboard.index', ['tab' => 'rewards']) }}" class="submenu-item {{ request()->routeIs('admin.leaderboard.index') && request('tab') === 'rewards' ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
@@ -640,13 +656,13 @@
         </div>
         @endhasPermission
 
-        <!-- Premium VIP System & Privilege Cards -->
+        <!-- Unified Spend Less & VIP Cards (Monthly & Weekly Cards) -->
         @hasPermission('vip_cards.view')
-        <div class="menu-item-group {{ request()->routeIs('admin.vip-cards.*') ? 'active open' : '' }}">
-            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.vip-cards.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+        <div class="menu-item-group {{ (request()->routeIs('admin.vip-cards.*') || request()->routeIs('admin.spend-less-cards.*')) ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ (request()->routeIs('admin.vip-cards.*') || request()->routeIs('admin.spend-less-cards.*')) ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
                 <div class="menu-item-left">
                     <i class="fa-solid fa-crown" style="color: #f59e0b;"></i>
-                    <span>Premium VIP</span>
+                    <span>Spend Less & VIP Cards</span>
                 </div>
                 <div class="d-flex align-items-center gap-1">
                     @if($activeVipCardsCount > 0)
@@ -655,40 +671,12 @@
                     <i class="fa-solid fa-chevron-right menu-arrow"></i>
                 </div>
             </button>
-            <div class="submenu" style="{{ request()->routeIs('admin.vip-cards.*') ? 'display: block;' : '' }}">
+            <div class="submenu" style="{{ (request()->routeIs('admin.vip-cards.*') || request()->routeIs('admin.spend-less-cards.*')) ? 'display: block;' : '' }}">
                 <a href="{{ route('admin.vip-cards.index') }}" class="submenu-item {{ request()->routeIs('admin.vip-cards.index') ? 'active' : '' }}">
-                    <span class="submenu-bullet"></span>
-                    <span>VIP Packages & Banner</span>
-                </a>
-                <a href="{{ route('admin.vip-cards.subscriptions') }}" class="submenu-item {{ request()->routeIs('admin.vip-cards.subscriptions') ? 'active' : '' }}">
-                    <span class="submenu-bullet"></span>
-                    <span>User Subscriptions</span>
-                </a>
-            </div>
-        </div>
-        @endhasPermission
-
-        <!-- Spend Less, Get More Gems (Monthly & Weekly Cards & Extra Reward) -->
-        @hasPermission('spend_less_cards.view')
-        <div class="menu-item-group {{ request()->routeIs('admin.spend-less-cards.*') ? 'active open' : '' }}">
-            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.spend-less-cards.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
-                <div class="menu-item-left">
-                    <i class="fa-solid fa-gem" style="color: #ec4899;"></i>
-                    <span>Spend Less, Get More</span>
-                </div>
-                <div class="d-flex align-items-center gap-1">
-                    @if($activeSpendLessCount > 0)
-                        <span class="badge bg-pink-subtle text-pink rounded-pill" style="font-size: 11px; padding: 2px 7px; background: rgba(236,72,153,0.15); color: #ec4899;">{{ $activeSpendLessCount }} Cards</span>
-                    @endif
-                    <i class="fa-solid fa-chevron-right menu-arrow"></i>
-                </div>
-            </button>
-            <div class="submenu" style="{{ request()->routeIs('admin.spend-less-cards.*') ? 'display: block;' : '' }}">
-                <a href="{{ route('admin.spend-less-cards.index') }}" class="submenu-item {{ request()->routeIs('admin.spend-less-cards.index') ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>Monthly & Weekly Cards</span>
                 </a>
-                <a href="{{ route('admin.spend-less-cards.subscriptions') }}" class="submenu-item {{ request()->routeIs('admin.spend-less-cards.subscriptions') ? 'active' : '' }}">
+                <a href="{{ route('admin.vip-cards.subscriptions') }}" class="submenu-item {{ request()->routeIs('admin.vip-cards.subscriptions') ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>User Subscriptions</span>
                 </a>
