@@ -14,6 +14,10 @@ class GiftTickerSetting extends Model
         'background_type',
         'background_value',
         'banner_media_path',
+        'pk_battle_media_path',
+        'pk_left_color',
+        'pk_right_color',
+        'pk_show_emblem',
         'border_color',
         'border_width',
         'border_radius',
@@ -42,19 +46,24 @@ class GiftTickerSetting extends Model
         'combo_enabled'               => 'boolean',
         'combo_window_ms'             => 'integer',
         'show_go_button'              => 'boolean',
+        'pk_show_emblem'              => 'boolean',
         'host_income_percent'         => 'integer',
         'platform_commission_percent' => 'integer',
         'settings_json'               => 'array',
     ];
 
-    protected $appends = ['banner_media_url'];
+    protected $appends = ['banner_media_url', 'pk_battle_media_url'];
 
     public static function current(): self
     {
         return static::firstOrCreate([], [
-            'enabled'           => true,
-            'background_type'   => 'video',
-            'banner_media_path' => 'uploads/gift_ticker/crimson-banner-with-gold-ornament-original.webm',
+            'enabled'              => true,
+            'background_type'      => 'video',
+            'banner_media_path'    => 'uploads/gift_ticker/crimson-banner-with-gold-ornament-original.webm',
+            'pk_battle_media_path' => 'uploads/gift_ticker/pk-battle-wings-emblem-original.webm',
+            'pk_left_color'        => '#E11D48',
+            'pk_right_color'       => '#2563EB',
+            'pk_show_emblem'       => true,
         ]);
     }
 
@@ -67,5 +76,16 @@ class GiftTickerSetting extends Model
             return $this->banner_media_path;
         }
         return url('/' . ltrim($this->banner_media_path, '/')) . '?v=' . ($this->updated_at?->timestamp ?? 1);
+    }
+
+    public function getPkBattleMediaUrlAttribute(): ?string
+    {
+        if (empty($this->pk_battle_media_path)) {
+            return null;
+        }
+        if (str_starts_with($this->pk_battle_media_path, 'http')) {
+            return $this->pk_battle_media_path;
+        }
+        return url('/' . ltrim($this->pk_battle_media_path, '/')) . '?v=' . ($this->updated_at?->timestamp ?? 1);
     }
 }

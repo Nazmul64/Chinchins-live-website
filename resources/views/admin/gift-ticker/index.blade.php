@@ -105,6 +105,12 @@
                 $isVideo = $mediaUrl && preg_match('/\.(webm|mp4|mov)(\?|$)/i', $mediaUrl);
                 $isImage = $mediaUrl && preg_match('/\.(png|jpe?g|webp|gif)(\?|$)/i', $mediaUrl);
                 $useVideoCanvas = $settings->background_type === 'video' && $isVideo;
+
+                $pkMediaUrl = $settings->pk_battle_media_url;
+                $pkIsVideo = $pkMediaUrl && preg_match('/\.(webm|mp4|mov)(\?|$)/i', $pkMediaUrl);
+                $pkIsImage = $pkMediaUrl && preg_match('/\.(png|jpe?g|webp|gif)(\?|$)/i', $pkMediaUrl);
+                $pkLeftColor = $settings->pk_left_color ?: '#E11D48';
+                $pkRightColor = $settings->pk_right_color ?: '#2563EB';
                 $senderAvatar = auth()->user()?->avatar_url ?? 'https://ui-avatars.com/api/?name=Nazmul&background=f59e0b&color=fff&bold=true';
             @endphp
 
@@ -125,45 +131,88 @@
                             </div>
                         </div>
 
-                        <!-- MODE 2: PK BATTLE (2 LIVE STREAMING USERS JOINED) -->
-                        <div id="previewPkStage" style="position:absolute; inset:0; display:none; background:#0d0a1a;">
-                            <!-- Split Screen Two Live Users -->
-                            <div style="position:absolute; top:112px; left:0; right:0; height:250px; display:flex; gap:2px; background:#000;">
-                                <!-- Left Live User -->
-                                <div style="flex:1; position:relative; background:linear-gradient(160deg,#3b1d5e,#1a1033); display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                                    <img src="https://ui-avatars.com/api/?name=Misty+Roy&size=140&background=ec4899&color=fff&bold=true"
-                                         alt="Host 1" style="width:74px; height:74px; border-radius:50%; border:3px solid #ec4899; box-shadow:0 0 20px rgba(236,72,153,.5);">
-                                    <div style="font-size:12px; font-weight:700; margin-top:8px;">Misty Roy</div>
-                                    <span style="font-size:10px; background:rgba(236,72,153,.85); padding:1px 8px; border-radius:999px; margin-top:3px;">Host • Lv.7</span>
-                                    <span style="position:absolute; top:8px; left:8px; font-size:10px; background:rgba(0,0,0,.55); padding:2px 7px; border-radius:999px;">🎤 Live</span>
+                        <!-- MODE 2: PK BATTLE (EXACT FLUTTER APP DESIGN + UPLOADED PK WINGS EMBLEM) -->
+                        <div id="previewPkStage" style="position:absolute; inset:0; display:none; background:linear-gradient(180deg,#170B28,#1A0F2E,#0E0819);">
+                            <!-- 1. Full-Width PK Progress Bar (Same as Flutter _buildPkBattleSplitScreen) -->
+                            <div style="position:absolute; top:96px; left:0; right:0; height:20px; display:flex; align-items:stretch; z-index:8;">
+                                <div id="pkBarLeft" style="width:56%; background:linear-gradient(90deg, {{ $pkLeftColor }}, #fb7185); padding-left:8px; display:flex; align-items:center; font-size:11px; font-weight:900; color:#fff; transition:width .4s ease;">
+                                    <span id="pkScoreLeft">1,250</span>
                                 </div>
-                                <!-- Right Live User -->
-                                <div style="flex:1; position:relative; background:linear-gradient(160deg,#123456,#0c1c36); display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                                    <img src="https://ui-avatars.com/api/?name=Riya+Khan&size=140&background=0ea5e9&color=fff&bold=true"
-                                         alt="Host 2" style="width:74px; height:74px; border-radius:50%; border:3px solid #38bdf8; box-shadow:0 0 20px rgba(56,189,248,.5);">
-                                    <div style="font-size:12px; font-weight:700; margin-top:8px;">Riya Khan</div>
-                                    <span style="font-size:10px; background:rgba(14,165,233,.85); padding:1px 8px; border-radius:999px; margin-top:3px;">Challenger • Lv.9</span>
-                                    <span style="position:absolute; top:8px; right:8px; font-size:10px; background:rgba(0,0,0,.55); padding:2px 7px; border-radius:999px;">🎤 Live</span>
-                                </div>
-                                <!-- Center VS Badge -->
-                                <div style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:42px; height:42px; border-radius:50%;
-                                            background:linear-gradient(135deg,#f59e0b,#ef4444); border:2px solid #fff; display:flex; align-items:center; justify-content:center;
-                                            font-weight:900; font-style:italic; font-size:15px; box-shadow:0 0 18px rgba(239,68,68,.8);">
-                                    VS
+                                <div style="width:3px; background:#fff; box-shadow:0 0 8px #fff;"></div>
+                                <div id="pkBarRight" style="width:44%; background:linear-gradient(90deg, #38bdf8, {{ $pkRightColor }}); padding-right:8px; display:flex; align-items:center; justify-content:flex-end; font-size:11px; font-weight:900; color:#fff; transition:width .4s ease;">
+                                    <span id="pkScoreRight">980</span>
                                 </div>
                             </div>
 
-                            <!-- PK Battle Score Bar + Countdown -->
-                            <div style="position:absolute; top:364px; left:10px; right:10px;">
-                                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:800; margin-bottom:4px;">
-                                    <span style="color:#f472b6;">💎 <span id="pkScoreLeft">1,250</span></span>
-                                    <span style="background:rgba(239,68,68,.9); padding:1px 10px; border-radius:999px; font-size:10px;">⚡ PK BATTLE 04:32</span>
-                                    <span style="color:#38bdf8;"><span id="pkScoreRight">980</span> 💎</span>
+                            <!-- 2. Split Video Area + Hanging PK Timer + Dynamic PK Emblem Video -->
+                            <div style="position:absolute; top:116px; left:0; right:0; height:230px; overflow:hidden; background:#090612;">
+                                <!-- Background Split Video Feeds (Left & Right Joined Users) -->
+                                <div style="position:absolute; inset:0; display:flex;">
+                                    <div style="flex:1; background:linear-gradient(155deg, {{ $pkLeftColor }}cc, #2a0a18 75%, #120610); position:relative;"></div>
+                                    <div style="flex:1; background:linear-gradient(205deg, {{ $pkRightColor }}cc, #0a1638 75%, #070b1a); position:relative;"></div>
                                 </div>
-                                <div style="height:10px; border-radius:999px; overflow:hidden; display:flex; background:#1f2937; border:1px solid rgba(255,255,255,.2);">
-                                    <div id="pkBarLeft" style="width:56%; background:linear-gradient(90deg,#ec4899,#f43f5e); transition:width .4s ease;"></div>
-                                    <div id="pkBarRight" style="width:44%; background:linear-gradient(90deg,#0284c7,#38bdf8); transition:width .4s ease;"></div>
+
+                                <!-- Uploaded PK Battle Wings Emblem Video / Image -->
+                                @if($settings->pk_show_emblem && $pkIsVideo)
+                                    <video src="{{ $pkMediaUrl }}" autoplay loop muted playsinline
+                                           style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:2; pointer-events:none;"></video>
+                                @elseif($settings->pk_show_emblem && $pkIsImage)
+                                    <img src="{{ $pkMediaUrl }}" alt="PK Battle Emblem"
+                                         style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:2; pointer-events:none;">
+                                @endif
+
+                                <!-- Left & Right Joined Live Users (Profile Picture + Name directly on Left & Right Battle Panels) -->
+                                <div style="position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:space-between; padding:18px 14px 26px;">
+                                    <!-- Left Live User -->
+                                    <div style="width:42%; display:flex; flex-direction:column; align-items:center; text-align:center;">
+                                        <div style="position:relative;">
+                                            <img src="https://ui-avatars.com/api/?name=Misty+Roy&size=140&background=ec4899&color=fff&bold=true"
+                                                 alt="Misty Roy"
+                                                 style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2.5px solid #ffe47a; box-shadow:0 0 18px rgba(244,63,94,.75);">
+                                            <span style="position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); background:#e11d48; color:#fff; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:999px; border:1px solid #fff;">Lv.7</span>
+                                        </div>
+                                        <div style="margin-top:8px; font-size:12px; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">
+                                            Misty Roy
+                                        </div>
+                                    </div>
+
+                                    <!-- Right Live User -->
+                                    <div style="width:42%; display:flex; flex-direction:column; align-items:center; text-align:center;">
+                                        <div style="position:relative;">
+                                            <img src="https://ui-avatars.com/api/?name=Riya+Khan&size=140&background=0ea5e9&color=fff&bold=true"
+                                                 alt="Riya Khan"
+                                                 style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2.5px solid #38bdf8; box-shadow:0 0 18px rgba(56,189,248,.75);">
+                                            <span style="position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); background:#2563eb; color:#fff; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:999px; border:1px solid #fff;">Lv.9</span>
+                                        </div>
+                                        <div style="margin-top:8px; font-size:12px; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">
+                                            Riya Khan
+                                        </div>
+                                    </div>
                                 </div>
+
+                                <!-- Hanging Centered "PK 04:32" Countdown Pill (Same as Flutter) -->
+                                <div style="position:absolute; top:0; left:50%; transform:translateX(-50%); z-index:6; background:rgba(26,21,43,.88); padding:2px 12px; border-radius:0 0 12px 12px; border:1px solid rgba(255,255,255,.22); border-top:none; font-size:10px; font-weight:800;">
+                                    PK 04:32
+                                </div>
+
+                                <!-- Bottom-Left & Bottom-Right Host Pills (Same as Flutter _buildPkBattleSplitScreen) -->
+                                <div style="position:absolute; left:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.55); padding:2px 8px 2px 3px; border-radius:999px;">
+                                    <img src="https://ui-avatars.com/api/?name=Misty+Roy&size=48&background=ec4899&color=fff&bold=true" style="width:18px; height:18px; border-radius:50%;">
+                                    <span style="font-size:10px; font-weight:700;">Misty Roy</span>
+                                </div>
+                                <div style="position:absolute; right:6px; bottom:6px; z-index:6; display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.55); padding:2px 8px 2px 3px; border-radius:999px;">
+                                    <img src="https://ui-avatars.com/api/?name=Riya+Khan&size=48&background=0ea5e9&color=fff&bold=true" style="width:18px; height:18px; border-radius:50%;">
+                                    <span style="font-size:10px; font-weight:700;">Riya Khan</span>
+                                </div>
+                            </div>
+
+                            <!-- 3. PK Audience Seat Strip (Same as Flutter _buildPkSeatSlot) -->
+                            <div style="position:absolute; top:354px; left:10px; right:10px; display:flex; justify-content:space-between; gap:6px;">
+                                @for($seat = 1; $seat <= 6; $seat++)
+                                    <div style="width:42px; height:42px; border-radius:50%; background:rgba(255,255,255,.07); border:1px dashed rgba(255,255,255,.22); display:flex; align-items:center; justify-content:center; font-size:12px; color:rgba(255,255,255,.45);">
+                                        +
+                                    </div>
+                                @endfor
                             </div>
                         </div>
 
@@ -399,8 +448,36 @@
                                 <label class="form-label fw-semibold">Upload Animated Banner Video / Image (.webm, .mp4, .png, .webp, .gif)</label>
                                 <input type="file" name="banner_media" class="form-control" accept=".webm,.mp4,.mov,.png,.jpg,.jpeg,.webp,.gif">
                                 @if($settings->banner_media_path)
-                                    <div class="form-text">Current file: <code>{{ $settings->banner_media_path }}</code></div>
+                                    <div class="form-text">Current Gift Ticker file: <code>{{ $settings->banner_media_path }}</code></div>
                                 @endif
+                            </div>
+
+                            <div class="col-12">
+                                <div class="p-3 rounded border bg-light">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="form-label fw-bold mb-0 text-danger">
+                                            <i class="fa-solid fa-bolt me-1"></i> PK Battle Wings Emblem Video / Image (.webm, .mp4, .png, .webp, .gif)
+                                        </label>
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input" type="checkbox" name="pk_show_emblem" id="pk_show_emblem" value="1" {{ $settings->pk_show_emblem ? 'checked' : '' }}>
+                                            <label class="form-check-label small fw-semibold" for="pk_show_emblem">Show PK Emblem</label>
+                                        </div>
+                                    </div>
+                                    <input type="file" name="pk_battle_media" class="form-control mb-2" accept=".webm,.mp4,.mov,.png,.jpg,.jpeg,.webp,.gif">
+                                    @if($settings->pk_battle_media_path)
+                                        <div class="form-text mb-2">Current PK Battle file: <code>{{ $settings->pk_battle_media_path }}</code> (Auto-syncs to Flutter App)</div>
+                                    @endif
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">PK Left Side Color</label>
+                                            <input type="color" name="pk_left_color" class="form-control form-control-color w-100" value="{{ $pkLeftColor }}">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">PK Right Side Color</label>
+                                            <input type="color" name="pk_right_color" class="form-control form-control-color w-100" value="{{ $pkRightColor }}">
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="col-md-4">

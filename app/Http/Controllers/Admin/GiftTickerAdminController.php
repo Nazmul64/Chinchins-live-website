@@ -55,6 +55,9 @@ class GiftTickerAdminController extends Controller
             'host_income_percent'         => 'required|integer|min:0|max:100',
             'platform_commission_percent' => 'required|integer|min:0|max:100',
             'banner_media'                => 'nullable|file|mimes:webm,mp4,mov,png,jpg,jpeg,webp,gif|max:25600',
+            'pk_battle_media'             => 'nullable|file|mimes:webm,mp4,mov,png,jpg,jpeg,webp,gif|max:25600',
+            'pk_left_color'               => 'nullable|string|max:40',
+            'pk_right_color'              => 'nullable|string|max:40',
         ]);
 
         $settings = GiftTickerSetting::current();
@@ -79,12 +82,29 @@ class GiftTickerAdminController extends Controller
             }
         }
 
+        $pkBattlePath = $settings->pk_battle_media_path;
+        if ($request->hasFile('pk_battle_media')) {
+            $pkFile = $request->file('pk_battle_media');
+            $dir = public_path('uploads/gift_ticker');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $pkExt = strtolower($pkFile->getClientOriginalExtension() ?: 'webm');
+            $pkFilename = 'pk_battle_emblem_' . time() . '_' . Str::random(6) . '.' . $pkExt;
+            $pkFile->move($dir, $pkFilename);
+            $pkBattlePath = 'uploads/gift_ticker/' . $pkFilename;
+        }
+
         $settings->update([
             'enabled'                     => $request->boolean('enabled'),
             'position'                    => $validated['position'],
             'background_type'             => $validated['background_type'],
             'background_value'            => $validated['background_value'] ?: $settings->background_value,
             'banner_media_path'           => $bannerPath,
+            'pk_battle_media_path'        => $pkBattlePath,
+            'pk_left_color'               => $validated['pk_left_color'] ?: ($settings->pk_left_color ?: '#E11D48'),
+            'pk_right_color'              => $validated['pk_right_color'] ?: ($settings->pk_right_color ?: '#2563EB'),
+            'pk_show_emblem'              => $request->boolean('pk_show_emblem'),
             'border_color'                => $validated['border_color'] ?: '#F5C451',
             'border_width'                => $validated['border_width'],
             'border_radius'               => $validated['border_radius'],
