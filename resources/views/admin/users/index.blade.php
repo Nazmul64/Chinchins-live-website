@@ -196,7 +196,15 @@
                                                     <i class="fa-solid fa-star text-dark"></i> Free Host
                                                 </span>
                                             @endif
-                                            <span class="badge bg-secondary" style="font-size: 10px; font-weight: 600;">{{ $user->display_level }}</span>
+                                            @php $lvlNum = (int) preg_replace('/\D+/', '', (string) $user->display_level) ?: 1; @endphp
+                                            <button type="button"
+                                                    id="userLevelBadge_{{ $user->id }}"
+                                                    onclick="openAdjustLevelModal({{ $user->id }}, '{{ addslashes($user->display_name) }}', {{ $lvlNum }})"
+                                                    class="badge bg-primary border-0"
+                                                    style="font-size: 10px; font-weight: 700; cursor: pointer;"
+                                                    title="Click to Edit User Level">
+                                                {{ $user->display_level }} <i class="fa-solid fa-pen ms-1" style="font-size: 8px;"></i>
+                                            </button>
                                         </div>
                                         <div class="user-sub-info">
                                             <i class="fa-solid fa-location-dot me-1 text-muted"></i>{{ $user->country ?: 'Bangladesh' }} &bull; {{ ucfirst($user->gender ?: 'User') }} &bull; {{ $user->age ? $user->age . ' yrs' : '24 yrs' }}
@@ -216,10 +224,26 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="coin-badge-3d">
-                                    <i class="fa-solid fa-coins coin-icon-glow"></i>
-                                    <span class="coin-amount-text">{{ number_format($user->coins) }}</span>
-                                    <span class="coin-label-text">Coins</span>
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <div class="coin-badge-3d" id="userCoinPill_{{ $user->id }}">
+                                        <i class="fa-solid fa-coins coin-icon-glow"></i>
+                                        <span class="coin-amount-text" id="userCoins_{{ $user->id }}">{{ number_format($user->coins) }}</span>
+                                        <span class="coin-label-text">Coins</span>
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-sm btn-success px-2 py-1 fw-bold"
+                                            style="border-radius: 8px; font-size: 11px;"
+                                            title="Add Coins (+)"
+                                            onclick="openAdjustCoinModal({{ $user->id }}, '{{ addslashes($user->display_name) }}', Number(document.getElementById('userCoins_{{ $user->id }}').innerText.replace(/,/g, '')), '{{ addslashes($avatarSrc) }}', 'add')">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-danger px-2 py-1 fw-bold"
+                                            style="border-radius: 8px; font-size: 11px;"
+                                            title="Deduct / Minus Coins (-)"
+                                            onclick="openAdjustCoinModal({{ $user->id }}, '{{ addslashes($user->display_name) }}', Number(document.getElementById('userCoins_{{ $user->id }}').innerText.replace(/,/g, '')), '{{ addslashes($avatarSrc) }}', 'deduct')">
+                                        <i class="fa-solid fa-minus"></i>
+                                    </button>
                                 </div>
                             </td>
                             <td>
@@ -420,12 +444,13 @@
                         </div>
                         <!-- Quick Add Presets -->
                         <div class="d-flex gap-2 flex-wrap mt-2">
+                            <button type="button" class="quick-chip-btn text-danger fw-bold" onclick="setZeroCoins()">Set 0</button>
+                            <button type="button" class="quick-chip-btn" onclick="addCoinPreset(20)">+20</button>
                             <button type="button" class="quick-chip-btn" onclick="addCoinPreset(100)">+100</button>
                             <button type="button" class="quick-chip-btn" onclick="addCoinPreset(500)">+500</button>
                             <button type="button" class="quick-chip-btn" onclick="addCoinPreset(1000)">+1,000</button>
                             <button type="button" class="quick-chip-btn" onclick="addCoinPreset(5000)">+5,000</button>
                             <button type="button" class="quick-chip-btn" onclick="addCoinPreset(10000)">+10,000</button>
-                            <button type="button" class="quick-chip-btn" onclick="addCoinPreset(50000)">+50,000</button>
                         </div>
                     </div>
 
@@ -446,32 +471,76 @@
     </div>
 </div>
 
+<!-- Adjust User Level Modal (AJAX) -->
+<div class="modal fade" id="adjustLevelModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <form id="adjustLevelForm" method="POST">
+                @csrf
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-trophy text-warning me-2"></i> Adjust Level</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="fw-bold mb-2" id="levelModalUserName">User</div>
+                    <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
+                        <button type="button" class="btn btn-outline-danger fw-bold px-3" onclick="stepLevel(-1)">−</button>
+                        <input type="number" name="level" id="levelNumberInput" class="form-control text-center fw-bold fs-4" style="width: 90px;" min="1" max="200" required>
+                        <button type="button" class="btn btn-outline-success fw-bold px-3" onclick="stepLevel(1)">+</button>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-center gap-1">
+                        @foreach([1,2,3,4,5,6,10,20,50] as $ql)
+                            <button type="button" class="btn btn-sm btn-light border fw-semibold" onclick="document.getElementById('levelNumberInput').value={{ $ql }}">Lv.{{ $ql }}</button>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Save Level</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Toast Container for Clipboard feedback -->
 <div class="ch-toast-container" id="toastContainer"></div>
 
 @push('scripts')
 <script>
 let currentSelectedUserCoins = 0;
+let currentSelectedUserId = null;
 
-function openAdjustCoinModal(userId, userName, currentCoins, avatarUrl) {
+function openAdjustCoinModal(userId, userName, currentCoins, avatarUrl, defaultAction = 'add') {
     const modalEl = document.getElementById('adjustCoinModal');
     const form = document.getElementById('adjustCoinForm');
-    form.action = `/admin/users/${userId}/adjust-coins`;
+    form.setAttribute('action', `/admin/users/${userId}/adjust-coins`);
+    currentSelectedUserId = userId;
     
     currentSelectedUserCoins = Number(currentCoins) || 0;
     document.getElementById('modalUserName').innerText = userName;
     document.getElementById('modalCurrentCoins').innerText = currentSelectedUserCoins.toLocaleString();
     document.getElementById('modalUserAvatar').src = avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=3b82f6&color=fff`;
     document.getElementById('coinAmountInput').value = '';
+    document.getElementById('coinAmountInput').min = '0';
     document.getElementById('newBalancePreview').innerText = '';
     
-    // Reset to Add tab
+    // Set default tab (add, deduct, or set)
     document.querySelectorAll('.coin-segment-tab').forEach(t => t.className = 'coin-segment-tab');
-    document.querySelector('.coin-segment-tab[data-action="add"]').className = 'coin-segment-tab active-add';
-    document.getElementById('coinActionInput').value = 'add';
+    const targetTab = document.querySelector(`.coin-segment-tab[data-action="${defaultAction}"]`) || document.querySelector('.coin-segment-tab[data-action="add"]');
+    if (targetTab) targetTab.className = `coin-segment-tab active-${defaultAction}`;
+    document.getElementById('coinActionInput').value = defaultAction;
 
-    const bsModal = new bootstrap.Modal(modalEl);
-    bsModal.show();
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function setZeroCoins() {
+    document.querySelectorAll('.coin-segment-tab').forEach(t => t.className = 'coin-segment-tab');
+    const setTab = document.querySelector('.coin-segment-tab[data-action="set"]');
+    if (setTab) setTab.className = 'coin-segment-tab active-set';
+    document.getElementById('coinActionInput').value = 'set';
+    document.getElementById('coinAmountInput').value = '0';
+    updateBalancePreview();
 }
 
 function addCoinPreset(val) {
@@ -482,10 +551,11 @@ function addCoinPreset(val) {
 
 function updateBalancePreview() {
     const action = document.getElementById('coinActionInput').value;
-    const amount = Number(document.getElementById('coinAmountInput').value) || 0;
+    const rawVal = document.getElementById('coinAmountInput').value;
+    const amount = Number(rawVal);
     const previewEl = document.getElementById('newBalancePreview');
     
-    if (amount <= 0) {
+    if (rawVal === '' || isNaN(amount) || amount < 0) {
         previewEl.innerText = '';
         return;
     }
@@ -499,6 +569,81 @@ function updateBalancePreview() {
 }
 
 document.getElementById('coinAmountInput')?.addEventListener('input', updateBalancePreview);
+
+// AJAX Coin Adjust Submit (Zero Page Reload!)
+document.getElementById('adjustCoinForm')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+        const targetUrl = form.getAttribute('action') || `/admin/users/${currentSelectedUserId}/adjust-coins`;
+        const res = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: new FormData(form),
+        });
+        const data = await res.json();
+        if (data.status) {
+            const coinEl = document.getElementById(`userCoins_${data.data.user_id}`);
+            if (coinEl) coinEl.innerText = data.data.formatted_coins || Number(data.data.coins).toLocaleString();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('adjustCoinModal')).hide();
+            if (window.showToast) window.showToast(data.message, 'success');
+        } else {
+            alert(data.message || 'Failed to adjust coins.');
+        }
+    } catch (err) {
+        alert('Network error while adjusting coins.');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+});
+
+// Level Adjust Modal + AJAX Submit (Zero Page Reload!)
+let currentLevelUserId = null;
+function openAdjustLevelModal(userId, userName, currentLevel) {
+    currentLevelUserId = userId;
+    document.getElementById('adjustLevelForm').action = `/admin/users/${userId}/adjust-level`;
+    document.getElementById('levelModalUserName').innerText = userName;
+    document.getElementById('levelNumberInput').value = currentLevel || 1;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('adjustLevelModal')).show();
+}
+
+function stepLevel(delta) {
+    const inp = document.getElementById('levelNumberInput');
+    const next = Math.max(1, Math.min(200, (Number(inp.value) || 1) + delta));
+    inp.value = next;
+}
+
+document.getElementById('adjustLevelForm')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = this;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+        const res = await fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: new FormData(form),
+        });
+        const data = await res.json();
+        if (data.status) {
+            const badge = document.getElementById(`userLevelBadge_${data.data.user_id}`);
+            if (badge) {
+                badge.innerHTML = `${data.data.display_level} <i class="fa-solid fa-pen ms-1" style="font-size: 8px;"></i>`;
+                badge.setAttribute('onclick', `openAdjustLevelModal(${data.data.user_id}, '${document.getElementById('levelModalUserName').innerText.replace(/'/g, "\\'")}', ${data.data.level})`);
+            }
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('adjustLevelModal')).hide();
+            if (window.showToast) window.showToast(data.message, 'success');
+        } else {
+            alert(data.message || 'Failed to update level.');
+        }
+    } catch (err) {
+        alert('Network error while updating level.');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+});
 
 document.querySelectorAll('.coin-segment-tab').forEach(tab => {
     tab.addEventListener('click', function() {

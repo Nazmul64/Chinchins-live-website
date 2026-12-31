@@ -70,6 +70,7 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::get('/users/{id}', [UserController::class, 'show'])->whereNumber('id')->name('users.show');
     });
     Route::match(['get', 'post'], '/users/{id}/adjust-coins', [UserController::class, 'adjustCoins'])->name('users.adjust-coins')->middleware('permission:users.adjust_coins');
+    Route::post('/users/{id}/adjust-level', [UserController::class, 'adjustLevel'])->name('users.adjust-level')->middleware('permission:users.adjust_coins');
     Route::match(['get', 'post'], '/users/{id}/coins', [UserController::class, 'adjustCoins'])->middleware('permission:users.adjust_coins');
     Route::match(['get', 'post'], '/users/{id}/adjust-coin', [UserController::class, 'adjustCoins'])->middleware('permission:users.adjust_coins');
     Route::match(['get', 'post'], '/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status')->middleware('permission:users.toggle_status');
@@ -455,6 +456,17 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::post('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'store'])->name('relationship-goals.store');
     Route::match(['PUT', 'POST'], '/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'update'])->whereNumber('id')->name('relationship-goals.update');
     Route::delete('/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'destroy'])->whereNumber('id')->name('relationship-goals.destroy');
+
+    // User Honor & Social Management Hub (100% AJAX: Gift Split, Close Friends, Charm, Achievements, Withdrawals, Refunds)
+    Route::get('/live-alerts', [\App\Http\Controllers\Admin\LiveAlertController::class, 'poll'])->name('live-alerts.poll');
+    Route::post('/host-profile-backgrounds/upload', [\App\Http\Controllers\Admin\HostProfileBackgroundController::class, 'upload'])->name('host-profile-backgrounds.upload');
+    Route::delete('/host-profile-backgrounds/{cardKey}', [\App\Http\Controllers\Admin\HostProfileBackgroundController::class, 'destroy'])->name('host-profile-backgrounds.destroy');
+    Route::get('/honor-social', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'index'])->name('honor-social.index');
+    Route::post('/honor-social/settings', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'saveSettings'])->name('honor-social.settings');
+    Route::post('/honor-social/charm-level', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'saveCharmLevel'])->name('honor-social.charm-level');
+    Route::post('/honor-social/achievement', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'saveAchievement'])->name('honor-social.achievement');
+    Route::post('/honor-social/withdrawals/{id}', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'processHostWithdrawal'])->whereNumber('id')->name('honor-social.withdrawals.process');
+    Route::post('/honor-social/gifts/{id}/refund', [\App\Http\Controllers\Admin\HonorSocialAdminController::class, 'refundGift'])->whereNumber('id')->name('honor-social.gifts.refund');
 
     // Beauty Camera & AR Effects Management (Banuba SDK + Agora + LiveKit)
     Route::get('/beauty', [\App\Http\Controllers\Admin\Beauty\BeautyAdminController::class, 'index'])->name('beauty.index');

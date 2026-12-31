@@ -701,6 +701,15 @@
             </div>
         </a>
 
+        <!-- User Honor & Social Management Hub (AJAX) -->
+        <a href="{{ route('admin.honor-social.index') }}" class="menu-item {{ request()->routeIs('admin.honor-social.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-trophy" style="color: #f59e0b;"></i>
+                <span>Honor & Social Hub</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(245,158,11,0.16); color: #f59e0b;">AJAX</span>
+        </a>
+
         <!-- Beauty Camera & AR Effects -->
         <a href="{{ route('admin.beauty.index') }}" class="menu-item {{ request()->routeIs('admin.beauty.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
             <div class="menu-item-left">

@@ -2784,6 +2784,16 @@ class CallController extends Controller
                 'timestamp'        => now()->toIso8601String(),
             ];
             broadcast(new \App\Events\PrivateCallEndedEvent($receiverId, $endPayload))->toOthers();
+            broadcast(new \App\Events\CallCancelled($call, 'user_hangup'));
+            broadcast(new \App\Events\CallEndedEvent($call, (int) $senderId, (int) $receiverId, (int) $durationSeconds));
+            broadcast(new \App\Events\CallEnded($call, (int) $senderId, (int) $receiverId, (int) $durationSeconds));
+
+            // Keep video_call_requests table in sync if a matching request exists
+            if (!empty($call->channel_name)) {
+                \App\Models\VideoCallRequest::where('room_name', $call->channel_name)
+                    ->whereIn('status', ['pending', 'ringing', 'accepted'])
+                    ->update(['status' => 'ended', 'ended_at' => now()]);
+            }
 
             \App\Models\CallSignal::create([
                 'call_session_id' => $call->id,

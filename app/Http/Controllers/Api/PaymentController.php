@@ -101,75 +101,63 @@ class PaymentController extends Controller
      */
     public function getPaymentMethods(): JsonResponse
     {
-        $data = \Illuminate\Support\Facades\Cache::remember('api_payment_methods_full', 3600, function () {
-            $methods = PaymentMethod::where('is_active', true)
-                ->whereNotIn('code', ['google_play', 'google_pay', 'in_app_purchase', 'play_store', 'google'])
-                ->where('name', 'not like', '%google%')
-                ->where('name', 'not like', '%play store%')
-                ->orderBy('sort_order')
-                ->get()
-                ->map(function ($pm) {
-                    $rateCoins = (int) ($pm->rate_coins ?: (($pm->rate_per_bdt ?: 10) * 10));
-                    $bonusCoins = (int) ($pm->bonus_coins ?: 0);
-                    $totalCoins = $rateCoins + $bonusCoins;
-                    $rateBdt = (float) ($pm->rate_bdt ?: 10.00);
-                    $ratePerBdt = (float) ($pm->rate_per_bdt ?: ($rateBdt > 0 ? round($rateCoins / $rateBdt, 2) : 10));
-                    $bonusPercent = ($rateCoins > 0 && $bonusCoins > 0) ? (int) round(($bonusCoins / $rateCoins) * 100) : 0;
+        $methods = PaymentMethod::where('is_active', true)
+            ->whereNotIn('code', ['google_play', 'google_pay', 'in_app_purchase', 'play_store', 'google'])
+            ->where('name', 'not like', '%google%')
+            ->where('name', 'not like', '%play store%')
+            ->orderBy('sort_order')
+            ->get()
+            ->map(function ($pm) {
+                $rateCoins = (int) ($pm->rate_coins ?: (($pm->rate_per_bdt ?: 10) * 10));
+                $bonusCoins = (int) ($pm->bonus_coins ?: 0);
+                $totalCoins = $rateCoins + $bonusCoins;
+                $rateBdt = (float) ($pm->rate_bdt ?: 10.00);
+                $ratePerBdt = (float) ($pm->rate_per_bdt ?: ($rateBdt > 0 ? round($rateCoins / $rateBdt, 2) : 10));
+                $bonusPercent = ($rateCoins > 0 && $bonusCoins > 0) ? (int) round(($bonusCoins / $rateCoins) * 100) : 0;
 
-                    return [
-                        'id' => $pm->id,
-                        'name' => $pm->name,
-                        'code' => $pm->code,
-                        'account_type' => $pm->account_type,
-                        'account_number' => $pm->account_number,
-                        'instructions' => $pm->instructions,
-                        'icon' => $pm->icon_url ?: $pm->icon,
-                        'qr_code' => $pm->qr_code_url ?: $pm->qr_code,
-                        'min_deposit' => (float) $pm->min_deposit,
-                        'max_deposit' => (float) $pm->max_deposit,
-                        'rate_coins' => $rateCoins,
-                        'bonus_coins' => $bonusCoins,
-                        'total_coins' => $totalCoins,
-                        'rate_bdt' => $rateBdt,
-                        'price' => $rateBdt,
-                        'price_bdt' => $rateBdt,
-                        'formatted_price' => '৳' . number_format($rateBdt, (floor($rateBdt) == $rateBdt ? 0 : 2)),
-                        'rate_per_bdt' => $ratePerBdt,
-                        'offer_tag' => $pm->offer_tag ?: null,
-                        'badge' => $pm->offer_tag ?: null,
-                        'bonus_text' => $bonusCoins > 0 ? "+{$bonusCoins} Bonus" : null,
-                        'bonus_percentage' => $bonusPercent,
-                        'button_text' => "Recharge {$totalCoins} Gems (৳" . number_format($rateBdt, (floor($rateBdt) == $rateBdt ? 0 : 2)) . ")",
-                        'rate_text' => $bonusCoins > 0 ? "{$rateCoins} + {$bonusCoins} Bonus = ৳{$rateBdt} BDT" : "{$rateCoins} Coins = ৳{$rateBdt} BDT",
-                        'example' => $bonusCoins > 0 ? "{$rateCoins} + {$bonusCoins} Bonus ({$totalCoins} Total) = ৳{$rateBdt} BDT" : "{$rateCoins} Coins = ৳{$rateBdt} BDT (1 BDT = {$ratePerBdt} Coins)",
-                    ];
-                });
+                return [
+                    'id' => $pm->id,
+                    'name' => $pm->name,
+                    'code' => $pm->code,
+                    'account_type' => $pm->account_type,
+                    'account_number' => $pm->account_number,
+                    'instructions' => $pm->instructions,
+                    'icon' => $pm->icon_url ?: $pm->icon,
+                    'qr_code' => $pm->qr_code_url ?: $pm->qr_code,
+                    'min_deposit' => (float) $pm->min_deposit,
+                    'max_deposit' => (float) $pm->max_deposit,
+                    'rate_coins' => $rateCoins,
+                    'bonus_coins' => $bonusCoins,
+                    'total_coins' => $totalCoins,
+                    'rate_bdt' => $rateBdt,
+                    'price' => $rateBdt,
+                    'price_bdt' => $rateBdt,
+                    'formatted_price' => '৳' . number_format($rateBdt, (floor($rateBdt) == $rateBdt ? 0 : 2)),
+                    'rate_per_bdt' => $ratePerBdt,
+                    'offer_tag' => $pm->offer_tag ?: null,
+                    'badge' => $pm->offer_tag ?: null,
+                    'bonus_text' => $bonusCoins > 0 ? "+{$bonusCoins} Bonus" : null,
+                    'bonus_percentage' => $bonusPercent,
+                    'button_text' => "Recharge {$totalCoins} Gems (৳" . number_format($rateBdt, (floor($rateBdt) == $rateBdt ? 0 : 2)) . ")",
+                    'rate_text' => $bonusCoins > 0 ? "{$rateCoins} + {$bonusCoins} Bonus = ৳{$rateBdt} BDT" : "{$rateCoins} Coins = ৳{$rateBdt} BDT",
+                    'example' => $bonusCoins > 0 ? "{$rateCoins} + {$bonusCoins} Bonus ({$totalCoins} Total) = ৳{$rateBdt} BDT" : "{$rateCoins} Coins = ৳{$rateBdt} BDT (1 BDT = {$ratePerBdt} Coins)",
+                    'is_active' => (bool) $pm->is_active,
+                ];
+            })->values();
 
-            $resellerBadge = class_exists('\App\Models\ResellerSetting') ? \App\Models\ResellerSetting::get('reseller_offer_badge', 'Up To 29%↑') : 'Up To 29%↑';
-            $activeResellersCount = class_exists('\App\Models\Reseller') ? \App\Models\Reseller::where('is_active', true)->count() : 0;
+        $resellerBadge = class_exists('\App\Models\ResellerSetting') ? \App\Models\ResellerSetting::get('reseller_offer_badge', 'Up To 29%↑') : 'Up To 29%↑';
+        $activeResellersCount = class_exists('\App\Models\Reseller') ? \App\Models\Reseller::where('is_active', true)->count() : 0;
 
-            return [
-                'reseller_enabled' => true,
-                'reseller_badge' => $resellerBadge,
-                'active_resellers_count' => $activeResellersCount,
-                'data' => $methods,
-            ];
-        });
-
-        $etag = '"' . md5(json_encode($data)) . '"';
-        if (request()->header('If-None-Match') === $etag) {
-            return response()->json(null, 304)->withHeaders([
-                'ETag'          => $etag,
-                'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
-            ]);
-        }
-
-        return response()->json(array_merge([
+        return response()->json([
             'status' => true,
+            'success' => true,
             'message' => 'Payment methods retrieved successfully.',
-        ], $data), 200)->withHeaders([
-            'ETag'          => $etag,
-            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
+            'reseller_enabled' => true,
+            'reseller_badge' => $resellerBadge,
+            'active_resellers_count' => $activeResellersCount,
+            'data' => $methods,
+        ], 200)->withHeaders([
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
 
@@ -1027,6 +1015,8 @@ class PaymentController extends Controller
         $coins = (int) $user->coins;
         $earnings = (int) $wallet->earnings;
 
+        $levelNumber = (int) preg_replace('/\D+/', '', (string) $user->display_level) ?: 1;
+
         return response()->json([
             'status' => true,
             'message' => 'Wallet balance retrieved successfully.',
@@ -1034,6 +1024,10 @@ class PaymentController extends Controller
                 'user_id' => $user->id,
                 'account_id' => $user->account_id,
                 'display_name' => $user->display_name,
+                'level' => $user->display_level,
+                'level_number' => $levelNumber,
+                'is_locked' => (bool) $user->is_locked,
+                'is_active' => (bool) $user->is_active,
                 'coins' => $coins,
                 'gems' => $coins,
                 'earnings' => $earnings,

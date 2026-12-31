@@ -244,24 +244,25 @@ class SvipApiController extends Controller
     }
 
     /**
-     * POST /api/svip/shop/redeem — Redeem an item with SVIP Points
+     * POST /api/svip/shop/redeem — Buy/Redeem an item with Coins (default) or SVIP Points
      */
     public function redeemShopItem(Request $request)
     {
         $validated = $request->validate([
             'item_id' => 'required|integer|exists:svip_shop_items,id',
+            'mode'    => 'nullable|string|in:coins,points',
         ]);
 
-        $res = $this->svipService->redeemShopItem($request->user(), (int) $validated['item_id']);
+        $mode = $validated['mode'] ?? 'coins';
+        $res = $this->svipService->redeemShopItem($request->user(), (int) $validated['item_id'], $mode);
 
         return response()->json([
             'status'           => true,
             'success'          => true,
-            'message'          => $res['redemption']->status === 'fulfilled'
-                ? 'Redeemed and unlocked successfully!'
-                : 'Redemption submitted! Our SVIP service team will fulfill it shortly.',
+            'message'          => 'Purchased and added to your Gallery! You can now use it on your profile or gift it.',
             'redemption'       => $res['redemption'],
             'available_points' => $res['available_points'],
+            'remaining_coins'  => $res['remaining_coins'],
         ]);
     }
 
@@ -274,8 +275,55 @@ class SvipApiController extends Controller
         return response()->json([
             'status'           => true,
             'success'          => true,
+            'user_coins'       => $data['user_coins'] ?? 0,
             'available_points' => $data['available_points'],
             'redemptions'      => $data['redemptions'],
+        ]);
+    }
+
+    /**
+     * GET /api/svip/gallery — Owned SVIP & Shop items for user's Profile Gallery
+     */
+    public function gallery(Request $request)
+    {
+        return response()->json([
+            'status'  => true,
+            'success' => true,
+            'items'   => $this->svipService->getGalleryItems($request->user()),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    /**
+     * POST /api/svip/gallery/{id}/equip — Equip or unequip an owned Gallery item on Profile
+     */
+    public function equipGalleryItem(Request $request, int $id)
+    {
+        $item = $this->svipService->equipGalleryItem($request->user(), $id);
+        return response()->json([
+            'status'      => true,
+            'success'     => true,
+            'is_equipped' => (bool) $item->is_equipped,
+            'message'     => $item->is_equipped
+                ? 'Equipped on your profile!'
+                : 'Removed from active profile display.',
+        ]);
+    }
+
+    /**
+     * POST /api/svip/gallery/{id}/gift — Gift an owned Gallery item to another user
+     */
+    public function giftGalleryItem(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'recipient_id' => 'required|string|max:64',
+        ]);
+
+        $res = $this->svipService->giftGalleryItem($request->user(), $id, $validated['recipient_id']);
+        return response()->json([
+            'status'         => true,
+            'success'        => true,
+            'recipient_name' => $res['recipient_name'],
+            'message'        => "Gifted successfully to {$res['recipient_name']}!",
         ]);
     }
 }

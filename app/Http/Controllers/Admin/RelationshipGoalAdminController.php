@@ -36,6 +36,8 @@ class RelationshipGoalAdminController extends Controller
             'icon'        => ['nullable', 'string', 'max:32'],
             'title'       => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
+            'coin_cost'   => ['nullable', 'integer', 'min:0'],
+            'gift_name'   => ['nullable', 'string', 'max:120'],
             'sort_order'  => ['nullable', 'integer', 'min:0'],
             'is_active'   => ['nullable', 'boolean'],
         ]);
@@ -44,9 +46,13 @@ class RelationshipGoalAdminController extends Controller
             'icon'        => trim($validated['icon'] ?? '❤️') ?: '❤️',
             'title'       => trim($validated['title']),
             'description' => trim($validated['description'] ?? ''),
+            'coin_cost'   => (int) ($validated['coin_cost'] ?? 5000),
+            'gift_name'   => trim($validated['gift_name'] ?? '') ?: null,
             'sort_order'  => (int) ($validated['sort_order'] ?? (RelationshipGoal::max('sort_order') + 1)),
             'is_active'   => $request->has('is_active') ? (bool) $request->boolean('is_active') : true,
         ]);
+
+        \App\Services\LiveSyncService::bump(['hosts', 'global']);
 
         return redirect()->route('admin.relationship-goals.index')->with('success', 'Relationship goal created successfully.');
     }
@@ -59,6 +65,8 @@ class RelationshipGoalAdminController extends Controller
             'icon'        => ['nullable', 'string', 'max:32'],
             'title'       => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
+            'coin_cost'   => ['nullable', 'integer', 'min:0'],
+            'gift_name'   => ['nullable', 'string', 'max:120'],
             'sort_order'  => ['nullable', 'integer', 'min:0'],
             'is_active'   => ['nullable', 'boolean'],
         ]);
@@ -67,9 +75,13 @@ class RelationshipGoalAdminController extends Controller
             'icon'        => trim($validated['icon'] ?? $goal->icon) ?: '❤️',
             'title'       => trim($validated['title']),
             'description' => trim($validated['description'] ?? ''),
+            'coin_cost'   => (int) ($validated['coin_cost'] ?? $goal->coin_cost ?? 5000),
+            'gift_name'   => trim($validated['gift_name'] ?? '') ?: null,
             'sort_order'  => (int) ($validated['sort_order'] ?? $goal->sort_order),
             'is_active'   => $request->has('is_active') ? (bool) $request->boolean('is_active') : $goal->is_active,
         ]);
+
+        \App\Services\LiveSyncService::bump(['hosts', 'global']);
 
         return redirect()->route('admin.relationship-goals.index')->with('success', 'Relationship goal updated successfully.');
     }

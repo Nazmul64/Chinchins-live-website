@@ -181,7 +181,7 @@ class UserController extends Controller
 
         $request->validate([
             'action' => 'required|in:add,deduct,set',
-            'amount' => 'required|integer|min:1',
+            'amount' => 'required|integer|min:0',
             'reason' => 'nullable|string|max:255',
         ]);
 
@@ -216,6 +216,14 @@ class UserController extends Controller
                 $message = "Successfully set balance to " . number_format($amount) . " coins for {$user->display_name}.";
             }
 
+            // Keep wallets table in sync with users.coins
+            if (class_exists(\App\Models\Wallet::class)) {
+                \App\Models\Wallet::updateOrCreate(
+                    ['user_id' => $user->id],
+                    ['balance' => (int) $user->coins]
+                );
+            }
+
             DB::commit();
 
             if ($request->expectsJson() || $request->ajax()) {
@@ -241,6 +249,37 @@ class UserController extends Controller
             }
             return back()->with('error', 'Failed to adjust coins: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Adjust a user's Level (increment, decrement, or set exact level) via AJAX or form.
+     */
+    public function adjustLevel(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $request->validate([
+            'level' => 'required|integer|min:1|max:200',
+        ]);
+
+        $newLevel = (int) $request->input('level');
+        $user->level = 'Lv.' . $newLevel;
+        $user->save();
+
+        $message = "Updated {$user->display_name}'s level to Lv.{$newLevel}!";
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status'  => true,
+                'message' => $message,
+                'data'    => [
+                    'user_id'       => $user->id,
+                    'level'         => $newLevel,
+                    'display_level' => 'Lv.' . $newLevel,
+                ],
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     /**
@@ -339,6 +378,14 @@ class UserController extends Controller
 
             // 4. Soft delete
             $user->delete();
+
+            // Keep wallets table in sync with users.coins
+            if (class_exists(\App\Models\Wallet::class)) {
+                \App\Models\Wallet::updateOrCreate(
+                    ['user_id' => $user->id],
+                    ['balance' => (int) $user->coins]
+                );
+            }
 
             DB::commit();
 

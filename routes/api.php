@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Route;
 Broadcast::routes(['middleware' => ['auth:sanctum']]);
 
 // 🚀 Zero-Latency Global App Bootstrap Configuration (< 5ms Redis In-Memory)
+Route::get('/live-sync', [\App\Http\Controllers\Api\LiveSyncController::class, 'poll']);
+Route::get('/v1/live-sync', [\App\Http\Controllers\Api\LiveSyncController::class, 'poll']);
 Route::get('/bootstrap-config', [\App\Http\Controllers\Api\BootstrapConfigController::class, 'getAppBootstrapData']);
 Route::get('/app-config', [\App\Http\Controllers\Api\BootstrapConfigController::class, 'getAppBootstrapData']);
 Route::get('/v1/bootstrap', [\App\Http\Controllers\Api\BootstrapConfigController::class, 'getAppBootstrapData']);
@@ -1547,6 +1549,43 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/svip/benefits', [\App\Http\Controllers\Api\SvipApiController::class, 'benefits']);
     Route::post('/svip/shop/redeem', [\App\Http\Controllers\Api\SvipApiController::class, 'redeemShopItem']);
     Route::get('/svip/shop/redemptions', [\App\Http\Controllers\Api\SvipApiController::class, 'shopRedemptions']);
+    Route::get('/svip/gallery', [\App\Http\Controllers\Api\SvipApiController::class, 'gallery']);
+    Route::post('/svip/gallery/{id}/equip', [\App\Http\Controllers\Api\SvipApiController::class, 'equipGalleryItem']);
+    Route::post('/svip/gallery/{id}/gift', [\App\Http\Controllers\Api\SvipApiController::class, 'giftGalleryItem']);
+    Route::post('/users/{userId}/close-friends/invite', [\App\Http\Controllers\Api\CloseFriendApiController::class, 'invite']);
+});
+
+// Public / Auth Close Friends & User Gallery endpoints for Host Profile
+Route::get('/host-profile-backgrounds', [\App\Http\Controllers\Admin\HostProfileBackgroundController::class, 'apiIndex']);
+Route::get('/users/{userId}/close-friends', [\App\Http\Controllers\Api\CloseFriendApiController::class, 'index']);
+Route::get('/users/{userId}/gallery', [\App\Http\Controllers\Api\CloseFriendApiController::class, 'userGallery']);
+
+// ==========================================
+// 🏆 v1 Honor, Social, Host Earnings, Top Fans, Charm Level & Achievements APIs
+// ==========================================
+Route::prefix('v1')->group(function () {
+    Route::get('/users/{userId}/top-fans', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'topFans']);
+    Route::get('/users/{userId}/charm-level', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'charmLevel']);
+    Route::get('/relationships/types', [\App\Http\Controllers\Api\CloseFriendApiController::class, 'index']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/host/earnings/summary', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'hostEarningsSummary']);
+        Route::get('/host/earnings/history', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'hostEarningsHistory']);
+        Route::post('/host/withdrawals', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'submitHostWithdrawal']);
+        Route::get('/host/withdrawals', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'hostWithdrawals']);
+        Route::get('/users/me/achievements', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'myAchievements']);
+
+        Route::get('/close-friends/invitations', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'pendingInvitations']);
+        Route::post('/close-friends/invite', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'sendMutualInvite']);
+        Route::post('/close-friends/invitations/{id}/accept', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'acceptInvite']);
+        Route::post('/close-friends/invitations/{id}/reject', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'rejectInvite']);
+        Route::delete('/close-friends/{id}', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'terminateRelationship']);
+
+        Route::post('/relationships/invite', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'sendMutualInvite']);
+        Route::post('/relationships/{id}/accept', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'acceptInvite']);
+        Route::post('/relationships/{id}/reject', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'rejectInvite']);
+        Route::post('/relationships/{id}/terminate', [\App\Http\Controllers\Api\HonorSocialApiController::class, 'terminateRelationship']);
+    });
 });
 
 // ✨ Admin-Controlled TikTok Camera Filters & User Feature Permissions APIs

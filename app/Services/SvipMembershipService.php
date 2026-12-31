@@ -515,6 +515,7 @@ class SvipMembershipService
         $totalPoints = (int) ($monthly?->total_points ?? 0);
         $spentPoints = (int) ($monthly?->spent_points ?? 0);
         $availablePoints = max(0, $totalPoints - $spentPoints);
+        $userCoins = (int) ($user?->coins ?? 0);
 
         $query = SvipShopItem::where('status', true)
             ->orderBy('sort_order')
@@ -531,29 +532,34 @@ class SvipMembershipService
                 ->groupBy('shop_item_id')
             : collect();
 
-        $items = $query->get()->map(function (SvipShopItem $item) use ($activeLevel, $availablePoints, $userRedemptionMap) {
+        $items = $query->get()->map(function (SvipShopItem $item) use ($activeLevel, $availablePoints, $userCoins, $userRedemptionMap) {
             $lockedByLevel = $item->min_svip_level > 0 && $activeLevel < $item->min_svip_level;
             $outOfStock = $item->stock !== null && $item->stock <= 0;
             $itemOrders = $userRedemptionMap->get($item->id, collect());
             $isOwned = $itemOrders->contains('status', 'fulfilled');
             $hasPending = $itemOrders->contains('status', 'pending');
+            $cost = (int) $item->points_cost;
 
             return [
                 'id'                 => $item->id,
                 'title'              => $item->title,
                 'subtitle'           => $item->subtitle ?: ($item->delivery_type === 'manual_service' ? 'Manual service' : 'Instant unlock'),
+                'description'        => $item->subtitle ?: 'Buy to unlock this exclusive SVIP item. Use it on your profile or gift it to any user.',
                 'category'           => $item->category,
                 'media_url'          => $this->resolveAssetUrl($item->media_url),
                 'media_type'         => $item->media_type ?: $this->detectMediaType($item->media_url),
-                'points_cost'        => (int) $item->points_cost,
+                'points_cost'        => $cost,
+                'coins_cost'         => $cost,
                 'min_svip_level'     => (int) $item->min_svip_level,
                 'delivery_type'      => $item->delivery_type,
                 'stock'              => $item->stock,
+                'redemptions_left'   => $item->stock,
                 'is_out_of_stock'    => $outOfStock,
                 'is_locked_by_level' => $lockedByLevel,
                 'is_owned'           => $isOwned,
                 'has_pending_order'  => $hasPending,
-                'can_afford'         => $availablePoints >= $item->points_cost,
+                'can_afford'         => $userCoins >= $cost || $availablePoints >= $cost,
+                'can_afford_coins'   => $userCoins >= $cost,
             ];
         })->values()->all();
 
@@ -580,6 +586,7 @@ class SvipMembershipService
         return [
             'status'               => true,
             'success'              => true,
+            'user_coins'           => $userCoins,
             'available_points'     => $availablePoints,
             'total_points'         => $totalPoints,
             'spent_points'         => $spentPoints,
@@ -591,21 +598,15 @@ class SvipMembershipService
     }
 
     /**
-     * Atomically redeem an SVIP Points Shop item using user's available SVIP points.
+     * Atomically buy/redeem an SVIP Shop item using user's Coins (default) or SVIP Points.
      */
-    public function redeemShopItem(User $user, int $itemId): array
+    public function redeemShopItem(User $user, int $itemId, string $mode = 'coins'): array
     {
         $month = $this->currentMonth();
 
-        return DB::transaction(function () use ($user, $itemId, $month) {
+        return DB::transaction(function () use ($user, $itemId, $month, $mode) {
             $item = SvipShopItem::where('status', true)->lockForUpdate()->findOrFail($itemId);
-
-            $activeLevel = $this->getUserActiveLevelNumber($user->id);
-            if ($item->min_svip_level > 0 && $activeLevel < $item->min_svip_level) {
-                throw ValidationException::withMessages([
-                    'svip_level' => ["Requires SVIP{$item->min_svip_level} or higher to redeem this item."],
-                ]);
-            }
+            $freshUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
 
             if ($item->stock !== null && $item->stock <= 0) {
                 throw ValidationException::withMessages([
@@ -613,60 +614,215 @@ class SvipMembershipService
                 ]);
             }
 
-            $monthly = SvipMonthlyPoint::where('user_id', $user->id)
-                ->where('month', $month)
-                ->lockForUpdate()
-                ->first();
+            $cost = (int) $item->points_cost;
+            $availablePoints = 0;
 
-            $totalPoints = (int) ($monthly?->total_points ?? 0);
-            $spentPoints = (int) ($monthly?->spent_points ?? 0);
-            $availablePoints = max(0, $totalPoints - $spentPoints);
+            if ($mode === 'points') {
+                $monthly = SvipMonthlyPoint::where('user_id', $user->id)
+                    ->where('month', $month)
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($availablePoints < $item->points_cost) {
-                throw ValidationException::withMessages([
-                    'points' => ["Insufficient SVIP Points. Need " . number_format($item->points_cost) . ", available " . number_format($availablePoints) . "."],
-                ]);
-            }
+                $totalPoints = (int) ($monthly?->total_points ?? 0);
+                $spentPoints = (int) ($monthly?->spent_points ?? 0);
+                $availablePoints = max(0, $totalPoints - $spentPoints);
 
-            if ($monthly) {
-                $monthly->spent_points = $spentPoints + $item->points_cost;
-                $monthly->save();
+                if ($availablePoints < $cost) {
+                    throw ValidationException::withMessages([
+                        'points' => ["Insufficient SVIP Points. Need " . number_format($cost) . ", available " . number_format($availablePoints) . "."],
+                    ]);
+                }
+
+                if ($monthly) {
+                    $monthly->spent_points = $spentPoints + $cost;
+                    $monthly->save();
+                }
+                $availablePoints = max(0, $availablePoints - $cost);
+            } else {
+                // Buy with Coins (Gems)
+                $currentCoins = (int) ($freshUser->coins ?? 0);
+                if ($currentCoins < $cost) {
+                    throw ValidationException::withMessages([
+                        'coins' => ["Insufficient Coins. Required: " . number_format($cost) . ", Available: " . number_format($currentCoins)],
+                    ]);
+                }
+
+                $newCoins = $currentCoins - $cost;
+                $freshUser->coins = $newCoins;
+                $freshUser->save();
+
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('wallets')) {
+                        DB::table('wallets')
+                            ->where('user_id', $freshUser->id)
+                            ->update(['balance' => $newCoins, 'updated_at' => now()]);
+                    }
+                } catch (\Throwable $e) {}
             }
 
             if ($item->stock !== null) {
                 $item->decrement('stock');
             }
 
-            $isInstant = $item->delivery_type === 'instant_unlock';
             $now = now();
+            $mediaUrl = $this->resolveAssetUrl($item->media_url);
+            $mediaType = $item->media_type ?: $this->detectMediaType($item->media_url);
 
             $redemption = SvipPointRedemption::create([
-                'user_id'          => $user->id,
+                'user_id'          => $freshUser->id,
                 'shop_item_id'     => $item->id,
                 'item_title'       => $item->title,
                 'category'         => $item->category,
-                'points_spent'     => $item->points_cost,
+                'media_url'        => $mediaUrl,
+                'media_type'       => $mediaType,
+                'points_spent'     => $cost,
                 'redemption_month' => $month,
-                'status'           => $isInstant ? 'fulfilled' : 'pending',
-                'fulfilled_at'     => $isInstant ? $now : null,
+                'status'           => 'fulfilled',
+                'is_equipped'      => false,
+                'fulfilled_at'     => $now,
             ]);
 
             SvipMembershipLog::create([
-                'user_id'    => $user->id,
-                'actor_id'   => $user->id,
-                'event'      => 'svip_shop_redeemed',
+                'user_id'    => $freshUser->id,
+                'actor_id'   => $freshUser->id,
+                'event'      => 'svip_shop_purchased',
                 'details'    => [
                     'shop_item_id' => $item->id,
                     'item_title'   => $item->title,
-                    'points_spent' => $item->points_cost,
+                    'mode'         => $mode,
+                    'cost'         => $cost,
                     'status'       => $redemption->status,
                 ],
                 'created_at' => $now,
             ]);
 
+            \App\Services\LiveSyncService::bump(['svip', 'wallet', 'bag_items']);
+
             return [
                 'redemption'       => $redemption,
-                'available_points' => max(0, $availablePoints - $item->points_cost),
+                'available_points' => $availablePoints,
+                'remaining_coins'  => (int) $freshUser->coins,
+            ];
+        });
+    }
+
+    /**
+     * Get all owned SVIP Shop / SVIP Level / VIP Card items for the user's Profile Gallery.
+     */
+    public function getGalleryItems(User $user): array
+    {
+        $items = [];
+
+        // 1. Owned SVIP Shop items (purchased or gifted)
+        $redemptions = SvipPointRedemption::with('shopItem')
+            ->where('user_id', $user->id)
+            ->whereIn('status', ['fulfilled', 'pending'])
+            ->orderByDesc('is_equipped')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($redemptions as $r) {
+            $rawMedia = $r->media_url ?: $r->shopItem?->media_url;
+            $resolved = $this->resolveAssetUrl($rawMedia);
+            $giftedFromName = null;
+            if ($r->gifted_from_user_id) {
+                $sender = User::find($r->gifted_from_user_id);
+                $giftedFromName = $sender?->name ?: ('ID ' . ($sender?->account_id ?? $r->gifted_from_user_id));
+            }
+
+            $items[] = [
+                'id'               => $r->id,
+                'source'           => 'svip_shop',
+                'title'            => $r->item_title,
+                'category'         => $r->category ?: 'props',
+                'media_url'        => $resolved,
+                'media_type'       => $r->media_type ?: $this->detectMediaType($rawMedia),
+                'is_equipped'      => (bool) $r->is_equipped,
+                'can_gift'         => true,
+                'gifted_from_name' => $giftedFromName,
+                'created_at'       => $r->created_at?->toIso8601String(),
+            ];
+        }
+
+        // 2. Active SVIP Level Badge & Frame (if user owns SVIP1+)
+        $membership = UserSvipMembership::with('level')
+            ->where('user_id', $user->id)
+            ->where('status', 'active')
+            ->first();
+        if ($membership && $membership->level && $membership->level->level_number > 0) {
+            $lvl = $membership->level;
+            $badgeUrl = $this->resolveAssetUrl($lvl->badge_icon ?: $lvl->avatar_frame);
+            $items[] = [
+                'id'               => 0,
+                'source'           => 'svip_level',
+                'title'            => $lvl->name . ' Membership',
+                'category'         => 'svip',
+                'media_url'        => $badgeUrl,
+                'media_type'       => $this->detectMediaType($badgeUrl),
+                'is_equipped'      => true,
+                'can_gift'         => false,
+                'gifted_from_name' => null,
+                'created_at'       => $membership->created_at?->toIso8601String(),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Equip/unequip a Gallery item onto the user's profile.
+     */
+    public function equipGalleryItem(User $user, int $redemptionId): SvipPointRedemption
+    {
+        return DB::transaction(function () use ($user, $redemptionId) {
+            $item = SvipPointRedemption::where('user_id', $user->id)->lockForUpdate()->findOrFail($redemptionId);
+            $newState = !$item->is_equipped;
+
+            if ($newState) {
+                SvipPointRedemption::where('user_id', $user->id)
+                    ->where('category', $item->category)
+                    ->where('id', '!=', $item->id)
+                    ->update(['is_equipped' => false]);
+            }
+
+            $item->is_equipped = $newState;
+            $item->save();
+
+            \App\Services\LiveSyncService::bump(['svip', 'profile_ui']);
+            return $item;
+        });
+    }
+
+    /**
+     * Gift an owned Gallery item to another user by Account ID or User ID.
+     */
+    public function giftGalleryItem(User $sender, int $redemptionId, string $recipientIdentifier): array
+    {
+        $cleanId = trim($recipientIdentifier);
+        $recipient = User::where('account_id', $cleanId)
+            ->orWhere('id', is_numeric($cleanId) ? (int) $cleanId : 0)
+            ->first();
+
+        if (!$recipient) {
+            throw ValidationException::withMessages(['recipient' => ['Recipient user not found. Please check Account ID.']]);
+        }
+        if ($recipient->id === $sender->id) {
+            throw ValidationException::withMessages(['recipient' => ['You cannot gift an item to yourself.']]);
+        }
+
+        return DB::transaction(function () use ($sender, $recipient, $redemptionId) {
+            $item = SvipPointRedemption::where('user_id', $sender->id)->lockForUpdate()->findOrFail($redemptionId);
+            $item->user_id = $recipient->id;
+            $item->gifted_from_user_id = $sender->id;
+            $item->gifted_to_user_id = $recipient->id;
+            $item->is_equipped = false;
+            $item->save();
+
+            \App\Services\LiveSyncService::bump(['svip', 'gifts']);
+
+            return [
+                'item'           => $item,
+                'recipient_name' => $recipient->name ?: ('ID ' . $recipient->account_id),
             ];
         });
     }

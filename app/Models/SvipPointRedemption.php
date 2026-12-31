@@ -11,15 +11,21 @@ class SvipPointRedemption extends Model
         'shop_item_id',
         'item_title',
         'category',
+        'media_url',
+        'media_type',
         'points_spent',
         'redemption_month',
         'status',
+        'is_equipped',
+        'gifted_from_user_id',
+        'gifted_to_user_id',
         'admin_note',
         'fulfilled_at',
     ];
 
     protected $casts = [
         'points_spent' => 'integer',
+        'is_equipped'  => 'boolean',
         'fulfilled_at' => 'datetime',
     ];
 

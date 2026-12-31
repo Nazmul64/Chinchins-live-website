@@ -177,6 +177,79 @@
             @if($errors->any())
                 window.showToast(@json($errors->first()), 'error', 'Validation Error');
             @endif
+
+            // Real-Time Admin AJAX Notification Poller (Deposit & Withdraw Alerts — Zero Refresh!)
+            (function startAdminLiveAlerts() {
+                let initialized = false;
+                let lastDepositId = parseInt(sessionStorage.getItem('adm_last_dep_id') || '0', 10);
+                let lastWithdrawId = parseInt(sessionStorage.getItem('adm_last_wd_id') || '0', 10);
+                let lastHostWdId = parseInt(sessionStorage.getItem('adm_last_hwd_id') || '0', 10);
+
+                async function pollAlerts() {
+                    try {
+                        const res = await fetch('/admin/live-alerts?_t=' + Date.now(), {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!res.ok) return;
+                        const d = await res.json();
+                        if (!d || !d.status) return;
+
+                        const dep = d.latest_deposit;
+                        const wd = d.latest_withdrawal;
+                        const hwd = d.latest_host_withdrawal;
+
+                        if (!initialized) {
+                            initialized = true;
+                            if (dep && dep.id > lastDepositId) {
+                                lastDepositId = dep.id;
+                                sessionStorage.setItem('adm_last_dep_id', String(lastDepositId));
+                            }
+                            if (wd && wd.id > lastWithdrawId) {
+                                lastWithdrawId = wd.id;
+                                sessionStorage.setItem('adm_last_wd_id', String(lastWithdrawId));
+                            }
+                            if (hwd && hwd.id > lastHostWdId) {
+                                lastHostWdId = hwd.id;
+                                sessionStorage.setItem('adm_last_hwd_id', String(lastHostWdId));
+                            }
+                            return;
+                        }
+
+                        if (dep && dep.id > lastDepositId) {
+                            lastDepositId = dep.id;
+                            sessionStorage.setItem('adm_last_dep_id', String(lastDepositId));
+                            window.showToast(
+                                `💰 New Deposit from ${dep.user_name}: ৳${dep.amount} (${dep.coins} Gems via ${dep.method}, TrxID: ${dep.trx_id})`,
+                                'success',
+                                'New Deposit Request!'
+                            );
+                        }
+
+                        if (wd && wd.id > lastWithdrawId) {
+                            lastWithdrawId = wd.id;
+                            sessionStorage.setItem('adm_last_wd_id', String(lastWithdrawId));
+                            window.showToast(
+                                `💸 New Withdraw Request from ${wd.user_name}: ${wd.coins} Coins (৳${wd.amount} via ${wd.method})`,
+                                'warning',
+                                'New Withdrawal Request!'
+                            );
+                        }
+
+                        if (hwd && hwd.id > lastHostWdId) {
+                            lastHostWdId = hwd.id;
+                            sessionStorage.setItem('adm_last_hwd_id', String(lastHostWdId));
+                            window.showToast(
+                                `💎 New Host Withdrawal from ${hwd.user_name}: ${hwd.diamonds} Diamonds (${hwd.method})`,
+                                'info',
+                                'New Host Withdrawal!'
+                            );
+                        }
+                    } catch (_) {}
+                }
+
+                pollAlerts();
+                setInterval(pollAlerts, 3000);
+            })();
         });
     </script>
     @stack('scripts')

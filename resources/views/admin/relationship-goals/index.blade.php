@@ -51,6 +51,10 @@
                                 <td class="ps-3 py-3">
                                     <div class="fw-semibold text-dark mb-1" style="font-size: 15px;">
                                         <span class="me-1">{{ $goal->icon }}</span>{{ $goal->title }}
+                                        <span class="badge bg-warning text-dark ms-2">💎 {{ number_format((int) ($goal->coin_cost ?? 5000)) }} Coins</span>
+                                        @if(!empty($goal->gift_name))
+                                            <span class="badge bg-info bg-opacity-10 text-primary ms-1">🎁 {{ $goal->gift_name }}</span>
+                                        @endif
                                         @if(!$goal->is_active)
                                             <span class="badge bg-secondary ms-2">Hidden</span>
                                         @endif
@@ -99,6 +103,16 @@
                                             <div class="mb-3">
                                                 <label class="form-label fw-semibold small">Description</label>
                                                 <textarea name="description" class="form-control" rows="3" maxlength="500">{{ $goal->description }}</textarea>
+                                            </div>
+                                            <div class="row g-2 mb-3">
+                                                <div class="col-6">
+                                                    <label class="form-label fw-semibold small">Invite Coin Cost (💎)</label>
+                                                    <input type="number" name="coin_cost" value="{{ (int) ($goal->coin_cost ?? 5000) }}" class="form-control" min="0" required>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label fw-semibold small">Gift Name (Optional)</label>
+                                                    <input type="text" name="gift_name" value="{{ $goal->gift_name }}" class="form-control" placeholder="e.g. Flower Girl" maxlength="120">
+                                                </div>
                                             </div>
                                             <div class="row g-2">
                                                 <div class="col-6">
@@ -162,6 +176,16 @@
                 <div class="mb-3">
                     <label class="form-label fw-semibold small">Description</label>
                     <textarea name="description" class="form-control" rows="3" placeholder="Short description..." maxlength="500"></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Invite Coin Cost (💎)</label>
+                        <input type="number" name="coin_cost" value="5000" class="form-control" min="0" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold small">Gift Name (Optional)</label>
+                        <input type="text" name="gift_name" class="form-control" placeholder="e.g. Flower Girl" maxlength="120">
+                    </div>
                 </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" name="is_active" value="1" checked>

@@ -83,6 +83,7 @@ class UserFeedController extends Controller
         }])
             ->orderByRaw("(SELECT MAX(COALESCE(ls.started_at, ls.created_at)) FROM live_streams ls WHERE ls.host_id = users.id AND ls.status IN ('live', 'active')) DESC")
             ->orderByDesc('is_online')
+            ->orderByRaw("COALESCE(last_seen_at, updated_at) DESC")
             ->orderByDesc('id')
             ->paginate($perPage);
 

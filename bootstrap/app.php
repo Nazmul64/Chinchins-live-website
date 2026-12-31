@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'deposit/*',
         ]);
 
+        $middleware->append(\App\Http\Middleware\BumpLiveSyncVersion::class);
+
         $middleware->alias([
             'permission'   => \App\Http\Middleware\CheckPermissionMiddleware::class,
             'role'         => \App\Http\Middleware\CheckRoleMiddleware::class,

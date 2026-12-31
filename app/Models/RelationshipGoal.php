@@ -13,11 +13,14 @@ class RelationshipGoal extends Model
         'icon',
         'title',
         'description',
+        'coin_cost',
+        'gift_name',
         'sort_order',
         'is_active',
     ];
 
     protected $casts = [
+        'coin_cost'  => 'integer',
         'sort_order' => 'integer',
         'is_active'  => 'boolean',
     ];

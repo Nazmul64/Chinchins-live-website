@@ -57,33 +57,32 @@ class CommonDataController extends Controller
      */
     public function getPaymentGateways(): JsonResponse
     {
-        $gateways = Cache::remember('payment_gateways_list', 86400, function () {
-            return PaymentMethod::where('is_active', true)
-                ->whereNotIn('code', ['google_play', 'google_pay', 'in_app_purchase', 'play_store', 'google'])
-                ->where('name', 'not like', '%google%')
-                ->where('name', 'not like', '%play store%')
-                ->orderBy('sort_order')
-                ->get()
-                ->map(function ($pm) {
-                    return [
-                        'id'             => $pm->id,
-                        'name'           => $pm->name,
-                        'code'           => $pm->code,
-                        'account_type'   => $pm->account_type,
-                        'account_number' => $pm->account_number,
-                        'instructions'   => $pm->instructions,
-                        'icon'           => $pm->icon_url ?: $pm->icon,
-                        'rate_coins'     => (int) ($pm->rate_coins ?: 1000),
-                        'bonus_coins'    => (int) ($pm->bonus_coins ?: 0),
-                        'rate_bdt'       => (float) ($pm->rate_bdt ?: 100.00),
-                    ];
-                });
-        });
+        $gateways = PaymentMethod::where('is_active', true)
+            ->whereNotIn('code', ['google_play', 'google_pay', 'in_app_purchase', 'play_store', 'google'])
+            ->where('name', 'not like', '%google%')
+            ->where('name', 'not like', '%play store%')
+            ->orderBy('sort_order')
+            ->get()
+            ->map(function ($pm) {
+                return [
+                    'id'             => $pm->id,
+                    'name'           => $pm->name,
+                    'code'           => $pm->code,
+                    'account_type'   => $pm->account_type,
+                    'account_number' => $pm->account_number,
+                    'instructions'   => $pm->instructions,
+                    'icon'           => $pm->icon_url ?: $pm->icon,
+                    'rate_coins'     => (int) ($pm->rate_coins ?: 1000),
+                    'bonus_coins'    => (int) ($pm->bonus_coins ?: 0),
+                    'rate_bdt'       => (float) ($pm->rate_bdt ?: 100.00),
+                    'is_active'      => (bool) $pm->is_active,
+                ];
+            })->values();
 
         return response()->json([
             'success' => true,
             'status'  => true,
             'data'    => $gateways,
-        ], 200)->header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+        ], 200)->header('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
 }
