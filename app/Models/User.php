@@ -1034,12 +1034,13 @@ class User extends Authenticatable
          $userCoins = (int) ($this->attributes['coins'] ?? 0);
          $receivedCoins = (int) ($this->attributes['received_coins'] ?? 0);
 
-         // 1. Direct wallet earnings or balance
+         // 1. Direct wallet earnings or balance (load wallet if not eager-loaded)
          $walletEarnings = 0;
          $walletBalance = 0;
-         if ($this->relationLoaded('wallet') && $this->wallet) {
-             $walletEarnings = (int) ($this->wallet->earnings ?? 0);
-             $walletBalance = (int) ($this->wallet->balance ?? 0);
+         $wallet = $this->relationLoaded('wallet') ? $this->wallet : $this->wallet()->first();
+         if ($wallet) {
+             $walletEarnings = (int) ($wallet->earnings ?? 0);
+             $walletBalance = (int) ($wallet->balance ?? 0);
          }
 
          $highestCoinCount = max($earned, $userCoins, $receivedCoins, $walletEarnings, $walletBalance);
@@ -1283,8 +1284,9 @@ class User extends Authenticatable
       */
      public function getLevelAttribute(): string
      {
-         $lvl = (int) ($this->attributes['level'] ?? $this->attributes['current_level'] ?? $this->current_level ?? 1);
-         return 'Lv.' . max(1, $lvl);
+         $resolved = $this->current_level;
+         $raw = (int) ($this->attributes['level'] ?? 1);
+         return 'Lv.' . max(1, $raw, $resolved);
      }
 
      /**
@@ -1292,7 +1294,9 @@ class User extends Authenticatable
       */
      public function getLevelNumberAttribute(): int
      {
-         return max(1, (int) ($this->attributes['level'] ?? 1));
+         $resolved = $this->current_level;
+         $raw = (int) ($this->attributes['level'] ?? 1);
+         return max(1, $raw, $resolved);
      }
 
 

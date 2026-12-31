@@ -185,6 +185,15 @@
             </div>
         </a>
 
+        <!-- Live Gift Ticker System -->
+        <a href="{{ route('admin.gift-ticker.index') }}" class="menu-item {{ request()->routeIs('admin.gift-ticker.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-wand-magic-sparkles" style="color: #f59e0b;"></i>
+                <span>Live Gift Ticker</span>
+            </div>
+            <span class="badge bg-danger rounded-pill" style="font-size: 10px;">LIVE</span>
+        </a>
+
         <!-- Games Center -->
         <a href="{{ route('admin.games.index') }}" class="menu-item {{ request()->routeIs('admin.games.*') ? 'active' : '' }}" style="margin-bottom: 4px;">
             <div class="menu-item-left">

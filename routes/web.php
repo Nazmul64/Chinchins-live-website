@@ -337,6 +337,12 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/withdrawals/{id}/status', [\App\Http\Controllers\Admin\MonetizationAdminController::class, 'updateWithdrawalStatus'])->whereNumber('id')->name('withdrawal-status');
     });
 
+    // Live Gift Ticker System (Dynamic Banner & Real-Time Monitoring)
+    Route::prefix('gift-ticker')->name('gift-ticker.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\GiftTickerAdminController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\GiftTickerAdminController::class, 'updateSettings'])->name('settings');
+    });
+
     // Games Center Management (22 Games from F:\game)
     Route::prefix('games')->name('games.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\GamesAdminController::class, 'index'])->name('index');

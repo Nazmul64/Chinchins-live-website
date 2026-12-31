@@ -1939,6 +1939,21 @@ Route::prefix('v1/live-gaming')->middleware(['throttle:120,1'])->group(function 
 });
 
 // ==========================================
+// 🎁 Dynamic Live Gift Ticker APIs (/api/v1/...)
+// ==========================================
+Route::prefix('v1')->middleware(['throttle:120,1'])->group(function () {
+    Route::get('/gifts/categories', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'listCategories']);
+    Route::get('/gifts', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'listGifts']);
+    Route::get('/live-rooms/{room}/gift-ticker-settings', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'tickerSettings']);
+    Route::get('/live-rooms/{room}/gift-events', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'recentEvents']);
+    Route::get('/live-rooms/{room}/gifts/history', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'recentEvents']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/live-rooms/{room}/gifts/send', [\App\Http\Controllers\Api\LiveGiftTickerController::class, 'sendGift']);
+    });
+});
+
+// ==========================================
 // 🎯 BIGO-Style Interactive Multiplayer Games APIs (Carrom 1v1 / 2v2 + Video/Voice Room Sync)
 // ==========================================
 Route::prefix('interactive-games')->middleware(['throttle:120,1'])->group(function () {

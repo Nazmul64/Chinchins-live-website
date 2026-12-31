@@ -131,12 +131,16 @@
                                 class="rounded-circle shadow" 
                                 style="width: 96px; height: 96px; object-fit: cover; z-index: 1;">
                             
-                            <!-- Overlaid Base Frame (SVG / PNG) -->
+                            <!-- Overlaid Base Frame (SVG / PNG / WEBM / MP4) -->
                             <img src="{{ $bases->first()?->base_frame_image_url ?? asset('uploads/bases/profile_base_royal_gold.svg') }}" 
                                 alt="Profile Base Frame" 
                                 id="previewBaseFrameImg"
                                 class="position-absolute" 
                                 style="width: 140px; height: 140px; top: 0; left: 0; pointer-events: none; z-index: 2; object-fit: contain; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.5)); transition: all 0.3s ease;">
+                            <video id="previewBaseFrameVideo"
+                                autoplay loop muted playsinline
+                                class="position-absolute"
+                                style="display: none; width: 140px; height: 140px; top: 0; left: 0; pointer-events: none; z-index: 2; object-fit: contain; mix-blend-mode: screen; border-radius: 50%;"></video>
                             
                             <!-- Level Badge Tag at Bottom -->
                             <span class="position-absolute badge rounded-pill shadow-sm" 
@@ -210,15 +214,20 @@
                                         <div class="position-relative d-flex align-items-center justify-content-center" onclick="selectLevelPreview({{ $base->level }})" style="width: 60px; height: 60px; flex-shrink: 0; cursor: pointer; transition: transform 0.2s ease;" title="Click to preview this frame in top Live Preview card" onmouseover="this.style.transform='scale(1.12)'" onmouseout="this.style.transform='scale(1)'">
                                             <!-- Sample Avatar inside frame -->
                                             <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; z-index: 1;">
-                                            <!-- Overlay Profile Base Frame -->
-                                            <img src="{{ $base->base_frame_image_url }}" alt="Base Frame" id="rowPreview_{{ $base->id }}" style="position: absolute; top: 0; left: 0; width: 60px; height: 60px; object-fit: contain; z-index: 2; pointer-events: none;">
+                                            <!-- Overlay Profile Base Frame (Image or Video) -->
+                                            @php $isVideoFrame = (bool) preg_match('/\.(webm|mp4|mov|m4v)(\?|$)/i', (string) $base->base_frame_image_url); @endphp
+                                            @if($isVideoFrame)
+                                                <video src="{{ $base->base_frame_image_url }}" id="rowPreview_{{ $base->id }}" autoplay loop muted playsinline style="position: absolute; top: 0; left: 0; width: 60px; height: 60px; object-fit: contain; z-index: 2; pointer-events: none; mix-blend-mode: screen; border-radius: 50%;"></video>
+                                            @else
+                                                <img src="{{ $base->base_frame_image_url }}" alt="Base Frame" id="rowPreview_{{ $base->id }}" style="position: absolute; top: 0; left: 0; width: 60px; height: 60px; object-fit: contain; z-index: 2; pointer-events: none;">
+                                            @endif
                                         </div>
                                         <div class="d-flex flex-column gap-1">
                                             <!-- Direct Instant AJAX File Upload for this row -->
                                             <label class="btn btn-sm btn-light border d-flex align-items-center gap-1 mb-0 py-1 px-2" id="uploadLabel_{{ $base->id }}" style="font-size: 11px; cursor: pointer; border-radius: 6px;">
                                                 <i class="fa-solid fa-upload text-primary" id="uploadIcon_{{ $base->id }}"></i> 
-                                                <span id="uploadText_{{ $base->id }}">Upload Image</span>
-                                                <input type="file" name="frame_files[{{ $base->id }}]" accept="image/*" class="d-none" onchange="ajaxUploadRowFrame(this, {{ $base->id }}, 'rowPreview_{{ $base->id }}', {{ $base->level }})">
+                                                <span id="uploadText_{{ $base->id }}">Upload Image/Video</span>
+                                                <input type="file" name="frame_files[{{ $base->id }}]" accept="image/*,video/webm,video/mp4,video/quicktime" class="d-none" onchange="ajaxUploadRowFrame(this, {{ $base->id }}, 'rowPreview_{{ $base->id }}', {{ $base->level }})">
                                             </label>
                                             
                                             <!-- Preset Dropdown with Instant Live Preview -->
@@ -811,7 +820,18 @@
         const icon = opt.getAttribute('data-icon');
         const privilege = opt.getAttribute('data-privilege');
 
-        document.getElementById('previewBaseFrameImg').src = frameUrl;
+        const isVideo = /\.(webm|mp4|mov|m4v)(\?|$)/i.test(frameUrl || '');
+        const imgEl = document.getElementById('previewBaseFrameImg');
+        const vidEl = document.getElementById('previewBaseFrameVideo');
+        if (isVideo && vidEl) {
+            if (imgEl) imgEl.style.display = 'none';
+            vidEl.style.display = 'block';
+            if (vidEl.src !== frameUrl) vidEl.src = frameUrl;
+            vidEl.play?.().catch(() => {});
+        } else {
+            if (vidEl) { vidEl.pause?.(); vidEl.style.display = 'none'; }
+            if (imgEl) { imgEl.style.display = 'block'; imgEl.src = frameUrl; }
+        }
         document.getElementById('previewLevelTitle').textContent = name;
         document.getElementById('previewRequiredCoins').innerHTML = `<i class="fa-solid fa-coins me-1"></i> ${coins} Coins Required`;
         document.getElementById('previewPrivilegeText').textContent = privilege || 'Standard Avatar Base Frame';

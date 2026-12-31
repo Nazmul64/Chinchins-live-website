@@ -49,7 +49,11 @@
                         <td>
                             <div class="p-1 rounded bg-light border d-inline-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
                                 @if($badge->badge_icon)
-                                    <img src="{{ asset($badge->badge_icon) }}" alt="{{ $badge->badge_name }}" style="max-width: 48px; max-height: 48px; object-fit: contain;">
+                                    @if(preg_match('/\.(webm|mp4|mov|m4v)(\?|$)/i', (string) $badge->badge_icon))
+                                        <video src="{{ asset($badge->badge_icon) }}" autoplay loop muted playsinline style="max-width: 48px; max-height: 48px; object-fit: contain;"></video>
+                                    @else
+                                        <img src="{{ asset($badge->badge_icon) }}" alt="{{ $badge->badge_name }}" style="max-width: 48px; max-height: 48px; object-fit: contain;">
+                                    @endif
                                 @else
                                     <i class="fa-solid fa-image text-muted"></i>
                                 @endif
@@ -58,7 +62,11 @@
                         <td>
                             <div class="p-1 rounded bg-light border d-inline-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
                                 @if($badge->avatar_frame)
-                                    <img src="{{ asset($badge->avatar_frame) }}" alt="Frame" style="max-width: 48px; max-height: 48px; object-fit: contain;">
+                                    @if(preg_match('/\.(webm|mp4|mov|m4v)(\?|$)/i', (string) $badge->avatar_frame))
+                                        <video src="{{ asset($badge->avatar_frame) }}" autoplay loop muted playsinline style="max-width: 48px; max-height: 48px; object-fit: contain;"></video>
+                                    @else
+                                        <img src="{{ asset($badge->avatar_frame) }}" alt="Frame" style="max-width: 48px; max-height: 48px; object-fit: contain;">
+                                    @endif
                                 @else
                                     <span class="text-muted" style="font-size: 10px;">None</span>
                                 @endif
@@ -174,11 +182,15 @@
                                                         <label class="form-label fw-bold text-dark" style="font-size: 13px;">
                                                             <i class="fa-solid fa-image text-primary me-1"></i> Change Badge Icon (Max 50MB)
                                                         </label>
-                                                        <input type="file" name="badge_icon" class="form-control" accept="image/*" style="border-radius: 8px;" onchange="previewFile(this, 'edit_badge_preview_{{ $badge->id }}')">
-                                                        <small class="text-muted d-block mt-1">Leave empty to keep current icon. (PNG/WEBP/GIF up to 50MB)</small>
+                                                        <input type="file" name="badge_icon" class="form-control" accept="image/*,video/webm,video/mp4,video/quicktime" style="border-radius: 8px;" onchange="previewFile(this, 'edit_badge_preview_{{ $badge->id }}')">
+                                                        <small class="text-muted d-block mt-1">Leave empty to keep current icon. (PNG/WEBP/GIF/WEBM/MP4)</small>
                                                         <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 95px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
                                                             @if($badge->badge_icon)
-                                                                <img id="edit_badge_preview_{{ $badge->id }}" src="{{ asset($badge->badge_icon) }}" alt="Badge Preview" style="max-height: 70px; max-width: 100%;">
+                                                                @if(preg_match('/\.(webm|mp4|mov|m4v)(\?|$)/i', (string) $badge->badge_icon))
+                                                                    <video id="edit_badge_preview_{{ $badge->id }}" src="{{ asset($badge->badge_icon) }}" autoplay loop muted playsinline style="max-height: 70px; max-width: 100%;"></video>
+                                                                @else
+                                                                    <img id="edit_badge_preview_{{ $badge->id }}" src="{{ asset($badge->badge_icon) }}" alt="Badge Preview" style="max-height: 70px; max-width: 100%;">
+                                                                @endif
                                                                 <small class="text-muted mt-1" style="font-size: 10px;">Current Icon</small>
                                                             @else
                                                                 <img id="edit_badge_preview_{{ $badge->id }}" src="" alt="Badge Preview" style="max-height: 70px; max-width: 100%; display: none;">
@@ -192,11 +204,15 @@
                                                         <label class="form-label fw-bold text-dark" style="font-size: 13px;">
                                                             <i class="fa-solid fa-circle-notch text-warning me-1"></i> Change Avatar Frame (Max 50MB)
                                                         </label>
-                                                        <input type="file" name="avatar_frame" class="form-control" accept="image/*" style="border-radius: 8px;" onchange="previewFile(this, 'edit_frame_preview_{{ $badge->id }}')">
-                                                        <small class="text-muted d-block mt-1">Leave empty to keep current frame. (PNG/WEBP/GIF up to 50MB)</small>
+                                                        <input type="file" name="avatar_frame" class="form-control" accept="image/*,video/webm,video/mp4,video/quicktime" style="border-radius: 8px;" onchange="previewFile(this, 'edit_frame_preview_{{ $badge->id }}')">
+                                                        <small class="text-muted d-block mt-1">Leave empty to keep current frame. (PNG/WEBP/GIF/WEBM/MP4)</small>
                                                         <div class="mt-2 text-center p-2 border rounded" style="background: #f8fafc; height: 95px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
                                                             @if($badge->avatar_frame)
-                                                                <img id="edit_frame_preview_{{ $badge->id }}" src="{{ asset($badge->avatar_frame) }}" alt="Frame Preview" style="max-height: 70px; max-width: 100%;">
+                                                                @if(preg_match('/\.(webm|mp4|mov|m4v)(\?|$)/i', (string) $badge->avatar_frame))
+                                                                    <video id="edit_frame_preview_{{ $badge->id }}" src="{{ asset($badge->avatar_frame) }}" autoplay loop muted playsinline style="max-height: 70px; max-width: 100%;"></video>
+                                                                @else
+                                                                    <img id="edit_frame_preview_{{ $badge->id }}" src="{{ asset($badge->avatar_frame) }}" alt="Frame Preview" style="max-height: 70px; max-width: 100%;">
+                                                                @endif
                                                                 <small class="text-muted mt-1" style="font-size: 10px;">Current Frame</small>
                                                             @else
                                                                 <img id="edit_frame_preview_{{ $badge->id }}" src="" alt="Frame Preview" style="max-height: 70px; max-width: 100%; display: none;">

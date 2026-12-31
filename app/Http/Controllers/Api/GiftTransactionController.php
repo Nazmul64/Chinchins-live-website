@@ -176,28 +176,58 @@ class GiftTransactionController extends Controller
         // 5. রিয়েল-টাইম স্ক্রিন অ্যানিমেশন ইভেন্ট (WebSockets / Reverb / LiveKit Data Channel)
         $animationUrl = $gift->animation_url ?: ($gift->file_url ?: $gift->animation_full_url);
         $iconUrl = $gift->icon_url ?: ($gift->image_url ?: $gift->image);
+        $receiverUser = User::find($receiverId);
+        $txUuid = (string) \Illuminate\Support\Str::uuid();
 
         try {
+            $tickerSettings = \App\Models\GiftTickerSetting::current();
+            $hostPct = max(0, min(100, (int) $tickerSettings->host_income_percent));
+            $hostInc = (int) floor(($totalCoins * $hostPct) / 100);
+
             $eventPayload = [
-                'room_name'     => $roomName,
-                'stream_id'     => $roomName,
-                'sender_id'     => $sender->id,
-                'sender_name'   => $sender->display_name ?? $sender->name ?? 'User',
-                'sender_avatar' => $sender->avatar_url ?? $sender->avatar,
-                'receiver_id'   => $receiverId,
-                'gift_id'       => $gift->id,
-                'gift_name'     => $gift->name,
-                'icon_url'      => $iconUrl,
-                'animation_url' => $animationUrl,
-                'file_url'      => $animationUrl,
-                'format'        => $gift->format ?? ($gift->animation_type ?: 'svga'),
-                'display_type'  => $gift->display_type ?? ($gift->is_broadcast ? 'fullscreen' : 'bubble'),
-                'gift_count'    => $giftCount,
-                'quantity'      => $giftCount,
-                'total_coins'   => $totalCoins,
+                'transaction_uuid' => $txUuid,
+                'room_id'          => (string) $roomName,
+                'room_name'        => $roomName,
+                'stream_id'        => $roomName,
+                'sender_id'        => $sender->id,
+                'sender_name'      => $sender->display_name ?? $sender->name ?? 'User',
+                'sender_avatar'    => $sender->avatar_url ?? $sender->avatar,
+                'sender_level'     => (int) ($sender->level_number ?? 1),
+                'receiver_id'      => $receiverId,
+                'receiver_name'    => $receiverUser?->display_name ?? $receiverUser?->name ?? '',
+                'receiver_avatar'  => $receiverUser?->avatar_url ?? $receiverUser?->avatar,
+                'gift_id'          => $gift->id,
+                'gift_name'        => $gift->name,
+                'gift_icon'        => $iconUrl,
+                'icon_url'         => $iconUrl,
+                'animation_url'    => $animationUrl,
+                'file_url'         => $animationUrl,
+                'format'           => $gift->format ?? ($gift->animation_type ?: 'svga'),
+                'display_type'     => $gift->display_type ?? ($gift->is_broadcast ? 'fullscreen' : 'bubble'),
+                'gift_count'       => $giftCount,
+                'quantity'         => $giftCount,
+                'total_coins'      => $totalCoins,
             ];
 
-            broadcast(new LiveGiftSentEvent($roomName, $eventPayload))->toOthers();
+            \App\Models\GiftTickerEvent::create([
+                'transaction_uuid'    => $txUuid,
+                'request_id'          => 'GTC-' . $txUuid,
+                'room_id'             => (string) $roomName,
+                'event_type'          => 'gift',
+                'sender_id'           => $sender->id,
+                'receiver_id'         => $receiverId,
+                'gift_id'             => $gift->id,
+                'quantity'            => $giftCount,
+                'unit_price'          => (int) ($gift->coins ?: $gift->coin_price ?: 0),
+                'total_cost'          => $totalCoins,
+                'host_income'         => $hostInc,
+                'platform_commission' => max(0, $totalCoins - $hostInc),
+                'status'              => 'completed',
+                'payload_json'        => $eventPayload,
+            ]);
+
+            broadcast(new LiveGiftSentEvent($roomName, $eventPayload));
+            broadcast(new \App\Events\LiveGiftSent((string) $roomName, $eventPayload));
         } catch (\Throwable $e) {
             Log::warning('Gift broadcast error: ' . $e->getMessage());
         }
