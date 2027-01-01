@@ -32,6 +32,12 @@ class RelationshipGoalAdminController extends Controller
         return view('admin.relationship-goals.index', compact('goals', 'perPage'));
     }
 
+    public function edit(int $id)
+    {
+        $goal = RelationshipGoal::findOrFail($id);
+        return view('admin.relationship-goals.edit', compact('goal'));
+    }
+
     private function storeUploadedMedia($file, string $prefix): array
     {
         $ext = strtolower($file->getClientOriginalExtension());

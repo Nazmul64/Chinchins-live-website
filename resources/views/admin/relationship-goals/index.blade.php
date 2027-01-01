@@ -63,13 +63,11 @@
                                 </td>
                                 <td class="text-end pe-3 py-3">
                                     <div class="d-inline-flex gap-2">
-                                        <button type="button"
+                                        <a href="{{ route('admin.relationship-goals.edit', $goal->id) }}"
                                             class="btn btn-sm rounded-pill px-3 fw-semibold text-white"
-                                            style="background-color: #4cc964;"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editGoalModal{{ $goal->id }}">
+                                            style="background-color: #4cc964;">
                                             Edit
-                                        </button>
+                                        </a>
                                         <form method="POST" action="{{ route('admin.relationship-goals.destroy', $goal->id) }}" onsubmit="return confirm('Delete this relationship goal?');">
                                             @csrf
                                             @method('DELETE')
@@ -80,74 +78,6 @@
                                     </div>
                                 </td>
                             </tr>
-
-                            <!-- Edit Modal -->
-                            <div class="modal fade" id="editGoalModal{{ $goal->id }}" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog modal-dialog-centered">
-                                    <form method="POST" action="{{ route('admin.relationship-goals.update', $goal->id) }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow js-ajax-goal-form">
-                                        @csrf
-                                        @method('PUT')
-                                        <div class="modal-header border-bottom">
-                                            <h6 class="modal-title fw-bold">Edit Relationship Goal</h6>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Emoji / Icon</label>
-                                                <input type="text" name="icon" value="{{ $goal->icon }}" class="form-control" maxlength="32" required>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Title</label>
-                                                <input type="text" name="title" value="{{ $goal->title }}" class="form-control" maxlength="120" required>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Description</label>
-                                                <textarea name="description" class="form-control" rows="3" maxlength="500">{{ $goal->description }}</textarea>
-                                            </div>
-                                            <div class="row g-2 mb-3">
-                                                <div class="col-6">
-                                                    <label class="form-label fw-semibold small">Invite Coin Cost (💎)</label>
-                                                    <input type="number" name="coin_cost" value="{{ (int) ($goal->coin_cost ?? 5000) }}" class="form-control" min="0" required>
-                                                </div>
-                                                <div class="col-6">
-                                                    <label class="form-label fw-semibold small">Gift Name (Optional)</label>
-                                                    <input type="text" name="gift_name" value="{{ $goal->gift_name }}" class="form-control" placeholder="e.g. Flower Girl" maxlength="120">
-                                                </div>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Center Animation Video / Image (Between Avatars)</label>
-                                                <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
-                                                @if($goal->center_media_url)
-                                                    <div class="small text-success mt-1">✓ Current Center {{ strtoupper($goal->center_media_type ?? 'image') }} uploaded</div>
-                                                @endif
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Gift Card Box Video / Image (Bottom-Left Gift Box)</label>
-                                                <input type="file" name="gift_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
-                                                @if($goal->gift_media_url)
-                                                    <div class="small text-success mt-1">✓ Current Gift {{ strtoupper($goal->gift_media_type ?? 'image') }} uploaded</div>
-                                                @endif
-                                            </div>
-                                            <div class="row g-2">
-                                                <div class="col-6">
-                                                    <label class="form-label fw-semibold small">Sort Order</label>
-                                                    <input type="number" name="sort_order" value="{{ $goal->sort_order }}" class="form-control" min="0">
-                                                </div>
-                                                <div class="col-6 d-flex align-items-end">
-                                                    <div class="form-check form-switch mb-2">
-                                                        <input class="form-check-input" type="checkbox" name="is_active" value="1" {{ $goal->is_active ? 'checked' : '' }}>
-                                                        <label class="form-check-label small fw-semibold">Active</label>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer border-top">
-                                            <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" class="btn btn-success rounded-pill px-4 fw-semibold">Save Changes</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
                         @empty
                             <tr>
                                 <td colspan="2" class="text-center py-5 text-muted">No relationship goals found.</td>

@@ -54,19 +54,29 @@ class StoreAdminController extends Controller
         }
 
         $request->validate([
-            'name'           => 'required|string|max:120',
-            'coin_price'     => 'required|integer|min:0',
-            'validity_days'  => 'required|integer|min:1|max:3650',
-            'format'         => 'nullable|in:image,gif,svga',
-            'asset_file'     => 'required|file|max:51200',
-            'thumbnail_file' => 'nullable|image|max:10240',
+            'name'             => 'required|string|max:120',
+            'coin_price'       => 'required|integer|min:0',
+            'validity_days'    => 'required|integer|min:1|max:3650',
+            'format'           => 'nullable|in:image,gif,svga,video,svg',
+            'asset_file'       => 'required|file|max:51200',
+            'thumbnail_file'   => 'nullable|image|max:10240',
+            'primary_color'    => 'nullable|string|max:20',
+            'background_color' => 'nullable|string|max:20',
         ]);
 
         $file = $request->file('asset_file');
         $ext = strtolower($file->getClientOriginalExtension());
         $format = $request->input('format');
         if (!$format) {
-            $format = $ext === 'svga' ? 'svga' : ($ext === 'gif' ? 'gif' : 'image');
+            if (in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) {
+                $format = 'video';
+            } elseif ($ext === 'svga') {
+                $format = 'svga';
+            } elseif ($ext === 'gif') {
+                $format = 'gif';
+            } else {
+                $format = 'image';
+            }
         }
 
         $dir = public_path("uploads/store/{$type}s");
@@ -86,19 +96,23 @@ class StoreAdminController extends Controller
         }
 
         StoreItem::create([
-            'type'           => $type,
-            'name'           => trim($request->name),
-            'format'         => $format,
-            'asset_url'      => $assetUrl,
-            'thumbnail_url'  => $thumbUrl,
-            'coin_price'     => (int) $request->coin_price,
-            'validity_days'  => (int) $request->validity_days,
-            'is_recommended' => $request->boolean('is_recommended', true),
-            'is_active'      => $request->has('is_active') ? $request->boolean('is_active') : true,
-            'sort_order'     => (StoreItem::where('type', $type)->max('sort_order') ?? 0) + 1,
+            'type'                => $type,
+            'name'                => trim($request->name),
+            'format'              => $format,
+            'asset_url'           => $assetUrl,
+            'thumbnail_url'       => $thumbUrl,
+            'coin_price'          => (int) $request->coin_price,
+            'validity_days'       => (int) $request->validity_days,
+            'is_recommended'      => $request->boolean('is_recommended', true),
+            'is_active'           => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'primary_color'       => $request->filled('primary_color') ? trim($request->primary_color) : null,
+            'background_color'    => $request->filled('background_color') ? trim($request->background_color) : null,
+            'sort_order'          => (StoreItem::where('type', $type)->max('sort_order') ?? 0) + 1,
         ]);
 
-        return back()->with('success', ucfirst($type) . " \"{$request->name}\" created successfully!");
+        \App\Services\LiveSyncService::bump(['themes', 'store', 'app_config', 'global']);
+
+        return back()->with('success', ucfirst($type) . " \"{$request->name}\" created & synced live!");
     }
 
     public function updateItem(Request $request, $id)
@@ -157,9 +171,43 @@ class StoreAdminController extends Controller
     {
         $item = StoreItem::findOrFail($id);
         $item->is_active = !$item->is_active;
+        if (!$item->is_active && $item->is_global_app_theme) {
+            $item->is_global_app_theme = false;
+        }
         $item->save();
 
+        \App\Services\LiveSyncService::bump(['themes', 'store', 'app_config', 'global']);
+
         return back()->with('success', "\"{$item->name}\" is now " . ($item->is_active ? 'Active' : 'Inactive') . ".");
+    }
+
+    public function toggleGlobalAppTheme($id)
+    {
+        $item = StoreItem::where('type', 'theme')->findOrFail($id);
+        $enable = !$item->is_global_app_theme;
+
+        StoreItem::where('type', 'theme')->update(['is_global_app_theme' => false]);
+        if ($enable) {
+            $item->is_global_app_theme = true;
+            $item->is_active = true;
+            $item->save();
+        }
+
+        \App\Services\LiveSyncService::bump(['themes', 'app_config', 'global']);
+
+        if (request()->expectsJson() || request()->ajax()) {
+            return response()->json([
+                'status'              => true,
+                'is_global_app_theme' => $enable,
+                'message'             => $enable
+                    ? "🌐 \"{$item->name}\" is now ACTIVE as the Global App Theme!"
+                    : "Global App Theme deactivated — app reverted to default theme.",
+            ]);
+        }
+
+        return back()->with('success', $enable
+            ? "🌐 \"{$item->name}\" is now ACTIVE as the Global App Theme (synced live via AJAX)!"
+            : "Global App Theme deactivated.");
     }
 
     public function destroyItem($id)
@@ -167,6 +215,8 @@ class StoreAdminController extends Controller
         $item = StoreItem::findOrFail($id);
         $name = $item->name;
         $item->delete();
+
+        \App\Services\LiveSyncService::bump(['themes', 'store', 'app_config', 'global']);
 
         return back()->with('success', "\"{$name}\" deleted.");
     }
@@ -190,7 +240,7 @@ class StoreAdminController extends Controller
     {
         $request->validate([
             'name'       => 'required|string|max:80',
-            'image_file' => 'required|file|max:10240',
+            'image_file' => 'required|file|max:30720',
         ]);
 
         $dir = public_path('uploads/reactions');
@@ -200,15 +250,21 @@ class StoreAdminController extends Controller
         $fileName = 'react_' . time() . '_' . Str::random(6) . '.' . $ext;
         $file->move($dir, $fileName);
 
+        $format = in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)
+            ? 'video'
+            : ($ext === 'gif' ? 'gif' : ($ext === 'svga' ? 'svga' : 'image'));
+
         Reaction::create([
             'name'       => trim($request->name),
             'image_url'  => 'uploads/reactions/' . $fileName,
-            'format'     => $ext === 'gif' ? 'gif' : ($ext === 'svga' ? 'svga' : 'image'),
+            'format'     => $format,
             'is_active'  => true,
             'sort_order' => (Reaction::max('sort_order') ?? 0) + 1,
         ]);
 
-        return back()->with('success', "Reaction \"{$request->name}\" added!");
+        \App\Services\LiveSyncService::bump(['reactions', 'global']);
+
+        return back()->with('success', "Reaction \"{$request->name}\" added & synced live!");
     }
 
     public function updateReaction(Request $request, $id)
@@ -216,7 +272,7 @@ class StoreAdminController extends Controller
         $reaction = Reaction::findOrFail($id);
         $request->validate([
             'name'       => 'required|string|max:80',
-            'image_file' => 'nullable|file|max:10240',
+            'image_file' => 'nullable|file|max:30720',
         ]);
 
         $imgUrl = $reaction->image_url;
@@ -229,7 +285,9 @@ class StoreAdminController extends Controller
             $fileName = 'react_' . time() . '_' . Str::random(6) . '.' . $ext;
             $file->move($dir, $fileName);
             $imgUrl = 'uploads/reactions/' . $fileName;
-            $format = $ext === 'gif' ? 'gif' : ($ext === 'svga' ? 'svga' : 'image');
+            $format = in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)
+                ? 'video'
+                : ($ext === 'gif' ? 'gif' : ($ext === 'svga' ? 'svga' : 'image'));
         }
 
         $reaction->update([
@@ -238,7 +296,9 @@ class StoreAdminController extends Controller
             'format'    => $format,
         ]);
 
-        return back()->with('success', "Reaction \"{$reaction->name}\" updated!");
+        \App\Services\LiveSyncService::bump(['reactions', 'global']);
+
+        return back()->with('success', "Reaction \"{$reaction->name}\" updated & synced live!");
     }
 
     public function toggleReaction($id)
@@ -247,7 +307,9 @@ class StoreAdminController extends Controller
         $reaction->is_active = !$reaction->is_active;
         $reaction->save();
 
-        return back()->with('success', "Reaction status updated.");
+        \App\Services\LiveSyncService::bump(['reactions', 'global']);
+
+        return back()->with('success', "Reaction status updated & synced live.");
     }
 
     public function destroyReaction($id)
@@ -255,7 +317,9 @@ class StoreAdminController extends Controller
         $reaction = Reaction::findOrFail($id);
         $reaction->delete();
 
-        return back()->with('success', "Reaction deleted.");
+        \App\Services\LiveSyncService::bump(['reactions', 'global']);
+
+        return back()->with('success', "Reaction deleted & synced live.");
     }
 
     /* ==================== SUGGESTED MESSAGES ==================== */

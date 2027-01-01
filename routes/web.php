@@ -206,6 +206,7 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
         Route::post('/items/{type}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'storeItem'])->name('items.store');
         Route::put('/items/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'updateItem'])->whereNumber('id')->name('items.update');
         Route::post('/items/{id}/toggle', [\App\Http\Controllers\Admin\StoreAdminController::class, 'toggleItemStatus'])->whereNumber('id')->name('items.toggle');
+        Route::post('/items/{id}/toggle-global-theme', [\App\Http\Controllers\Admin\StoreAdminController::class, 'toggleGlobalAppTheme'])->whereNumber('id')->name('items.toggle-global-theme');
         Route::delete('/items/{id}', [\App\Http\Controllers\Admin\StoreAdminController::class, 'destroyItem'])->whereNumber('id')->name('items.destroy');
     });
 
@@ -453,6 +454,7 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
 
     // Relationship Goals Management
     Route::get('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'index'])->name('relationship-goals.index');
+    Route::get('/relationship-goals/{id}/edit', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'edit'])->whereNumber('id')->name('relationship-goals.edit');
     Route::post('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'store'])->name('relationship-goals.store');
     Route::match(['PUT', 'POST'], '/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'update'])->whereNumber('id')->name('relationship-goals.update');
     Route::delete('/relationship-goals/{id}', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'destroy'])->whereNumber('id')->name('relationship-goals.destroy');

@@ -318,9 +318,9 @@
 
                         <!-- Upload SVG / Image -->
                         <div class="col-12 col-md-6">
-                            <label class="form-label fw-bold text-muted small text-uppercase">Upload SVG / PNG Image Asset</label>
-                            <input type="file" name="icon_file" class="form-control rounded-3" accept="image/*">
-                            <small class="text-muted" style="font-size: 11px;">Saved to <code>public/uploads/my_bag/</code></small>
+                            <label class="form-label fw-bold text-muted small text-uppercase">Upload Video / SVG / Image Asset</label>
+                            <input type="file" name="icon_file" class="form-control rounded-3" accept="image/*,video/mp4,video/webm,.svg,.svga,.json">
+                            <small class="text-muted" style="font-size: 11px;">Supports MP4/WebM Video, SVG, PNG, WebP, GIF, SVGA — Saved to <code>public/uploads/my_bag/</code></small>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-bold text-muted small text-uppercase">Or Image Asset URL / Path</label>
@@ -422,8 +422,8 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label fw-bold text-muted small text-uppercase">Replace SVG / Image File</label>
-                            <input type="file" name="icon_file" class="form-control rounded-3" accept="image/*">
+                            <label class="form-label fw-bold text-muted small text-uppercase">Replace Video / SVG / Image File</label>
+                            <input type="file" name="icon_file" class="form-control rounded-3" accept="image/*,video/mp4,video/webm,.svg,.svga,.json">
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-bold text-muted small text-uppercase">Or Image Asset URL</label>

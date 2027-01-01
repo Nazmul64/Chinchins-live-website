@@ -119,6 +119,95 @@ class PlatformEngagementApiController extends Controller
         return response()->json(['status' => true, 'data' => $items]);
     }
 
+    /**
+     * POST /api/store/equip
+     * Activates/deactivates a user's own purchased theme/frame/ride (affects ONLY this user, live via AJAX).
+     */
+    public function equipStoreItem(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated'], 401);
+        }
+
+        $request->validate([
+            'store_item_id' => 'required|integer',
+            'equip'         => 'nullable|boolean',
+        ]);
+
+        $owned = UserStoreItem::with('storeItem')
+            ->where('user_id', $user->id)
+            ->where(function ($q) use ($request) {
+                $q->where('store_item_id', $request->store_item_id)
+                  ->orWhere('id', $request->store_item_id);
+            })
+            ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->first();
+
+        if (!$owned) {
+            return response()->json(['status' => false, 'message' => 'You do not own an active copy of this item.'], 404);
+        }
+
+        $equip = $request->has('equip') ? $request->boolean('equip') : !$owned->is_equipped;
+
+        // Unequip all other items of the same type for THIS user only
+        UserStoreItem::where('user_id', $user->id)
+            ->where('type', $owned->type)
+            ->update(['is_equipped' => false]);
+
+        $owned->is_equipped = $equip;
+        $owned->save();
+
+        if ($owned->type === 'frame') {
+            $user->update(['avatar_frame' => $equip ? $owned->storeItem?->asset_url : null]);
+        }
+
+        \App\Services\LiveSyncService::bump(['themes', 'store', 'hosts']);
+
+        return response()->json([
+            'status'      => true,
+            'is_equipped' => $equip,
+            'message'     => $equip
+                ? ($owned->storeItem?->name ?? 'Item') . ' activated on your profile/stream!'
+                : ($owned->storeItem?->name ?? 'Item') . ' deactivated.',
+            'data'        => $owned->fresh()->load('storeItem'),
+        ]);
+    }
+
+    /**
+     * GET /api/store/active-theme
+     * Returns both the Admin Global App Theme (if any) and the authenticated user's equipped personal theme.
+     */
+    public function activeTheme(Request $request): JsonResponse
+    {
+        $user = $this->resolveUser($request);
+
+        $globalTheme = StoreItem::where('type', 'theme')
+            ->where('is_active', true)
+            ->where('is_global_app_theme', true)
+            ->first();
+
+        $userTheme = null;
+        if ($user) {
+            $owned = UserStoreItem::with('storeItem')
+                ->where('user_id', $user->id)
+                ->where('type', 'theme')
+                ->where('is_equipped', true)
+                ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->latest()
+                ->first();
+            if ($owned && $owned->storeItem && $owned->storeItem->is_active) {
+                $userTheme = $owned->storeItem;
+            }
+        }
+
+        return response()->json([
+            'status'            => true,
+            'global_app_theme'  => $globalTheme,
+            'user_active_theme' => $userTheme,
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
     /* ==================== REACTIONS & SUGGESTED MESSAGES ==================== */
 
     public function reactions(): JsonResponse

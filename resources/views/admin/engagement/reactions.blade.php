@@ -54,7 +54,11 @@
                                     {{ $r->is_active ? 'Active' : 'Inactive' }}
                                 </span>
                                 @if($r->full_image_url)
-                                    <img src="{{ $r->full_image_url }}" alt="{{ $r->name }}" style="max-width: 84px; max-height: 84px; object-fit: contain;">
+                                    @if(($r->format ?? '') === 'video' || preg_match('/\.(mp4|webm|mov)$/i', $r->full_image_url))
+                                        <video src="{{ $r->full_image_url }}" autoplay loop muted playsinline style="max-width: 96px; max-height: 96px; object-fit: contain; border-radius: 10px;"></video>
+                                    @else
+                                        <img src="{{ $r->full_image_url }}" alt="{{ $r->name }}" style="max-width: 84px; max-height: 84px; object-fit: contain;">
+                                    @endif
                                 @endif
                             </div>
                             <div class="card-body text-center p-3">
@@ -106,8 +110,8 @@
                         <input type="text" name="name" id="reactionNameInput" class="form-control" placeholder="e.g. Like, Love, Haha, Angry" required>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Reaction Image / GIF / WebP</label>
-                        <input type="file" name="image_file" id="reactionFileInput" class="form-control" accept=".png,.jpg,.jpeg,.gif,.webp,.svga" required>
+                        <label class="form-label small fw-semibold">Reaction Video / Image / SVG / GIF / SVGA</label>
+                        <input type="file" name="image_file" id="reactionFileInput" class="form-control" accept="image/*,video/mp4,video/webm,.svg,.svga" required>
                     </div>
                 </div>
                 <div class="modal-footer border-0">

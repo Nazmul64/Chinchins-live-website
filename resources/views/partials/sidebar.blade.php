@@ -702,12 +702,21 @@
         </a>
 
         <!-- User Honor & Social Management Hub (AJAX) -->
-        <a href="{{ route('admin.honor-social.index') }}" class="menu-item {{ request()->routeIs('admin.honor-social.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+        <a href="{{ route('admin.honor-social.index') }}" class="menu-item {{ request()->routeIs('admin.honor-social.*') && request()->query('tab') !== 'card-bgs' ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
             <div class="menu-item-left">
                 <i class="fa-solid fa-trophy" style="color: #f59e0b;"></i>
                 <span>Honor & Social Hub</span>
             </div>
             <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(245,158,11,0.16); color: #f59e0b;">AJAX</span>
+        </a>
+
+        <!-- Direct Shortcut: Profile Card Backgrounds & 3D Icons (6 Slots — AJAX) -->
+        <a href="{{ route('admin.honor-social.index', ['tab' => 'card-bgs']) }}" class="menu-item {{ request()->routeIs('admin.honor-social.*') && request()->query('tab') === 'card-bgs' ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-image" style="color: #a855f7;"></i>
+                <span>Profile Card BG &amp; Icons</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(168,85,247,0.18); color: #c084fc;">6 Slots</span>
         </a>
 
         <!-- Beauty Camera & AR Effects -->

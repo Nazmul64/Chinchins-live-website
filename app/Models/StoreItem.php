@@ -19,15 +19,19 @@ class StoreItem extends Model
         'validity_days',
         'is_recommended',
         'is_active',
+        'is_global_app_theme',
+        'primary_color',
+        'background_color',
         'sort_order',
     ];
 
     protected $casts = [
-        'coin_price'     => 'integer',
-        'validity_days'  => 'integer',
-        'is_recommended' => 'boolean',
-        'is_active'      => 'boolean',
-        'sort_order'     => 'integer',
+        'coin_price'          => 'integer',
+        'validity_days'       => 'integer',
+        'is_recommended'      => 'boolean',
+        'is_active'           => 'boolean',
+        'is_global_app_theme' => 'boolean',
+        'sort_order'          => 'integer',
     ];
 
     protected $appends = ['full_asset_url', 'full_thumbnail_url'];

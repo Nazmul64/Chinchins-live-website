@@ -79,6 +79,25 @@ class LiveAlertController extends Controller
             }
         }
 
+        $pendingReports = 0;
+        $latestReport = null;
+        if (Schema::hasTable('user_reports')) {
+            $pendingReports = (int) DB::table('user_reports')->where('status', 'pending')->count();
+            $rp = DB::table('user_reports as ur')
+                ->leftJoin('users as u', 'u.id', '=', 'ur.reporter_id')
+                ->where('ur.status', 'pending')
+                ->orderByDesc('ur.id')
+                ->select(['ur.id', 'ur.reason', 'u.name as reporter_name'])
+                ->first();
+            if ($rp) {
+                $latestReport = [
+                    'id'            => (int) $rp->id,
+                    'reporter_name' => $rp->reporter_name ?: 'User',
+                    'reason'        => $rp->reason ?: 'User Report',
+                ];
+            }
+        }
+
         return response()->json([
             'status'                   => true,
             'pending_deposits'         => $pendingDeposits,
@@ -87,6 +106,8 @@ class LiveAlertController extends Controller
             'latest_withdrawal'        => $latestWithdrawal,
             'pending_host_withdrawals' => $pendingHostWithdrawals,
             'latest_host_withdrawal'   => $latestHostWithdrawal,
+            'pending_reports'          => $pendingReports,
+            'latest_report'            => $latestReport,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 }

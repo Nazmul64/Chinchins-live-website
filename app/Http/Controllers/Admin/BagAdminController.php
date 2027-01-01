@@ -80,9 +80,9 @@ class BagAdminController extends Controller
             'badge'            => 'nullable|string|max:50',
             'discount_percent' => 'nullable|integer|min:0|max:100',
             'coupon_value'     => 'nullable|integer|min:0',
-            'icon_file'        => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,svg,bmp,tiff,tif,heic,heif,ico,apng,psd,raw,eps,ai,dds,tga,jp2,jxl,exr,hdr,pic,ppm,pgm,pbm|max:51200',
+            'icon_file'        => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,svg,bmp,ico,apng,mp4,webm,mov,m4v,svga,json|max:51200',
             'icon_url'         => 'nullable|string|max:255',
-            'format'           => 'nullable|string|in:svg,svga,lottie,webp,png,mp4',
+            'format'           => 'nullable|string|in:svg,svga,lottie,webp,png,mp4,webm,video',
             'effect_type'      => 'nullable|string|max:100',
             'description'      => 'nullable|string|max:1000',
             'is_active'        => 'nullable|boolean',
@@ -96,15 +96,31 @@ class BagAdminController extends Controller
 
         $iconPath = $validated['icon_url'] ?? null;
 
+        $detectedFormat = $validated['format'] ?? 'svg';
+
         if ($request->hasFile('icon_file')) {
             $file = $request->file('icon_file');
+            $ext = strtolower($file->getClientOriginalExtension());
             $uploadDir = public_path('uploads/my_bag');
             if (!file_exists($uploadDir)) {
                 @mkdir($uploadDir, 0777, true);
             }
-            $filename = 'bag_' . time() . '_' . Str::random(6) . '.' . $file->getClientOriginalExtension();
+            $filename = 'bag_' . time() . '_' . Str::random(6) . '.' . $ext;
             $file->move($uploadDir, $filename);
             $iconPath = 'uploads/my_bag/' . $filename;
+            if (in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) {
+                $detectedFormat = 'mp4';
+            } elseif ($ext === 'svga') {
+                $detectedFormat = 'svga';
+            } elseif ($ext === 'json') {
+                $detectedFormat = 'lottie';
+            } elseif ($ext === 'svg') {
+                $detectedFormat = 'svg';
+            } elseif ($ext === 'webp') {
+                $detectedFormat = 'webp';
+            } else {
+                $detectedFormat = 'png';
+            }
         }
 
         BagItem::create([
@@ -120,7 +136,7 @@ class BagAdminController extends Controller
             'icon_url'         => $iconPath,
             'image_url'        => $iconPath,
             'preview_url'      => $iconPath,
-            'format'           => $validated['format'] ?? 'svg',
+            'format'           => $detectedFormat,
             'effect_type'      => $validated['effect_type'] ?: null,
             'description'      => $validated['description'] ?: null,
             'is_active'        => $request->boolean('is_active', true),
@@ -128,8 +144,10 @@ class BagAdminController extends Controller
             'sort_order'       => (int) ($validated['sort_order'] ?? 0),
         ]);
 
+        \App\Services\LiveSyncService::bump(['bag_items', 'my_bag', 'global']);
+
         return redirect()->route('admin.my-bag.index', ['category' => $validated['category']])
-            ->with('success', "Item '{$validated['name']}' created successfully in {$validated['category']}!");
+            ->with('success', "Item '{$validated['name']}' created & synced live to app!");
     }
 
     /**
@@ -148,9 +166,9 @@ class BagAdminController extends Controller
             'badge'            => 'nullable|string|max:50',
             'discount_percent' => 'nullable|integer|min:0|max:100',
             'coupon_value'     => 'nullable|integer|min:0',
-            'icon_file'        => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,svg,bmp,tiff,tif,heic,heif,ico,apng,psd,raw,eps,ai,dds,tga,jp2,jxl,exr,hdr,pic,ppm,pgm,pbm|max:51200',
+            'icon_file'        => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,svg,bmp,ico,apng,mp4,webm,mov,m4v,svga,json|max:51200',
             'icon_url'         => 'nullable|string|max:255',
-            'format'           => 'nullable|string|in:svg,svga,lottie,webp,png,mp4',
+            'format'           => 'nullable|string|in:svg,svga,lottie,webp,png,mp4,webm,video',
             'effect_type'      => 'nullable|string|max:100',
             'description'      => 'nullable|string|max:1000',
             'is_active'        => 'nullable|boolean',

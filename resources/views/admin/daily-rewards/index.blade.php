@@ -118,10 +118,14 @@
 
                         <!-- Icon preview -->
                         <div class="my-3 d-flex justify-content-center align-items-center" style="height: 80px;">
-                            <img src="{{ $reward->icon_image_url }}" 
-                                 alt="Day {{ $reward->day_number }}" 
-                                 style="max-height: 75px; max-width: 75px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));"
-                                 onerror="this.src='/uploads/claim/day_{{ $reward->day_number }}.svg'">
+                            @if(preg_match('/\.(mp4|webm|mov)$/i', (string) $reward->icon_image_url))
+                                <video src="{{ $reward->icon_image_url }}" autoplay loop muted playsinline style="max-height: 75px; max-width: 75px; object-fit: contain; border-radius: 10px;"></video>
+                            @else
+                                <img src="{{ $reward->icon_image_url }}" 
+                                     alt="Day {{ $reward->day_number }}" 
+                                     style="max-height: 75px; max-width: 75px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));"
+                                     onerror="this.src='/uploads/claim/day_{{ $reward->day_number }}.svg'">
+                            @endif
                         </div>
 
                         <!-- Reward Coins -->
@@ -193,13 +197,13 @@
 
                                     <!-- Upload Image -->
                                     <div class="mb-3">
-                                        <label class="form-label fw-bold small text-muted">Upload Custom Icon / Image</label>
+                                        <label class="form-label fw-bold small text-muted">Upload Custom Video / Image / SVG / Lottie / GIF</label>
                                         <input type="file" 
                                                name="image" 
                                                class="form-control" 
-                                               accept="image/*"
+                                               accept="image/*,video/mp4,video/webm,.svg,.svga,.gif,.json"
                                                onchange="previewImage(this, 'previewImg{{ $reward->id }}')">
-                                        <small class="text-muted" style="font-size: 11px;">Saved to <code>public/uploads/claim/</code>. Supports PNG, JPG, WebP, SVG (Max: 4MB).</small>
+                                        <small class="text-muted" style="font-size: 11px;">Saved to <code>public/uploads/claim/</code>. Supports Video (MP4/WebM), PNG, JPG, WebP, SVG, Lottie (.json), SVGA, GIF (Max: 50MB) — Live AJAX Sync.</small>
                                     </div>
 
                                     <!-- Active Toggle -->
@@ -253,8 +257,8 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Upload Custom Icon / Animation (PNG, WEBP, GIF, SVG)</label>
-                            <input type="file" name="image" class="form-control" accept="image/*,.gif,.webp,.svg">
+                            <label class="form-label fw-bold small text-muted">Upload Custom Video / Image / SVG / Lottie / GIF</label>
+                            <input type="file" name="image" class="form-control" accept="image/*,video/mp4,video/webm,.svg,.svga,.gif,.json">
                         </div>
                         <div class="form-check form-switch mt-3">
                             <input class="form-check-input" type="checkbox" name="is_active" value="1" id="addDailyIsActive" checked>

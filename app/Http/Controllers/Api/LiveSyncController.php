@@ -158,6 +158,31 @@ class LiveSyncController extends Controller
                 $svipLevel = 0;
             }
 
+            $userActiveTheme = null;
+            try {
+                if (Schema::hasTable('user_store_items') && Schema::hasTable('store_items')) {
+                    $ownedTheme = \App\Models\UserStoreItem::with('storeItem')
+                        ->where('user_id', $user->id)
+                        ->where('type', 'theme')
+                        ->where('is_equipped', true)
+                        ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                        ->latest()
+                        ->first();
+                    if ($ownedTheme && $ownedTheme->storeItem && $ownedTheme->storeItem->is_active) {
+                        $t = $ownedTheme->storeItem;
+                        $userActiveTheme = [
+                            'id'               => $t->id,
+                            'name'             => $t->name,
+                            'format'           => $t->format,
+                            'asset_url'        => $t->full_asset_url,
+                            'thumbnail_url'    => $t->full_thumbnail_url,
+                            'primary_color'    => $t->primary_color,
+                            'background_color' => $t->background_color,
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {}
+
             $isVerified = (bool) ($user->is_verified ?? false) || $kycStatus === 'approved' || $kycStatus === 'verified';
 
             $userPayload = [
@@ -179,14 +204,37 @@ class LiveSyncController extends Controller
                 'svip_badge_url'       => $svipBadgeUrl,
                 'gifts_received_count' => $giftsReceivedCount,
                 'gifts_received_total' => $giftsReceivedTotal,
+                'active_theme'         => $userActiveTheme,
             ];
         }
 
+        $globalAppTheme = null;
+        try {
+            if (Schema::hasTable('store_items') && Schema::hasColumn('store_items', 'is_global_app_theme')) {
+                $gt = \App\Models\StoreItem::where('type', 'theme')
+                    ->where('is_active', true)
+                    ->where('is_global_app_theme', true)
+                    ->first();
+                if ($gt) {
+                    $globalAppTheme = [
+                        'id'               => $gt->id,
+                        'name'             => $gt->name,
+                        'format'           => $gt->format,
+                        'asset_url'        => $gt->full_asset_url,
+                        'thumbnail_url'    => $gt->full_thumbnail_url,
+                        'primary_color'    => $gt->primary_color,
+                        'background_color' => $gt->background_color,
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
-            'status'      => true,
-            'server_time' => now()->timestamp,
-            'versions'    => $versions,
-            'user'        => $userPayload,
+            'status'           => true,
+            'server_time'      => now()->timestamp,
+            'versions'         => $versions,
+            'global_app_theme' => $globalAppTheme,
+            'user'             => $userPayload,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 }

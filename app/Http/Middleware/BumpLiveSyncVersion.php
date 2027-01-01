@@ -45,8 +45,30 @@ class BumpLiveSyncVersion
         if (str_contains($path, 'customer-profile-icon')) {
             $domains[] = 'profile_ui';
         }
-        if (str_contains($path, 'coin-package')) {
+        if (str_contains($path, 'coin-package') || str_contains($path, 'coin-plan')) {
             $domains[] = 'coin_packages';
+            $domains[] = 'wallet';
+        }
+        if (str_contains($path, 'app-language') || str_contains($path, 'language')) {
+            $domains[] = 'languages';
+            $domains[] = 'global';
+        }
+        if (str_contains($path, 'currenc')) {
+            $domains[] = 'currencies';
+            $domains[] = 'global';
+        }
+        if (str_contains($path, 'reaction') || str_contains($path, 'suggested-message')) {
+            $domains[] = 'reactions';
+            $domains[] = 'global';
+        }
+        if (str_contains($path, 'store') || str_contains($path, 'theme')) {
+            $domains[] = 'themes';
+            $domains[] = 'store';
+            $domains[] = 'app_config';
+            $domains[] = 'global';
+        }
+        if (str_contains($path, 'report')) {
+            $domains[] = 'reports';
         }
         if (str_contains($path, 'gift-ticker') || str_contains($path, 'live-gift')) {
             $domains[] = 'gift_ticker';
@@ -75,27 +97,34 @@ class BumpLiveSyncVersion
             str_contains($path, 'ludo') ||
             str_contains($path, 'carrom') ||
             str_contains($path, 'pool') ||
+            str_contains($path, '8ball') ||
             str_contains($path, 'uno') ||
             str_contains($path, 'domino') ||
-            str_contains($path, 'chess')
+            str_contains($path, 'chess') ||
+            str_contains($path, 'snakes') ||
+            str_contains($path, 'tictactoe') ||
+            str_contains($path, 'racing')
         ) {
             $domains[] = 'games';
         }
         if (str_contains($path, 'host') || str_contains($path, 'live-chat-user')) {
             $domains[] = 'hosts';
         }
-        if (str_contains($path, 'reseller')) {
+        if (str_contains($path, 'reseller') || str_contains($path, 'coin-seller') || str_contains($path, 'seller')) {
             $domains[] = 'resellers';
             $domains[] = 'wallet';
+            $domains[] = 'hosts';
         }
         if (str_contains($path, 'bag')) {
             $domains[] = 'bag_items';
+            $domains[] = 'my_bag';
         }
         if (str_contains($path, 'vip-card') || str_contains($path, 'spend-less')) {
             $domains[] = 'vip_cards';
         }
         if (str_contains($path, 'reward') || str_contains($path, 'daily-claim')) {
             $domains[] = 'rewards';
+            $domains[] = 'daily_rewards';
         }
         if (
             str_contains($path, 'deposit') ||

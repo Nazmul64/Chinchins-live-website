@@ -134,6 +134,16 @@
                                     </div>
                                 </div>
 
+                                @if($isTheme)
+                                    <form action="{{ route('admin.store.items.toggle-global-theme', $item->id) }}" method="POST" class="mb-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm w-100 rounded-pill fw-bold {{ $item->is_global_app_theme ? 'btn-primary' : 'btn-outline-primary' }}" style="font-size: 11px;">
+                                            <i class="fa-solid fa-globe me-1"></i>
+                                            {{ $item->is_global_app_theme ? 'Global App Theme: ACTIVE' : 'Activate as Global App Theme' }}
+                                        </button>
+                                    </form>
+                                @endif
+
                                 <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
                                     <small class="text-muted">{{ $item->created_at?->format('d/m/Y') }}</small>
                                     <div class="d-flex gap-1">

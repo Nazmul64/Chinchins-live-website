@@ -36,13 +36,13 @@ class CallAdminController extends Controller
                 $q->where('channel_name', 'like', "%{$search}%")
                   ->orWhereHas('caller', function ($uq) use ($search) {
                       $uq->where('name', 'like', "%{$search}%")
-                         ->orWhere('display_name', 'like', "%{$search}%")
-                         ->orWhere('account_id', 'like', "%{$search}%");
+                         ->orWhere('account_id', 'like', "%{$search}%")
+                         ->orWhere('phone', 'like', "%{$search}%");
                   })
                   ->orWhereHas('receiver', function ($uq) use ($search) {
                       $uq->where('name', 'like', "%{$search}%")
-                         ->orWhere('display_name', 'like', "%{$search}%")
-                         ->orWhere('account_id', 'like', "%{$search}%");
+                         ->orWhere('account_id', 'like', "%{$search}%")
+                         ->orWhere('phone', 'like', "%{$search}%");
                   });
             });
         }

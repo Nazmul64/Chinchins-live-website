@@ -197,6 +197,8 @@
                         const dep = d.latest_deposit;
                         const wd = d.latest_withdrawal;
                         const hwd = d.latest_host_withdrawal;
+                        const rep = d.latest_report;
+                        let lastReportId = parseInt(sessionStorage.getItem('adm_last_rep_id') || '0', 10);
 
                         if (!initialized) {
                             initialized = true;
@@ -211,6 +213,10 @@
                             if (hwd && hwd.id > lastHostWdId) {
                                 lastHostWdId = hwd.id;
                                 sessionStorage.setItem('adm_last_hwd_id', String(lastHostWdId));
+                            }
+                            if (rep && rep.id > lastReportId) {
+                                lastReportId = rep.id;
+                                sessionStorage.setItem('adm_last_rep_id', String(lastReportId));
                             }
                             return;
                         }
@@ -242,6 +248,16 @@
                                 `💎 New Host Withdrawal from ${hwd.user_name}: ${hwd.diamonds} Diamonds (${hwd.method})`,
                                 'info',
                                 'New Host Withdrawal!'
+                            );
+                        }
+
+                        if (rep && rep.id > lastReportId) {
+                            lastReportId = rep.id;
+                            sessionStorage.setItem('adm_last_rep_id', String(lastReportId));
+                            window.showToast(
+                                `🚨 New Customer Report from ${rep.reporter_name}: ${rep.reason}`,
+                                'danger',
+                                'New Report Submitted!'
                             );
                         }
                     } catch (_) {}

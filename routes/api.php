@@ -1663,6 +1663,8 @@ Route::prefix('store')->group(function () {
     Route::get('/themes', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->storeItems($r, 'theme'));
     Route::get('/frames', fn(\Illuminate\Http\Request $r) => app(\App\Http\Controllers\Api\PlatformEngagementApiController::class)->storeItems($r, 'frame'));
     Route::post('/purchase', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'purchaseStoreItem']);
+    Route::post('/equip', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'equipStoreItem']);
+    Route::get('/active-theme', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'activeTheme']);
     Route::get('/my-items', [\App\Http\Controllers\Api\PlatformEngagementApiController::class, 'myStoreItems']);
 });
 

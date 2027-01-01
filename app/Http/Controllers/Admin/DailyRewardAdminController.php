@@ -138,6 +138,7 @@ class DailyRewardAdminController extends Controller
         $reward->is_active = $request->boolean('is_active');
 
         $reward->save();
+        \App\Services\LiveSyncService::bump(['daily_rewards', 'rewards', 'global']);
 
         if ($request->wantsJson() || $request->is('api/*')) {
             return response()->json([
@@ -181,8 +182,9 @@ class DailyRewardAdminController extends Controller
         $reward = DailyReward::findOrFail($id);
         $reward->is_active = !$reward->is_active;
         $reward->save();
+        \App\Services\LiveSyncService::bump(['daily_rewards', 'rewards', 'global']);
 
-        return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$reward->day_number} status updated.");
+        return redirect()->route('admin.daily-rewards.index')->with('success', "Day {$reward->day_number} status updated & synced live.");
     }
 
     /**
@@ -193,7 +195,8 @@ class DailyRewardAdminController extends Controller
         $current = filter_var(\App\Models\AppSetting::get('daily_rewards_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
         $next = !$current;
         \App\Models\AppSetting::set('daily_rewards_enabled', $next ? '1' : '0', 'rewards');
+        \App\Services\LiveSyncService::bump(['daily_rewards', 'rewards', 'global']);
 
-        return redirect()->route('admin.daily-rewards.index')->with('success', 'Daily Claim Rewards is now ' . ($next ? 'ACTIVE in App' : 'INACTIVE (Hidden from App)') . '.');
+        return redirect()->route('admin.daily-rewards.index')->with('success', 'Daily Claim Rewards is now ' . ($next ? 'ACTIVE in App' : 'INACTIVE (Hidden from App)') . ' (synced live).');
     }
 }

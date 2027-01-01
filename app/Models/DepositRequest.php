@@ -46,6 +46,11 @@ class DepositRequest extends Model
         return $this->belongsTo(PaymentMethod::class);
     }
 
+    public function coinPackage()
+    {
+        return $this->belongsTo(CoinPackage::class, 'coin_package_id');
+    }
+
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');

@@ -41,19 +41,20 @@
         </div>
     </div>
 
+    @php $isCardBgsTab = request()->query('tab') === 'card-bgs'; @endphp
     <!-- Tabs -->
     <ul class="nav nav-pills mb-3 gap-2" role="tablist">
-        <li class="nav-item"><button class="nav-link active rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-economy">💰 Wallet, Gift Split & Close Friends</button></li>
+        <li class="nav-item"><button class="nav-link {{ !$isCardBgsTab ? 'active' : '' }} rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-economy">💰 Wallet, Gift Split & Close Friends</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-charm">✨ Charm Levels</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-achievements">🏅 Achievements</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-withdrawals">💸 Host Withdrawals</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-refunds">↩️ Gift Ledger & Refunds</button></li>
-        <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-card-bgs">🎨 Profile Card Backgrounds & Icons ({{ count($cardBackgrounds) }})</button></li>
+        <li class="nav-item"><button class="nav-link {{ $isCardBgsTab ? 'active' : '' }} rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-card-bgs">🎨 Profile Card Backgrounds & Icons ({{ count($cardBackgrounds) }})</button></li>
     </ul>
 
     <div class="tab-content">
         <!-- TAB 1: Financial Split + Close Friends Config -->
-        <div class="tab-pane fade show active" id="tab-economy">
+        <div class="tab-pane fade {{ !$isCardBgsTab ? 'show active' : '' }}" id="tab-economy">
             <form id="honorSettingsForm" class="card border-0 shadow-sm rounded-4 p-4">
                 @csrf
                 <h6 class="fw-bold mb-3 text-primary">1. Gift-to-Host Earnings Split & Withdrawal Limits</h6>
@@ -259,8 +260,8 @@
             </div>
         </div>
 
-        <!-- TAB 6: 4 Host Profile Card Backgrounds (Charm Level, Top Fans, Gifts Received, Gallery — 100% AJAX) -->
-        <div class="tab-pane fade" id="tab-card-bgs">
+        <!-- TAB 6: 6 Host Profile Card Backgrounds & Icons (Charm Level, Top Fans, Gifts Received, Gallery — 100% AJAX) -->
+        <div class="tab-pane fade {{ $isCardBgsTab ? 'show active' : '' }}" id="tab-card-bgs">
             <div class="row g-3">
                 @foreach($cardBackgrounds as $bg)
                     <div class="col-md-6">
