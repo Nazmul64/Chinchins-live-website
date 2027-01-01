@@ -229,11 +229,20 @@ class LiveSyncController extends Controller
             }
         } catch (\Throwable $e) {}
 
+        $appColors = null;
+        $appButtons = null;
+        try {
+            $appColors = \App\Http\Controllers\Admin\AppThemeColorController::currentColors();
+            $appButtons = \App\Http\Controllers\Admin\AppButtonIconController::currentIconsMap();
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'status'           => true,
             'server_time'      => now()->timestamp,
             'versions'         => $versions,
             'global_app_theme' => $globalAppTheme,
+            'app_colors'       => $appColors,
+            'app_buttons'      => $appButtons,
             'user'             => $userPayload,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }

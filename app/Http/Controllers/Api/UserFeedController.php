@@ -62,10 +62,7 @@ class UserFeedController extends Controller
 
         if ($request->filled('country') && !in_array(strtoupper($request->country), ['ALL', 'GLOBAL'])) {
             $c = $request->country;
-            $query->where(function ($q) use ($c) {
-                $q->where('country', 'LIKE', "%{$c}%")
-                  ->orWhere('country_code', 'LIKE', "%{$c}%");
-            });
+            $query->where('country', 'LIKE', "%{$c}%");
         }
 
         $users = $query->with(['activeLiveStream' => function ($q) {

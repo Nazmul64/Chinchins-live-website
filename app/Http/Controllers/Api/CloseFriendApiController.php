@@ -30,10 +30,15 @@ class CloseFriendApiController extends Controller
     {
         if (empty($raw)) return '';
         $clean = str_replace('\\', '/', trim($raw));
+        $origin = rtrim(request()->getSchemeAndHttpHost(), '/');
         if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            // Rewrite production host to current local origin when testing locally
+            if (str_contains($origin, '127.0.0.1') || str_contains($origin, 'localhost')) {
+                $clean = preg_replace('#^https?://(www\.)?chinchins\.live#i', $origin, $clean);
+            }
             return $clean;
         }
-        return rtrim(request()->getSchemeAndHttpHost(), '/') . '/' . ltrim($clean, '/');
+        return $origin . '/' . ltrim($clean, '/');
     }
 
     /**
@@ -64,7 +69,7 @@ class CloseFriendApiController extends Controller
                 'friend_id'         => $r->friend_user_id,
                 'friend_name'       => $r->friend?->name ?: ('User ' . $r->friend_user_id),
                 'friend_account_id' => $r->friend?->account_id ?? (string) $r->friend_user_id,
-                'friend_avatar'     => $this->resolveAvatarUrl($r->friend?->avatar ?? $r->friend?->profile_photo ?? ''),
+                'friend_avatar'     => $this->resolveAvatarUrl($r->friend?->avatar_url ?: $r->friend?->avatar ?: ''),
                 'created_at'        => $r->created_at?->toIso8601String(),
             ];
         }

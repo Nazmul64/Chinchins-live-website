@@ -43,21 +43,12 @@ class ProfileController extends Controller
                     $found['iso3'] ?? null,
                 ]));
 
-                $hasCountryMatches = (clone $query)->where(function ($q) use ($variants) {
+                // Strictly filter by the requested country (if 0 users in that country, return empty instead of mixing other countries)
+                $query->where(function ($sub) use ($variants) {
                     foreach ($variants as $v) {
-                        $q->orWhere('country', 'LIKE', "%{$v}%");
+                        $sub->orWhere('country', 'LIKE', "%{$v}%");
                     }
-                })->exists();
-
-                if ($hasCountryMatches) {
-                    $query->where(function ($q) use ($variants) {
-                        $q->where(function ($sub) use ($variants) {
-                            foreach ($variants as $v) {
-                                $sub->orWhere('country', 'LIKE', "%{$v}%");
-                            }
-                        });
-                    });
-                }
+                });
             }
         }
 
@@ -241,27 +232,42 @@ class ProfileController extends Controller
      */
     public function getCountries(Request $request): JsonResponse
     {
-        $countries = User::getAllCountries();
+        if (\Illuminate\Support\Facades\Schema::hasTable('countries')) {
+            $dbRows = \App\Models\Country::where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['name', 'code', 'iso3', 'flag', 'dial_code']);
+
+            $countries = $dbRows->map(fn ($c) => [
+                'name'      => $c->name,
+                'code'      => $c->code,
+                'iso3'      => $c->iso3 ?? '',
+                'flag'      => $c->flag ?: '🌐',
+                'dial_code' => $c->dial_code ?: '+',
+            ])->values()->all();
+        } else {
+            $countries = User::getAllCountries();
+        }
 
         if ($request->filled('q') || $request->filled('search')) {
             $q = strtolower(trim($request->input('q', $request->input('search'))));
             $countries = array_values(array_filter($countries, function ($item) use ($q) {
                 return str_contains(strtolower($item['name']), $q)
                     || str_contains(strtolower($item['code']), $q)
-                    || str_contains(strtolower($item['iso3']), $q)
-                    || str_contains(strtolower($item['dial_code']), $q);
+                    || str_contains(strtolower($item['iso3'] ?? ''), $q)
+                    || str_contains(strtolower($item['dial_code'] ?? ''), $q);
             }));
         }
 
         return response()->json([
             'status'  => true,
-            'message' => count($countries) . ' countries loaded successfully.',
+            'message' => count($countries) . ' active countries loaded successfully.',
             'data'    => [
-                'default'   => 'Bangladesh',
+                'default'   => $countries[0]['name'] ?? 'Bangladesh',
                 'countries' => $countries,
             ],
             'countries' => $countries,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     /**

@@ -693,6 +693,15 @@
             <span class="badge bg-success-subtle text-success rounded-pill" style="font-size: 11px; padding: 2px 7px; background: rgba(16,185,129,0.15); color: #10b981;">7 Days</span>
         </a>
 
+        <!-- Worldwide Countries Control (ON/OFF Switchboard — Live AJAX) -->
+        <a href="{{ route('admin.countries.index') }}" class="menu-item {{ request()->routeIs('admin.countries.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-earth-asia" style="color: #0ea5e9;"></i>
+                <span>Countries Control</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(14,165,233,0.16); color: #0ea5e9;">AJAX</span>
+        </a>
+
         <!-- Relationship Goals -->
         <a href="{{ route('admin.relationship-goals.index') }}" class="menu-item {{ request()->routeIs('admin.relationship-goals.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
             <div class="menu-item-left">
@@ -717,6 +726,24 @@
                 <span>Profile Card BG &amp; Icons</span>
             </div>
             <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(168,85,247,0.18); color: #c084fc;">6 Slots</span>
+        </a>
+
+        <!-- App Colors & Live Preview Studio (AJAX) -->
+        <a href="{{ route('admin.app-theme-colors.index') }}" class="menu-item {{ request()->routeIs('admin.app-theme-colors.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-palette" style="color: #ec4899;"></i>
+                <span>App Colors &amp; Preview</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(236,72,153,0.18); color: #ec4899;">AJAX</span>
+        </a>
+
+        <!-- All Buttons — Custom App Icons (AJAX) -->
+        <a href="{{ route('admin.all-buttons.index') }}" class="menu-item {{ request()->routeIs('admin.all-buttons.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+            <div class="menu-item-left">
+                <i class="fa-solid fa-sliders" style="color: #06b6d4;"></i>
+                <span>All Buttons</span>
+            </div>
+            <span class="badge rounded-pill" style="font-size: 10px; padding: 2px 7px; background: rgba(6,182,212,0.18); color: #06b6d4;">13 Icons</span>
         </a>
 
         <!-- Beauty Camera & AR Effects -->

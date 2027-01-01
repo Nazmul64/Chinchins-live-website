@@ -266,10 +266,7 @@ class CallController extends Controller
         }
 
         if (!empty($country) && !in_array(strtoupper($country), ['ALL', 'GLOBAL'])) {
-            $query->where(function ($q) use ($country) {
-                $q->where('country', 'LIKE', "%{$country}%")
-                  ->orWhere('country_code', 'LIKE', "%{$country}%");
-            });
+            $query->where('country', 'LIKE', "%{$country}%");
         }
 
         $users = $query->orderByDesc('last_seen_at')

@@ -452,6 +452,22 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin')->name('admin.')->gr
     Route::delete('/daily-rewards/{id}', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'destroy'])->whereNumber('id')->name('daily-rewards.destroy');
     Route::post('/daily-rewards/{id}/toggle-status', [\App\Http\Controllers\Admin\DailyRewardAdminController::class, 'toggleStatus'])->whereNumber('id')->name('daily-rewards.toggle-status');
 
+    // All Buttons — Custom App Icons (Bottom Nav & 1-to-1 Call / Live Stream — Real-Time AJAX)
+    Route::get('/all-buttons', [\App\Http\Controllers\Admin\AppButtonIconController::class, 'index'])->name('all-buttons.index');
+    Route::post('/all-buttons/upload', [\App\Http\Controllers\Admin\AppButtonIconController::class, 'upload'])->name('all-buttons.upload');
+    Route::post('/all-buttons/{buttonKey}/reset', [\App\Http\Controllers\Admin\AppButtonIconController::class, 'resetSingle'])->name('all-buttons.reset');
+    Route::post('/all-buttons/reset-all', [\App\Http\Controllers\Admin\AppButtonIconController::class, 'resetAll'])->name('all-buttons.reset-all');
+
+    // App Colors & Live Preview Studio (Real-Time AJAX + 1-Click Reset)
+    Route::get('/app-theme-colors', [\App\Http\Controllers\Admin\AppThemeColorController::class, 'index'])->name('app-theme-colors.index');
+    Route::post('/app-theme-colors/save', [\App\Http\Controllers\Admin\AppThemeColorController::class, 'save'])->name('app-theme-colors.save');
+    Route::post('/app-theme-colors/reset', [\App\Http\Controllers\Admin\AppThemeColorController::class, 'reset'])->name('app-theme-colors.reset');
+
+    // Countries Control (Active/Inactive Switchboard — Live AJAX Sync)
+    Route::get('/countries', [\App\Http\Controllers\Admin\CountryAdminController::class, 'index'])->name('countries.index');
+    Route::post('/countries/{id}/toggle', [\App\Http\Controllers\Admin\CountryAdminController::class, 'toggle'])->whereNumber('id')->name('countries.toggle');
+    Route::post('/countries/bulk-toggle', [\App\Http\Controllers\Admin\CountryAdminController::class, 'bulkToggle'])->name('countries.bulk-toggle');
+
     // Relationship Goals Management
     Route::get('/relationship-goals', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'index'])->name('relationship-goals.index');
     Route::get('/relationship-goals/{id}/edit', [\App\Http\Controllers\Admin\RelationshipGoalAdminController::class, 'edit'])->whereNumber('id')->name('relationship-goals.edit');

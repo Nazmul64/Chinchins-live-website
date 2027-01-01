@@ -189,6 +189,15 @@ Route::get('/v1/floating-action-icon', [\App\Http\Controllers\Api\VipCardApiCont
 // Worldwide Countries List (For Registration, Filter & Country Select)
 Route::get('/countries', [ProfileController::class, 'getCountries']);
 Route::get('/app/countries', [ProfileController::class, 'getCountries']);
+Route::get('/app-theme-colors', [\App\Http\Controllers\Admin\AppThemeColorController::class, 'apiIndex']);
+Route::get('/app-buttons', [\App\Http\Controllers\Admin\AppButtonIconController::class, 'apiIndex']);
+
+// ⚡ Unified Real-Time AJAX Sync Endpoints for 1-to-1 Calls, Live Streams & Voice/Video Party Rooms
+Route::prefix('ajax')->group(function () {
+    Route::get('/call-sync', [\App\Http\Controllers\Api\RealtimeAjaxSyncController::class, 'callSync']);
+    Route::get('/live-sync', [\App\Http\Controllers\Api\RealtimeAjaxSyncController::class, 'liveSync']);
+    Route::get('/party-sync', [\App\Http\Controllers\Api\RealtimeAjaxSyncController::class, 'partySync']);
+});
 
 // User Search by 8-digit Account ID, UID, Name
 Route::get('/search', [ProfileController::class, 'search']);

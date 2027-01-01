@@ -53,6 +53,10 @@ class BumpLiveSyncVersion
             $domains[] = 'languages';
             $domains[] = 'global';
         }
+        if (str_contains($path, 'countr')) {
+            $domains[] = 'countries';
+            $domains[] = 'global';
+        }
         if (str_contains($path, 'currenc')) {
             $domains[] = 'currencies';
             $domains[] = 'global';
