@@ -37,8 +37,8 @@ class HostProfileBackgroundController extends Controller
     public function upload(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'card_key' => ['required', 'string', 'in:charm_level_bg,top_fans_bg,gifts_received_bg,gallery_bg'],
-            'image'    => ['required', 'file', 'mimes:jpeg,png,jpg,webp,gif,avif,svg', 'max:20480'],
+            'card_key' => ['required', 'string', 'in:charm_level_bg,top_fans_bg,gifts_received_bg,gallery_bg,gifts_received_icon,gallery_icon'],
+            'image'    => ['required', 'file', 'mimes:jpeg,png,jpg,webp,gif,avif,svg,mp4,webm,mov,svga,json', 'max:30720'],
         ]);
 
         $slot = HostProfileCardBackground::firstOrCreate(

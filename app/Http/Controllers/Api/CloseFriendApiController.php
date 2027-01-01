@@ -82,6 +82,8 @@ class CloseFriendApiController extends Controller
                 'gift_name'         => $g->gift_name ?: ($g->title . ' Gift'),
                 'center_media_url'  => $g->center_media_url,
                 'center_media_type' => $g->center_media_type ?: 'image',
+                'gift_media_url'    => $g->gift_media_url,
+                'gift_media_type'   => $g->gift_media_type ?: 'image',
             ])
             ->values()
             ->all();

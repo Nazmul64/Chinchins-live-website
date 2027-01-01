@@ -536,30 +536,33 @@ class SvipMembershipService
             $lockedByLevel = $item->min_svip_level > 0 && $activeLevel < $item->min_svip_level;
             $outOfStock = $item->stock !== null && $item->stock <= 0;
             $itemOrders = $userRedemptionMap->get($item->id, collect());
-            $isOwned = $itemOrders->contains('status', 'fulfilled');
+            $ownedOrder = $itemOrders->firstWhere('status', 'fulfilled');
+            $isOwned = $ownedOrder !== null;
             $hasPending = $itemOrders->contains('status', 'pending');
             $cost = (int) $item->points_cost;
 
             return [
-                'id'                 => $item->id,
-                'title'              => $item->title,
-                'subtitle'           => $item->subtitle ?: ($item->delivery_type === 'manual_service' ? 'Manual service' : 'Instant unlock'),
-                'description'        => $item->subtitle ?: 'Buy to unlock this exclusive SVIP item. Use it on your profile or gift it to any user.',
-                'category'           => $item->category,
-                'media_url'          => $this->resolveAssetUrl($item->media_url),
-                'media_type'         => $item->media_type ?: $this->detectMediaType($item->media_url),
-                'points_cost'        => $cost,
-                'coins_cost'         => $cost,
-                'min_svip_level'     => (int) $item->min_svip_level,
-                'delivery_type'      => $item->delivery_type,
-                'stock'              => $item->stock,
-                'redemptions_left'   => $item->stock,
-                'is_out_of_stock'    => $outOfStock,
-                'is_locked_by_level' => $lockedByLevel,
-                'is_owned'           => $isOwned,
-                'has_pending_order'  => $hasPending,
-                'can_afford'         => $userCoins >= $cost || $availablePoints >= $cost,
-                'can_afford_coins'   => $userCoins >= $cost,
+                'id'                  => $item->id,
+                'title'               => $item->title,
+                'subtitle'            => $item->subtitle ?: ($item->delivery_type === 'manual_service' ? 'Manual service' : 'Instant unlock'),
+                'description'         => $item->subtitle ?: 'Buy to unlock this exclusive SVIP item. Use it on your profile or gift it to any user.',
+                'category'            => $item->category,
+                'media_url'           => $this->resolveAssetUrl($item->media_url),
+                'media_type'          => $item->media_type ?: $this->detectMediaType($item->media_url),
+                'points_cost'         => $cost,
+                'coins_cost'          => $cost,
+                'min_svip_level'      => (int) $item->min_svip_level,
+                'delivery_type'       => $item->delivery_type,
+                'stock'               => $item->stock,
+                'redemptions_left'    => $item->stock,
+                'is_out_of_stock'     => $outOfStock,
+                'is_locked_by_level'  => $lockedByLevel,
+                'is_owned'            => $isOwned,
+                'owned_redemption_id' => $ownedOrder?->id,
+                'is_equipped'         => (bool) ($ownedOrder?->is_equipped ?? false),
+                'has_pending_order'   => $hasPending,
+                'can_afford'          => $userCoins >= $cost || $availablePoints >= $cost,
+                'can_afford_coins'    => $userCoins >= $cost,
             ];
         })->values()->all();
 
@@ -747,7 +750,10 @@ class SvipMembershipService
         // 2. Active SVIP Level Badge & Frame (if user owns SVIP1+)
         $membership = UserSvipMembership::with('level')
             ->where('user_id', $user->id)
-            ->where('status', 'active')
+            ->where('current_status', 'active')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
             ->first();
         if ($membership && $membership->level && $membership->level->level_number > 0) {
             $lvl = $membership->level;

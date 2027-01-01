@@ -84,7 +84,7 @@
                             <!-- Edit Modal -->
                             <div class="modal fade" id="editGoalModal{{ $goal->id }}" tabindex="-1" aria-hidden="true">
                                 <div class="modal-dialog modal-dialog-centered">
-                                    <form method="POST" action="{{ route('admin.relationship-goals.update', $goal->id) }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
+                                    <form method="POST" action="{{ route('admin.relationship-goals.update', $goal->id) }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow js-ajax-goal-form">
                                         @csrf
                                         @method('PUT')
                                         <div class="modal-header border-bottom">
@@ -115,10 +115,17 @@
                                                 </div>
                                             </div>
                                             <div class="mb-3">
-                                                <label class="form-label fw-semibold small">Center Versus Image / Video (Between Avatars)</label>
-                                                <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm">
+                                                <label class="form-label fw-semibold small">Center Animation Video / Image (Between Avatars)</label>
+                                                <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
                                                 @if($goal->center_media_url)
-                                                    <div class="small text-success mt-1">✓ Current {{ strtoupper($goal->center_media_type ?? 'image') }} uploaded</div>
+                                                    <div class="small text-success mt-1">✓ Current Center {{ strtoupper($goal->center_media_type ?? 'image') }} uploaded</div>
+                                                @endif
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold small">Gift Card Box Video / Image (Bottom-Left Gift Box)</label>
+                                                <input type="file" name="gift_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
+                                                @if($goal->gift_media_url)
+                                                    <div class="small text-success mt-1">✓ Current Gift {{ strtoupper($goal->gift_media_type ?? 'image') }} uploaded</div>
                                                 @endif
                                             </div>
                                             <div class="row g-2">
@@ -165,7 +172,7 @@
 <!-- Add Modal -->
 <div class="modal fade" id="addGoalModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('admin.relationship-goals.store') }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow">
+        <form method="POST" action="{{ route('admin.relationship-goals.store') }}" enctype="multipart/form-data" class="modal-content rounded-4 border-0 shadow js-ajax-goal-form">
             @csrf
             <div class="modal-header border-bottom">
                 <h6 class="modal-title fw-bold">Add Relationship Goal</h6>
@@ -195,8 +202,12 @@
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold small">Center Versus Image / Video (Between Avatars)</label>
-                    <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm">
+                    <label class="form-label fw-semibold small">Center Animation Video / Image (Between Avatars)</label>
+                    <input type="file" name="center_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Gift Card Box Video / Image (Bottom-Left Gift Box)</label>
+                    <input type="file" name="gift_media" class="form-control" accept="image/*,video/mp4,video/webm,.svga,.json">
                 </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" name="is_active" value="1" checked>
@@ -210,4 +221,51 @@
         </form>
     </div>
 </div>
+<div id="relGoalAjaxToast" class="alert alert-success d-none rounded-3 shadow-sm position-fixed" style="top:20px;right:20px;z-index:9999;min-width:280px;"></div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const toast = document.getElementById('relGoalAjaxToast');
+    function showToast(msg, ok = true) {
+        if (!toast) return;
+        toast.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger') + ' rounded-3 shadow-sm position-fixed';
+        toast.textContent = msg;
+        toast.classList.remove('d-none');
+        setTimeout(() => toast.classList.add('d-none'), 3500);
+    }
+
+    document.querySelectorAll('.js-ajax-goal-form').forEach(function (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const btn = form.querySelector('button[type="submit"]');
+            const origText = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: new FormData(form),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.status) {
+                    throw new Error(data.message || 'Save failed');
+                }
+                showToast('⚡ ' + (data.message || 'Saved & synced live to app!'));
+                const modalEl = form.closest('.modal');
+                if (modalEl && window.bootstrap) {
+                    const inst = bootstrap.Modal.getInstance(modalEl);
+                    if (inst) inst.hide();
+                }
+                setTimeout(() => window.location.reload(), 650);
+            } catch (err) {
+                showToast(err.message || 'Error saving goal', false);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = origText; }
+            }
+        });
+    });
+});
+</script>
+@endpush

@@ -48,7 +48,7 @@
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-achievements">🏅 Achievements</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-withdrawals">💸 Host Withdrawals</button></li>
         <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-refunds">↩️ Gift Ledger & Refunds</button></li>
-        <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-card-bgs">🎨 Profile Card Backgrounds (4)</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill fw-semibold" data-bs-toggle="pill" data-bs-target="#tab-card-bgs">🎨 Profile Card Backgrounds & Icons ({{ count($cardBackgrounds) }})</button></li>
     </ul>
 
     <div class="tab-content">
@@ -274,14 +274,14 @@
                             </div>
 
                             <div class="rounded-3 overflow-hidden mb-3 d-flex align-items-center justify-content-center" style="height:120px;background:#161224;border:1px dashed rgba(255,255,255,0.18);">
-                                <img id="bg-preview-{{ $bg->card_key }}" src="{{ $bg->image_url ?? '' }}" class="{{ $bg->image_url ? '' : 'd-none' }}" style="width:100%;height:100%;object-fit:cover;">
-                                <span id="bg-empty-{{ $bg->card_key }}" class="text-white-50 small {{ $bg->image_url ? 'd-none' : '' }}">No custom background uploaded yet</span>
+                                <img id="bg-preview-{{ $bg->card_key }}" src="{{ $bg->image_url ?? '' }}" class="{{ $bg->image_url ? '' : 'd-none' }}" style="width:100%;height:100%;object-fit:{{ str_ends_with($bg->card_key, '_icon') ? 'contain' : 'cover' }};">
+                                <span id="bg-empty-{{ $bg->card_key }}" class="text-white-50 small {{ $bg->image_url ? 'd-none' : '' }}">No custom image/video uploaded yet</span>
                             </div>
 
                             <div class="d-flex gap-2">
-                                <input type="file" id="bg-file-{{ $bg->card_key }}" class="d-none" accept="image/*" onchange="uploadCardBg('{{ $bg->card_key }}', this)">
+                                <input type="file" id="bg-file-{{ $bg->card_key }}" class="d-none" accept="image/*,video/mp4,video/webm,.svga,.json" onchange="uploadCardBg('{{ $bg->card_key }}', this)">
                                 <button type="button" class="btn btn-primary btn-sm rounded-pill flex-fill fw-semibold" onclick="document.getElementById('bg-file-{{ $bg->card_key }}').click()">
-                                    📤 Upload / Edit Image
+                                    📤 Upload / Edit Image or Video
                                 </button>
                                 <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" onclick="deleteCardBg('{{ $bg->card_key }}')">
                                     🗑️ Delete

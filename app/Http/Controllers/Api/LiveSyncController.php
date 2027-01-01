@@ -81,16 +81,77 @@ class LiveSyncController extends Controller
             }
 
             $svipLevel = 0;
+            $svipLevelName = null;
+            $svipDaysRemaining = 0;
+            $svipFrameUrl = null;
+            $svipBadgeUrl = null;
             try {
                 if (Schema::hasTable('user_svip_memberships')) {
                     $activeSvip = DB::table('user_svip_memberships')
                         ->where('user_id', $user->id)
-                        ->where('status', 'active')
+                        ->where('current_status', 'active')
+                        ->where(function ($q) {
+                            $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                        })
                         ->orderByDesc('id')
                         ->first();
                     if ($activeSvip && isset($activeSvip->svip_level_id)) {
                         $lvl = DB::table('svip_levels')->where('id', $activeSvip->svip_level_id)->first();
                         $svipLevel = (int) ($lvl->level_number ?? 0);
+                        $svipLevelName = $lvl->name ?? ($svipLevel > 0 ? "SVIP{$svipLevel}" : null);
+                        if (!empty($activeSvip->expires_at)) {
+                            $svipDaysRemaining = max(1, (int) now()->diffInDays(\Carbon\Carbon::parse($activeSvip->expires_at), false));
+                        }
+
+                        $origin = rtrim(request()->getSchemeAndHttpHost(), '/');
+                        $resolveUrl = function (?string $raw) use ($origin): ?string {
+                            if (empty($raw)) return null;
+                            $c = str_replace('\\', '/', trim($raw));
+                            if (str_starts_with($c, 'http://') || str_starts_with($c, 'https://')) return $c;
+                            return $origin . '/' . ltrim($c, '/');
+                        };
+
+                        $svipBadgeUrl = $resolveUrl($lvl->badge_icon ?? null);
+
+                        // Priority 1: User-equipped Gallery / SVIP Shop item (user chose which frame to display!)
+                        if (Schema::hasTable('svip_point_redemptions')) {
+                            $equipped = DB::table('svip_point_redemptions')
+                                ->where('user_id', $user->id)
+                                ->where('is_equipped', true)
+                                ->orderByDesc('updated_at')
+                                ->first();
+                            if ($equipped && !empty($equipped->media_url)) {
+                                $svipFrameUrl = $resolveUrl($equipped->media_url);
+                            }
+                        }
+
+                        // Priority 2: SVIP Level uploaded badge_icon (when it's a video/custom uploaded frame)
+                        if (!$svipFrameUrl && !empty($svipBadgeUrl)) {
+                            $svipFrameUrl = $svipBadgeUrl;
+                        }
+
+                        // Priority 3: svip_assets avatar_frame
+                        if (!$svipFrameUrl && Schema::hasTable('svip_assets')) {
+                            $asset = DB::table('svip_assets')
+                                ->where('svip_level_id', $activeSvip->svip_level_id)
+                                ->where('asset_type', 'avatar_frame')
+                                ->where('status', true)
+                                ->orderByDesc('id')
+                                ->first();
+                            if ($asset && !empty($asset->asset_url)) {
+                                $svipFrameUrl = $resolveUrl($asset->asset_url);
+                            }
+                        }
+
+                        // Priority 4: svip_privileges avatar_frame icon_url
+                        if (!$svipFrameUrl && Schema::hasTable('svip_privileges')) {
+                            $priv = DB::table('svip_privileges')
+                                ->where('code', 'avatar_frame')
+                                ->first();
+                            if ($priv && !empty($priv->icon_url)) {
+                                $svipFrameUrl = $resolveUrl($priv->icon_url);
+                            }
+                        }
                     }
                 }
             } catch (\Throwable $e) {
@@ -112,6 +173,10 @@ class LiveSyncController extends Controller
                 'is_locked'            => (bool) ($user->is_locked ?? false),
                 'is_active'            => (bool) ($user->is_active ?? true),
                 'svip_level'           => $svipLevel,
+                'svip_level_name'      => $svipLevelName,
+                'svip_days_remaining'  => $svipDaysRemaining,
+                'svip_frame_url'       => $svipFrameUrl,
+                'svip_badge_url'       => $svipBadgeUrl,
                 'gifts_received_count' => $giftsReceivedCount,
                 'gifts_received_total' => $giftsReceivedTotal,
             ];

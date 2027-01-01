@@ -446,6 +446,8 @@ class HonorSocialApiController extends Controller
                 'intimacy_level'    => $intimacyLevel,
                 'center_media_url'  => $rel->goal?->center_media_url,
                 'center_media_type' => $rel->goal?->center_media_type ?? 'image',
+                'gift_media_url'    => $rel->goal?->gift_media_url,
+                'gift_media_type'   => $rel->goal?->gift_media_type ?? 'image',
                 'host'              => [
                     'id'         => $hostId,
                     'name'       => $rel->host?->name ?: ('User ' . $hostId),

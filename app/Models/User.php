@@ -1155,36 +1155,72 @@ class User extends Authenticatable
      }
 
      /**
-      * Accessor for full Avatar Frame / Base Image URL.
+      * Accessor for full Avatar Frame URL — ONLY returns frames actually owned/equipped by THIS user.
+      * Never assigns a shared/fake default frame to users who have not purchased SVIP or a frame.
       */
      public function getAvatarFrameUrlAttribute(): ?string
      {
-         // 1. Direct custom equipped avatar frame
+         // 1. User's own equipped SVIP Shop / Gallery item
+         try {
+             if (\Illuminate\Support\Facades\Schema::hasTable('svip_point_redemptions')) {
+                 $equipped = \Illuminate\Support\Facades\DB::table('svip_point_redemptions')
+                     ->where('user_id', $this->id)
+                     ->where('is_equipped', true)
+                     ->orderByDesc('updated_at')
+                     ->first();
+                 if ($equipped && !empty($equipped->media_url)) {
+                     return static::resolveImageUrl($equipped->media_url);
+                 }
+             }
+         } catch (\Throwable $e) {}
+
+         // 2. Direct custom equipped avatar_frame column on this user
          if (!empty($this->attributes['avatar_frame'])) {
              return static::resolveImageUrl($this->attributes['avatar_frame']);
          }
 
-         // 2. Active Period Rank Badge Frame (Daily, Weekly, Monthly)
-         $rankFrame = $this->rank_badge_frame_url;
-         if (!empty($rankFrame)) {
-             return $rankFrame;
-         }
-
-         // 3. Level Base Frame (ProfileBase Level 1-10+)
-         $levelFrame = $this->profile_base?->base_frame_image_url;
-         if (!empty($levelFrame)) {
-             return $levelFrame;
-         }
+         // 3. User's OWN active non-expired SVIP Membership frame/badge
+         try {
+             if (\Illuminate\Support\Facades\Schema::hasTable('user_svip_memberships')) {
+                 $activeSvip = \Illuminate\Support\Facades\DB::table('user_svip_memberships')
+                     ->where('user_id', $this->id)
+                     ->where('current_status', 'active')
+                     ->where(function ($q) {
+                         $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                     })
+                     ->orderByDesc('id')
+                     ->first();
+                 if ($activeSvip && !empty($activeSvip->svip_level_id)) {
+                     $lvl = \Illuminate\Support\Facades\DB::table('svip_levels')
+                         ->where('id', $activeSvip->svip_level_id)
+                         ->first();
+                     if ($lvl && !empty($lvl->badge_icon)) {
+                         return static::resolveImageUrl($lvl->badge_icon);
+                     }
+                     if (\Illuminate\Support\Facades\Schema::hasTable('svip_assets')) {
+                         $asset = \Illuminate\Support\Facades\DB::table('svip_assets')
+                             ->where('svip_level_id', $activeSvip->svip_level_id)
+                             ->where('asset_type', 'avatar_frame')
+                             ->where('status', true)
+                             ->orderByDesc('id')
+                             ->first();
+                         if ($asset && !empty($asset->asset_url)) {
+                             return static::resolveImageUrl($asset->asset_url);
+                         }
+                     }
+                 }
+             }
+         } catch (\Throwable $e) {}
 
          return null;
      }
 
      /**
-      * Alias for Base Frame URL.
+      * Alias for Base Frame URL (strictly per-user owned frame only).
       */
      public function getBaseFrameUrlAttribute(): ?string
      {
-         return $this->profile_base?->base_frame_image_url ?: $this->getAvatarFrameUrlAttribute();
+         return $this->getAvatarFrameUrlAttribute();
      }
 
      /**
@@ -1245,7 +1281,7 @@ class User extends Authenticatable
              return false;
          });
 
-         return $matchingBadge ?? $allBadges->firstWhere('is_active', true);
+         return $matchingBadge;
      }
 
      /**
@@ -1280,23 +1316,22 @@ class User extends Authenticatable
      }
 
      /**
-      * Accessor for formatted user level (e.g. 'Lv.7', 'Lv.3').
+      * Accessor for formatted user level (e.g. 'Lv.1', 'Lv.5') — strictly real DB level, never fake.
       */
      public function getLevelAttribute(): string
      {
-         $resolved = $this->current_level;
-         $raw = (int) ($this->attributes['level'] ?? 1);
-         return 'Lv.' . max(1, $raw, $resolved);
+         return 'Lv.' . $this->getLevelNumberAttribute();
      }
 
      /**
-      * Accessor for numeric level integer.
+      * Accessor for numeric level integer — parses real DB users.level (handles '1', 'Lv.5', 'Lv10').
       */
      public function getLevelNumberAttribute(): int
      {
-         $resolved = $this->current_level;
-         $raw = (int) ($this->attributes['level'] ?? 1);
-         return max(1, $raw, $resolved);
+         $rawStr = (string) ($this->attributes['level'] ?? '1');
+         $digits = preg_replace('/[^0-9]/', '', $rawStr);
+         $parsed = $digits !== '' ? (int) $digits : 1;
+         return max(1, $parsed);
      }
 
 
