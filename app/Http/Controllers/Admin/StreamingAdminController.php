@@ -46,7 +46,8 @@ class StreamingAdminController extends Controller
         }
 
         $setting->active_driver         = $driver;
-        $setting->is_agora_enabled      = $request->boolean('is_agora_enabled', true);
+        // Strict mutual exclusivity: Agora ON => VPS/Reverb OFF; VPS ON => Agora OFF
+        $setting->is_agora_enabled      = ($driver === 'agora');
         $rawAppId = trim($request->input('agora_app_id') ?: '');
         if (empty($rawAppId) || str_contains($rawAppId, '@')) {
             // Browser password manager auto-filled admin email address into this input; sanitize to real App ID
@@ -68,9 +69,20 @@ class StreamingAdminController extends Controller
         $setting->save();
 
         StreamingSetting::clearCache();
+        \App\Services\LiveSyncService::bump(['streaming_engine', 'global']);
 
-        $engineName = $driver === 'agora' ? 'Agora Cloud Engine (RTC/RTM)' : 'Hostinger VPS (Laravel Reverb + WebRTC)';
+        $engineName = $driver === 'agora' ? 'Agora Cloud Engine ONLY (VPS/Reverb Disabled)' : 'VPS Hosting ONLY (LiveKit + Laravel Reverb — Agora Disabled)';
         $tokenMode = (!empty($setting->agora_temp_token)) ? ' [Admin Temp-Token Override Active]' : ' [Auto-Dynamic Token Active]';
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status'        => true,
+                'active_driver' => $driver,
+                'is_agora'      => $driver === 'agora',
+                'badge_text'    => $driver === 'agora' ? 'Active: Agora Cloud RTC/RTM (VPS OFF)' : 'Active: VPS WebRTC + Reverb (Agora OFF)',
+                'message'       => "⚡ {$engineName}{$tokenMode} — synced live to Flutter via AJAX!",
+            ]);
+        }
 
         return back()->with('success', "Active Video/Audio Calling Engine updated: {$engineName}{$tokenMode}!")
                      ->with('active_tab', 'streaming');

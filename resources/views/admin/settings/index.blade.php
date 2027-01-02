@@ -552,14 +552,14 @@
         <!-- TAB 6: ⚡ Dynamic Dual-Engine Streaming (Agora vs VPS WebRTC) -->
         <div class="tab-pane fade" id="streaming" role="tabpanel">
             <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="background: var(--card-bg, #ffffff);">
-                <form action="{{ route('admin.settings.streaming.update') }}" method="POST">
+                <form id="streamingEngineAjaxForm" action="{{ route('admin.settings.streaming.update') }}" method="POST">
                     @csrf
                     
                     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 pb-3 border-bottom">
                         <div>
                             <div class="d-flex align-items-center gap-2">
-                                <span class="badge {{ ($streamingSetting->active_driver ?? 'vps_webrtc') === 'agora' ? 'bg-info' : 'bg-primary' }} px-3 py-1 rounded-pill" style="font-size: 12px;">
-                                    Active: {{ ($streamingSetting->active_driver ?? 'vps_webrtc') === 'agora' ? 'Agora Cloud RTC/RTM' : 'Hostinger VPS WebRTC + Reverb' }}
+                                <span id="streamingEngineBadge" class="badge {{ ($streamingSetting->active_driver ?? 'vps_webrtc') === 'agora' ? 'bg-info' : 'bg-primary' }} px-3 py-1 rounded-pill" style="font-size: 12px;">
+                                    Active: {{ ($streamingSetting->active_driver ?? 'vps_webrtc') === 'agora' ? 'Agora Cloud RTC/RTM (VPS OFF)' : 'VPS WebRTC + Reverb (Agora OFF)' }}
                                 </span>
                             </div>
                             <h4 class="fw-bold mt-2 mb-1">
@@ -846,5 +846,74 @@
             reader.readAsDataURL(input.files[0]);
         }
     }
+
+    // Real-Time AJAX Streaming Engine Switcher (Zero Page Reload)
+    (function () {
+        const form = document.getElementById('streamingEngineAjaxForm');
+        if (!form) return;
+
+        function showStreamingToast(message, isError = false) {
+            let toast = document.getElementById('streamingAjaxToast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'streamingAjaxToast';
+                toast.style.cssText = 'position:fixed;top:22px;right:22px;z-index:99999;padding:12px 18px;border-radius:12px;font-weight:600;font-size:13px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,0.22);transition:opacity 0.25s ease;';
+                document.body.appendChild(toast);
+            }
+            toast.style.background = isError ? '#dc2626' : '#16a34a';
+            toast.style.opacity = '1';
+            toast.textContent = message;
+            clearTimeout(toast._hideTimer);
+            toast._hideTimer = setTimeout(() => { toast.style.opacity = '0'; }, 3500);
+        }
+
+        async function submitStreamingAjax(e) {
+            if (e) e.preventDefault();
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const origHtml = submitBtn ? submitBtn.innerHTML : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Syncing Live...';
+            }
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    }
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showStreamingToast(data.message || 'Failed to update streaming engine.', true);
+                    return;
+                }
+                const badge = document.getElementById('streamingEngineBadge');
+                if (badge) {
+                    const isAgora = data.active_driver === 'agora';
+                    badge.className = 'badge ' + (isAgora ? 'bg-info' : 'bg-primary') + ' px-3 py-1 rounded-pill';
+                    badge.textContent = isAgora
+                        ? 'Active: Agora Cloud RTC/RTM (VPS OFF)'
+                        : 'Active: VPS WebRTC + Reverb (Agora OFF)';
+                }
+                showStreamingToast('⚡ ' + (data.message || 'Streaming engine synced live via AJAX!'));
+            } catch (err) {
+                showStreamingToast('Network error while syncing streaming engine.', true);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origHtml;
+                }
+            }
+        }
+
+        form.addEventListener('submit', submitStreamingAjax);
+
+        // Instant AJAX switch when toggling driver radio buttons
+        form.querySelectorAll('input[name="active_driver"]').forEach((radio) => {
+            radio.addEventListener('change', () => submitStreamingAjax());
+        });
+    })();
 </script>
 @endpush

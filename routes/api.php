@@ -2039,6 +2039,36 @@ Route::prefix('interactive-games')->middleware(['throttle:120,1'])->group(functi
     });
 });
 
+// ==========================================
+// Smart Host Calling, Platform-Sponsored Free Trial, Carousel & Host Snapshot APIs (v2.0)
+// ==========================================
+Route::prefix('smart-calls')->middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
+    Route::get('/policy', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'policy']);
+    Route::post('/presence', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
+    Route::get('/available-users', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'availableUsers']);
+    Route::post('/host/direct-call', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'initiateDirectCall']);
+    Route::post('/host/random-call', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'initiateRandomCall']);
+    Route::post('/auto-match', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'autoMatch']);
+    Route::get('/{callSession}/status', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'callStatus'])->whereNumber('callSession');
+    Route::get('/{callSession}/trial', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'callTrial'])->whereNumber('callSession');
+    Route::post('/{callSession}/accept', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'acceptCall'])->whereNumber('callSession');
+    Route::post('/{callSession}/billing-tick', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'billingTick'])->whereNumber('callSession');
+    Route::post('/{callSession}/continue', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'continueCall'])->whereNumber('callSession');
+    Route::post('/{callSession}/end', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'endCall'])->whereNumber('callSession');
+    Route::get('/host/snapshot-config', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'getSnapshotConfig']);
+    Route::post('/host/snapshot-config', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updateSnapshotConfig']);
+    Route::post('/{callSession}/host-snapshot', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'uploadHostSnapshot'])->whereNumber('callSession');
+    Route::get('/history', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'history']);
+});
+
+Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
+    Route::post('/presence/online', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
+    Route::post('/presence/heartbeat', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
+    Route::post('/presence/availability', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
+    Route::get('/hosts/available-users', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'availableUsers']);
+    Route::get('/hosts/carousel', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'hostCarousel']);
+});
+
 
 
 

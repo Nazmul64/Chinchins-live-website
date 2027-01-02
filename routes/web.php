@@ -874,6 +874,21 @@ Route::middleware(['auth', 'admin.status'])->prefix('admin/host-agency')->name('
 });
 
 // ==========================================
+// Admin Panel: Promotional Video Calling Management (/admin/promotional-calls/*)
+// ==========================================
+Route::prefix('admin/promotional-calls')->name('admin.promotional-calls.')->middleware(['auth'])->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'index'])->name('index');
+    Route::post('/settings', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'updateSettings'])->name('settings.update');
+    Route::post('/campaigns', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'storeCampaign'])->name('campaigns.store');
+    Route::put('/campaigns/{campaign}', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'updateCampaign'])->whereNumber('campaign')->name('campaigns.update');
+    Route::post('/campaigns/{campaign}/toggle', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'toggleCampaign'])->whereNumber('campaign')->name('campaigns.toggle');
+    Route::delete('/campaigns/{campaign}', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'deleteCampaign'])->whereNumber('campaign')->name('campaigns.delete');
+    Route::post('/hosts/{hostId}/settings', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'updateHostSetting'])->whereNumber('hostId')->name('hosts.update');
+    Route::post('/carousel', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'storeCarouselItem'])->name('carousel.store');
+    Route::delete('/carousel/{item}', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'deleteCarouselItem'])->whereNumber('item')->name('carousel.delete');
+});
+
+// ==========================================
 // 🏢 Dedicated Agency Owner Web Portal (/agency/*)
 // ==========================================
 Route::prefix('agency')->name('agency.')->group(function () {

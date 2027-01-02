@@ -93,6 +93,9 @@
                         <button type="button" id="btnModePk" class="btn btn-outline-light fw-semibold" onclick="switchPreviewMode('pk')">
                             <i class="fa-solid fa-bolt me-1"></i> PK Battle (2 Users)
                         </button>
+                        <button type="button" id="btnModeCall" class="btn btn-outline-light fw-semibold" onclick="switchPreviewMode('call')">
+                            <i class="fa-solid fa-phone-volume me-1"></i> 1-to-1 Call Gift
+                        </button>
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-info" onclick="replayPreviewTicker()">
                         <i class="fa-solid fa-rotate-right me-1"></i> Replay Ticker
@@ -126,6 +129,16 @@
                     <div id="livePhoneMockup"
                          style="position: relative; width: 320px; height: 570px; border-radius: 30px; overflow: hidden;
                                 border: 6px solid #2b2547; background: #141026; box-shadow: 0 18px 50px rgba(0,0,0,0.65); font-family: system-ui, -apple-system, sans-serif;">
+
+                        <!-- MODE 3: 1-TO-1 VIDEO CALL FULL-SCREEN GIFT + TICKER PREVIEW -->
+                        <div id="previewCallStage" style="position:absolute; inset:0; display:none; background: radial-gradient(circle at 50% 35%, #3b175c, #160c28 70%, #090612);">
+                            <div style="position:absolute; top:54px; right:10px; width:64px; height:92px; border-radius:12px; border:2px solid rgba(255,255,255,0.45); background:linear-gradient(135deg,#ec4899,#8b5cf6); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; z-index:4;">You</div>
+                            <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                                <div style="font-size:84px; filter:drop-shadow(0 0 24px rgba(255,213,79,0.75)); animation: pulse 1.6s infinite;">🎁</div>
+                                <div style="margin-top:6px; font-size:11px; color:#ffd54f; font-weight:800; letter-spacing:0.4px;">FULL-SCREEN GIFT ANIMATION</div>
+                                <div style="font-size:10px; color:rgba(255,255,255,0.75);">1-to-1 Video Call • Host &amp; Caller Both See Live</div>
+                            </div>
+                        </div>
 
                         <!-- MODE 1: SOLO LIVE BACKGROUND -->
                         <div id="previewSoloStage" style="position:absolute; inset:0; background: radial-gradient(circle at 50% 30%, #4b3869, #1b1530 65%, #0d0a1a);">
@@ -406,9 +419,13 @@
             window.switchPreviewMode = function (mode) {
                 const solo = document.getElementById('previewSoloStage');
                 const pk = document.getElementById('previewPkStage');
+                const callStage = document.getElementById('previewCallStage');
                 const pkChat = document.getElementById('previewChatPkLine');
                 const btnSolo = document.getElementById('btnModeSolo');
                 const btnPk = document.getElementById('btnModePk');
+                const btnCall = document.getElementById('btnModeCall');
+                if (callStage) callStage.style.display = 'none';
+                if (btnCall) btnCall.className = 'btn btn-outline-light fw-semibold';
                 if (mode === 'pk') {
                     solo.style.display = 'none';
                     pk.style.display = 'block';
@@ -416,6 +433,15 @@
                     btnPk.className = 'btn btn-danger fw-semibold';
                     btnSolo.className = 'btn btn-outline-light fw-semibold';
                     playPkEmblemIntro();
+                } else if (mode === 'call') {
+                    solo.style.display = 'none';
+                    pk.style.display = 'none';
+                    if (callStage) callStage.style.display = 'block';
+                    pkChat.style.display = 'none';
+                    btnSolo.className = 'btn btn-outline-light fw-semibold';
+                    btnPk.className = 'btn btn-outline-light fw-semibold';
+                    if (btnCall) btnCall.className = 'btn btn-info text-dark fw-semibold';
+                    replayPreviewTicker();
                 } else {
                     solo.style.display = 'block';
                     pk.style.display = 'none';

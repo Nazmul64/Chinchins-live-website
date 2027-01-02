@@ -165,6 +165,9 @@ class RealtimeAjaxSyncController extends Controller
                 $stream = DB::table('live_streams')->where('id', $liveId)->first();
             } elseif ($channelName !== '') {
                 $stream = DB::table('live_streams')->where('channel_name', $channelName)->orderByDesc('id')->first();
+            } elseif ($hostId > 0) {
+                $hostCol = Schema::hasColumn('live_streams', 'host_id') ? 'host_id' : 'user_id';
+                $stream = DB::table('live_streams')->where($hostCol, $hostId)->orderByDesc('id')->first();
             }
         }
 
@@ -172,8 +175,9 @@ class RealtimeAjaxSyncController extends Controller
             $hostId = (int) ($stream->host_id ?? $stream->user_id ?? 0);
         }
 
-        $streamStatus = $stream ? strtolower((string) ($stream->status ?? 'live')) : 'live';
-        $isEnded = in_array($streamStatus, ['ended', 'closed', 'stopped', 'offline'], true);
+        $streamStatus = $stream ? strtolower((string) ($stream->status ?? 'live')) : 'ended';
+        $hasEndedTimestamp = $stream && !empty($stream->ended_at);
+        $isEnded = $hasEndedTimestamp || in_array($streamStatus, ['ended', 'closed', 'stopped', 'offline', 'finished'], true);
         $viewerCount = (int) ($stream->viewer_count ?? 0);
 
         $gifts = $this->fetchRecentGifts($hostId > 0 ? $hostId : null, null, $stream ? (int) $stream->id : ($liveId > 0 ? $liveId : null), $afterGiftId);

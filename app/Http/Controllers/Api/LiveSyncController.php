@@ -236,6 +236,20 @@ class LiveSyncController extends Controller
             $appButtons = \App\Http\Controllers\Admin\AppButtonIconController::currentIconsMap();
         } catch (\Throwable $e) {}
 
+        $streamingEngine = null;
+        try {
+            $ss = \App\Models\StreamingSetting::getSettings();
+            if ($ss) {
+                $isAgora = ($ss->active_driver === 'agora');
+                $streamingEngine = [
+                    'active_driver' => $ss->active_driver ?: 'agora',
+                    'is_agora'      => $isAgora,
+                    'is_vps'        => !$isAgora,
+                    'agora_app_id'  => $isAgora ? ($ss->agora_app_id ?: '') : '',
+                ];
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'status'           => true,
             'server_time'      => now()->timestamp,
@@ -243,6 +257,7 @@ class LiveSyncController extends Controller
             'global_app_theme' => $globalAppTheme,
             'app_colors'       => $appColors,
             'app_buttons'      => $appButtons,
+            'streaming_engine' => $streamingEngine,
             'user'             => $userPayload,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }

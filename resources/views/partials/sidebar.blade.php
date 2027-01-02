@@ -912,6 +912,11 @@
                     <span class="submenu-bullet"></span>
                     <span>Call & Ringtone Settings</span>
                 </a>
+                <a href="{{ route('admin.promotional-calls.index') }}" class="submenu-item {{ request()->routeIs('admin.promotional-calls.*') ? 'active' : '' }}">
+                    <span class="submenu-bullet"></span>
+                    <span>Promotional Calling</span>
+                    <span class="badge bg-success ms-auto rounded-pill" style="font-size: 10px; padding: 1px 6px;">Smart</span>
+                </a>
             </div>
         </div>
         @endcanAnyPermission
