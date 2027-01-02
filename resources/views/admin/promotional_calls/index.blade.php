@@ -176,21 +176,21 @@
                     <div class="col-md-2 d-flex align-items-end">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" name="carousel_enabled" value="1" {{ ($settings->carousel_enabled ?? true) ? 'checked' : '' }}>
-                            <label class="form-check-label small">Host Carousel</label>
+                            <label class="form-check-label small">Gallery Slideshow</label>
                         </div>
                     </div>
                     <div class="col-md-2 d-flex align-items-end">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" name="carousel_auto_slide" value="1" {{ ($settings->carousel_auto_slide ?? true) ? 'checked' : '' }}>
-                            <label class="form-check-label small">Auto Slide</label>
+                            <label class="form-check-label small">Auto Slide &amp; Loop</label>
                         </div>
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small mb-1">Slide Duration (ms)</label>
-                        <input type="number" name="carousel_slide_duration_ms" class="form-control form-control-sm" value="{{ $settings->carousel_slide_duration_ms ?? 3500 }}" min="1200">
+                        <input type="number" name="carousel_slide_duration_ms" class="form-control form-control-sm" value="{{ $settings->carousel_slide_duration_ms ?? 3500 }}" min="1500">
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small mb-1">Carousel Anim</label>
+                        <label class="form-label small mb-1">Slideshow Anim</label>
                         <select name="carousel_animation_type" class="form-select form-select-sm">
                             @foreach(['fade', 'slide', 'scale'] as $anim)
                                 <option value="{{ $anim }}" {{ ($settings->carousel_animation_type ?? 'fade') === $anim ? 'selected' : '' }}>{{ ucfirst($anim) }}</option>
@@ -198,7 +198,7 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small mb-1">Max Carousel Hosts</label>
+                        <label class="form-label small mb-1">Max Gallery Images</label>
                         <input type="number" name="carousel_max_hosts" class="form-control form-control-sm" value="{{ $settings->carousel_max_hosts ?? 10 }}" min="1" max="30">
                     </div>
                     <div class="col-md-2">
@@ -349,77 +349,6 @@
                     @endforelse
                 </tbody>
             </table>
-        </div>
-    </div>
-
-    {{-- 4.5. Background Host Promotional Carousel Management --}}
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent fw-bold d-flex justify-content-between align-items-center">
-            <span>Background Host Promotional Carousel (Displayed Behind In-Call Recharge Popup)</span>
-            <small class="text-muted">Strictly promotional UI — never replaces active Call Host</small>
-        </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('admin.promotional-calls.carousel.store') }}" class="row g-2 align-items-end mb-3">
-                @csrf
-                <div class="col-md-3">
-                    <label class="form-label small mb-1">Select Host</label>
-                    <select name="host_id" class="form-select form-select-sm" required>
-                        @foreach($hosts as $h)
-                            <option value="{{ $h->id }}">#{{ $h->id }} {{ $h->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1">Promotional Message</label>
-                    <input type="text" name="promotional_message" class="form-control form-control-sm" value="Recharge & call me now!">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1">Priority</label>
-                    <input type="number" name="display_priority" class="form-control form-control-sm" value="50" min="0">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small mb-1">Status</label>
-                    <select name="status" class="form-select form-select-sm">
-                        <option value="active">Active</option>
-                        <option value="paused">Paused</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Add to Carousel</button>
-                </div>
-            </form>
-            <div class="table-responsive">
-                <table class="table table-sm mb-0 small align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Priority</th>
-                            <th>Host</th>
-                            <th>Promotional Message</th>
-                            <th>Status</th>
-                            <th class="text-end">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($carouselItems ?? [] as $ci)
-                            <tr>
-                                <td><span class="badge bg-dark">{{ $ci->display_priority }}</span></td>
-                                <td class="fw-semibold">#{{ $ci->host_id }} {{ $ci->host->name ?? 'Host' }}</td>
-                                <td>{{ $ci->promotional_message }}</td>
-                                <td><span class="badge bg-{{ $ci->status === 'active' ? 'success' : 'secondary' }}">{{ ucfirst($ci->status) }}</span></td>
-                                <td class="text-end">
-                                    <form method="POST" action="{{ route('admin.promotional-calls.carousel.delete', $ci) }}" class="d-inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="btn btn-outline-danger btn-sm py-0 px-2">Remove</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5" class="text-center text-muted py-2">No pinned carousel hosts (auto-uses active online hosts).</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </div>
     </div>
 

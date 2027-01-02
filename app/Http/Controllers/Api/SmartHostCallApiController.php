@@ -9,7 +9,7 @@ use App\Models\HostCallSnapshot;
 use App\Models\PromotionalCallSetting;
 use App\Models\User;
 use App\Services\PromotionalCall\CallingEngineService;
-use App\Services\PromotionalCall\HostCarouselService;
+use App\Services\PromotionalCall\HostGallerySlideshowService;
 use App\Services\PromotionalCall\PromotionalEngineService;
 use App\Services\PromotionalCall\SnapshotEngineService;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +21,7 @@ class SmartHostCallApiController extends Controller
         private readonly PromotionalEngineService $promotionalEngine,
         private readonly CallingEngineService $callingEngine,
         private readonly SnapshotEngineService $snapshotEngine,
-        private readonly HostCarouselService $carouselService
+        private readonly HostGallerySlideshowService $gallerySlideshowService
     ) {}
 
     /**
@@ -260,18 +260,15 @@ class SmartHostCallApiController extends Controller
     }
 
     /**
-     * GET /api/hosts/carousel
-     * Dynamic Background Host Promotional Carousel (strictly separate from active Call Host).
+     * GET /api/hosts/{hostId}/gallery
+     * Returns ONLY the existing Profile Gallery images of the SAME Host in the active Call Session.
      */
-    public function hostCarousel(Request $request): JsonResponse
+    public function hostGallery(Request $request, int $hostId): JsonResponse
     {
-        $campaignId = $request->filled('campaign_id') ? (int) $request->input('campaign_id') : null;
-        $excludeHostId = $request->filled('exclude_host_id') ? (int) $request->input('exclude_host_id') : null;
+        $callSessionId = $request->filled('call_session_id') ? (int) $request->input('call_session_id') : null;
+        $res = $this->gallerySlideshowService->getHostGalleryForCall($request->user(), $hostId, $callSessionId);
 
-        return response()->json([
-            'success' => true,
-            'data' => $this->carouselService->getCarouselPayload($campaignId, $excludeHostId),
-        ]);
+        return response()->json($res, $res['code'] ?? 200);
     }
 
     /**

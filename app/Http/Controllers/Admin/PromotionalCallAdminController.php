@@ -6,14 +6,12 @@ use App\Events\SmartCallRealtimeEvent;
 use App\Http\Controllers\Controller;
 use App\Models\CallSession;
 use App\Models\HostCallSnapshot;
-use App\Models\HostCarouselItem;
 use App\Models\HostSnapshotSetting;
 use App\Models\PromotionalCallCampaign;
 use App\Models\PromotionalCallCost;
 use App\Models\PromotionalCallSetting;
 use App\Models\PromotionalCallUsage;
 use App\Models\User;
-use App\Services\PromotionalCall\HostCarouselService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,11 +83,6 @@ class PromotionalCallAdminController extends Controller
             ->limit(20)
             ->get();
 
-        $carouselItems = HostCarouselItem::with(['host:id,name,avatar', 'campaign:id,name'])
-            ->orderByDesc('display_priority')
-            ->orderByDesc('id')
-            ->get();
-
         return view('admin.promotional_calls.index', compact(
             'settings',
             'totalOnlineUsers',
@@ -107,8 +100,7 @@ class PromotionalCallAdminController extends Controller
             'hosts',
             'hostSettings',
             'recentCosts',
-            'recentSnapshots',
-            'carouselItems'
+            'recentSnapshots'
         ));
     }
 
@@ -230,41 +222,6 @@ class PromotionalCallAdminController extends Controller
         ]);
 
         return back()->with('success', "Host #{$hostId} calling & snapshot settings updated.");
-    }
-
-    public function storeCarouselItem(Request $request, HostCarouselService $carouselService): RedirectResponse
-    {
-        $validated = $request->validate([
-            'host_id' => 'required|integer|exists:users,id',
-            'campaign_id' => 'nullable|integer|exists:promotional_call_campaigns,id',
-            'profile_image' => 'nullable|string|max:512',
-            'promotional_message' => 'nullable|string|max:255',
-            'display_priority' => 'required|integer|min:0|max:1000',
-            'start_at' => 'nullable|date',
-            'end_at' => 'nullable|date',
-            'status' => 'required|in:active,paused',
-        ]);
-
-        HostCarouselItem::create([
-            'host_id' => (int) $validated['host_id'],
-            'campaign_id' => $validated['campaign_id'] ?? null,
-            'profile_image' => $validated['profile_image'] ?: null,
-            'promotional_message' => $validated['promotional_message'] ?: 'Recharge & call me now!',
-            'display_priority' => (int) $validated['display_priority'],
-            'start_at' => $validated['start_at'] ?: null,
-            'end_at' => $validated['end_at'] ?: null,
-            'status' => $validated['status'],
-        ]);
-
-        $carouselService->broadcastUpdated('created');
-        return back()->with('success', 'Host added to Background Promotional Carousel.');
-    }
-
-    public function deleteCarouselItem(HostCarouselItem $item, HostCarouselService $carouselService): RedirectResponse
-    {
-        $item->delete();
-        $carouselService->broadcastUpdated('deleted');
-        return back()->with('success', 'Host removed from Background Promotional Carousel.');
     }
 
     private function validateCampaign(Request $request): array

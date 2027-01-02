@@ -884,8 +884,6 @@ Route::prefix('admin/promotional-calls')->name('admin.promotional-calls.')->midd
     Route::post('/campaigns/{campaign}/toggle', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'toggleCampaign'])->whereNumber('campaign')->name('campaigns.toggle');
     Route::delete('/campaigns/{campaign}', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'deleteCampaign'])->whereNumber('campaign')->name('campaigns.delete');
     Route::post('/hosts/{hostId}/settings', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'updateHostSetting'])->whereNumber('hostId')->name('hosts.update');
-    Route::post('/carousel', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'storeCarouselItem'])->name('carousel.store');
-    Route::delete('/carousel/{item}', [\App\Http\Controllers\Admin\PromotionalCallAdminController::class, 'deleteCarouselItem'])->whereNumber('item')->name('carousel.delete');
 });
 
 // ==========================================

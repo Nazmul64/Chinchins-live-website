@@ -890,15 +890,15 @@
 
         <!-- Audio & Video Calling Sessions & Revenue -->
         @canAnyPermission(['calls.view', 'call_revenue.view', 'calls.settings', 'call_revenue.settings'])
-        <div class="menu-item-group {{ request()->routeIs('admin.calls.*') ? 'active open' : '' }}">
-            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.calls.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
+        <div class="menu-item-group {{ request()->routeIs('admin.calls.*', 'admin.promotional-calls.*') ? 'active open' : '' }}">
+            <button type="button" class="menu-item menu-dropdown-toggle {{ request()->routeIs('admin.calls.*', 'admin.promotional-calls.*') ? 'active' : '' }}" style="margin-bottom: 4px; justify-content: space-between;">
                 <div class="menu-item-left">
                     <i class="fa-solid fa-video" style="color: #ec4899;"></i>
                     <span>Call & Revenue</span>
                 </div>
                 <i class="fa-solid fa-chevron-right menu-arrow"></i>
             </button>
-            <div class="submenu" style="{{ request()->routeIs('admin.calls.*') ? 'display: block;' : '' }}">
+            <div class="submenu" style="{{ request()->routeIs('admin.calls.*', 'admin.promotional-calls.*') ? 'display: block;' : '' }}">
                 <a href="{{ route('admin.calls.index') }}" class="submenu-item {{ request()->routeIs('admin.calls.index') ? 'active' : '' }}">
                     <span class="submenu-bullet"></span>
                     <span>Call Sessions Log</span>

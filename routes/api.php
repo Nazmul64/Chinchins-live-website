@@ -2066,7 +2066,7 @@ Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::post('/presence/heartbeat', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
     Route::post('/presence/availability', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'updatePresence']);
     Route::get('/hosts/available-users', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'availableUsers']);
-    Route::get('/hosts/carousel', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'hostCarousel']);
+    Route::get('/hosts/{hostId}/gallery', [\App\Http\Controllers\Api\SmartHostCallApiController::class, 'hostGallery'])->whereNumber('hostId');
 });
 
 
